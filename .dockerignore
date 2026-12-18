@@ -1,0 +1,16 @@
+.git
+.env
+.env.*
+.DS_Store
+__pycache__
+**/__pycache__
+*.pyc
+.venv
+venv
+qa
+docs
+tools
+backend/data
+*.db
+*.db-wal
+*.db-shm
