@@ -176,11 +176,15 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
   }
  }
 
- function showAlert(msg, { warn = false, showReconnect = false } = {}) {
-  alertText.textContent = msg;
+ function showAlert(msgOrPayload, opts = {}) {
+  const payload = typeof msgOrPayload === 'object' && msgOrPayload !== null
+   ? msgOrPayload
+   : { message: msgOrPayload, ...opts };
+  const { message = '', warn = false, showReconnect = false } = payload;
+  alertText.textContent = String(message || '');
   alertBox.classList.toggle('warn', Boolean(warn));
   reconnectBtn.hidden = !showReconnect;
-  alertBox.hidden = false;
+  alertBox.hidden = !message;
  }
 
  function clearAlert() {
@@ -337,9 +341,10 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
    backendHint.textContent = `已连通 ${res.base}，但未找到 socratic-career-midwife 技能目录。`;
    showAlert('服务端缺少 socratic-career-midwife 技能文件，请检查 SKILL_DIR 配置。', { warn: false });
   } else {
-   backendHint.textContent = `后端就绪 · ${info.model} · 技能 ${info.skill_name}`;
-   clearAlert();
-   if (!voice.active) {
+   const keyBadge = info.api_key_count > 1 ? ` · ${info.api_key_count} 组密钥` : '';
+   backendHint.textContent = `后端就绪 · ${info.model}${keyBadge} · 技能 ${info.skill_name}`;
+   if (!voice.active && voice.voiceState !== 'error') {
+    clearAlert();
     statusText.textContent = '实时语音 · 就绪';
     statusDot.className = 'vdot ok';
    }

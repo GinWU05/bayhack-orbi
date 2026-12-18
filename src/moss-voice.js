@@ -69,6 +69,7 @@ window.createMossVoiceClient = function (callbacks = {}) {
   micLevel: 0,
   outLevel: 0,
   rttMs: 0,
+  rateLimitNoted: false,
   sessionMeta: {},
  };
 
@@ -552,7 +553,7 @@ window.createMossVoiceClient = function (callbacks = {}) {
   }
  }
 
- function scheduleReconnect(reasonMessage, { resetSession = false } = {}) {
+ function scheduleReconnect(reasonMessage, { resetSession = false, severe = false, isRateLimit = false } = {}) {
   if (!state.callActive || state.closing) return;
   if (resetSession) state.sessionId = '';
   clearReconnectTimer();
@@ -569,7 +570,7 @@ window.createMossVoiceClient = function (callbacks = {}) {
 
   if (state.reconnectAttempt >= BACKOFF_MS.length) {
    setConnState('error');
-   setVoiceState('error', '多次重连失败，请检查后端服务或网络');
+   setVoiceState('error', isRateLimit ? 'MOSS 并发已满（HTTP 429），请稍后重试' : '多次重连失败，请检查后端服务或网络');
    emit('onAlert', {
     message: `${reasonMessage || '连接中断'}（已重试 ${state.reconnectAttempt} 次）`,
     warn: false,
@@ -581,10 +582,15 @@ window.createMossVoiceClient = function (callbacks = {}) {
   const delay = BACKOFF_MS[state.reconnectAttempt];
   state.reconnectAttempt += 1;
   setConnState('reconnecting');
-  setVoiceState('reconnecting', `第 ${state.reconnectAttempt} 次重连将在 ${(delay / 1000).toFixed(0)} 秒后开始…`);
+  setVoiceState(
+   'reconnecting',
+   isRateLimit
+    ? `MOSS 限流（429），${(delay / 1000).toFixed(0)} 秒后第 ${state.reconnectAttempt} 次重试…`
+    : `第 ${state.reconnectAttempt} 次重连将在 ${(delay / 1000).toFixed(0)} 秒后开始…`
+  );
   emit('onAlert', {
    message: `${reasonMessage || '连接中断'}，${(delay / 1000).toFixed(0)} 秒后自动重连…`,
-   warn: true,
+   warn: !severe,
    showReconnect: true,
   });
 
@@ -595,13 +601,16 @@ window.createMossVoiceClient = function (callbacks = {}) {
   }, delay);
  }
 
- function handleServerMessage(msg) {
+ function handleServerMessage(msg, ws) {
   const action = msg.action;
   const data = msg.data || {};
 
   switch (action) {
    case 'bridge.status':
     setVoiceState(state.reconnectAttempt > 0 ? 'reconnecting' : 'connecting', data.message || '');
+    if (data.stage === 'switching_key' && data.message) {
+     emit('onAlert', { message: data.message, warn: true, showReconnect: false });
+    }
     break;
 
    case 'session_attached':
@@ -614,6 +623,7 @@ window.createMossVoiceClient = function (callbacks = {}) {
    case 'bridge.ready':
     state.bridgeReady = true;
     state.reconnectAttempt = 0;
+    state.rateLimitNoted = false;
     if (data.session_id) state.sessionId = data.session_id;
     emit('onClearAlert');
     setConnState('connected');
@@ -630,9 +640,22 @@ window.createMossVoiceClient = function (callbacks = {}) {
     break;
 
    case 'bridge.error': {
+    if (ws) ws._bridgeErrorHandled = true;
     const msgText = data.message || '语音连接发生错误';
+    const isRateLimit = data.code === 'upstream_http_429'
+     || data.status_code === 429
+     || data.code === 'upstream_closed_1013'
+     || /429/.test(msgText);
+    if (isRateLimit && !state.rateLimitNoted) {
+     state.rateLimitNoted = true;
+     emit('onSystemNote', msgText);
+    }
     if (data.retryable && state.callActive && !state.closing) {
-     scheduleReconnect(msgText, { resetSession: Boolean(data.reset_session) });
+     scheduleReconnect(msgText, {
+      resetSession: Boolean(data.reset_session),
+      severe: isRateLimit,
+      isRateLimit,
+     });
     } else {
      emit('onAlert', { message: msgText, warn: false, showReconnect: false });
      stop({ sendClose: false, finalState: 'error', customSub: msgText });
@@ -837,10 +860,15 @@ window.createMossVoiceClient = function (callbacks = {}) {
 
    case 'error': {
     const errObj = data.error || {};
+    const codeStr = String(errObj.code || 'error');
+    const errText = String(errObj.message || 'MOSS Live 协议错误');
+    const is429 = codeStr.includes('429') || /429|rate.?limit|too many|并发/i.test(errText);
     emit('onAlert', {
-     message: `协议提示（${errObj.code || 'error'}）：${errObj.message || 'MOSS Live 协议错误'}`,
-     warn: true,
-     showReconnect: false,
+     message: is429
+      ? `MOSS 服务限流或并发已满（HTTP 429）：${errText}`
+      : `协议提示（${codeStr}）：${errText}`,
+     warn: !is429,
+     showReconnect: is429,
     });
     break;
    }
@@ -877,7 +905,7 @@ window.createMossVoiceClient = function (callbacks = {}) {
     player.enqueuePcmBinary(ev.data);
     return;
    }
-   try { handleServerMessage(JSON.parse(ev.data)); } catch {}
+   try { handleServerMessage(JSON.parse(ev.data), ws); } catch {}
   };
 
   ws.onerror = () => {};
@@ -888,6 +916,9 @@ window.createMossVoiceClient = function (callbacks = {}) {
    state.bridgeReady = false;
    stopHeartbeat();
 
+   if (ws._bridgeErrorHandled) {
+    return;
+   }
    if (state.closing) {
     finalizeClosedCall();
     return;
@@ -939,6 +970,7 @@ window.createMossVoiceClient = function (callbacks = {}) {
   state.currentTurnId = '';
   state.callStartMs = 0;
   state.rttMs = 0;
+  state.rateLimitNoted = false;
 
   setConnState('connecting');
   setVoiceState('connecting', '正在请求麦克风权限并初始化音频引擎…');
@@ -1076,7 +1108,13 @@ window.createMossVoiceClient = function (callbacks = {}) {
  function reconnectNow() {
   if (!state.callActive) return start(state.sessionMeta);
   clearReconnectTimer();
+  if (state.ws) {
+   const old = state.ws;
+   state.ws = null;
+   try { old.close(1000, 'Manual reconnect'); } catch {}
+  }
   state.reconnectAttempt = 0;
+  state.rateLimitNoted = false;
   openWebSocket({ isReconnect: Boolean(state.sessionId) });
   return true;
  }

@@ -25,12 +25,13 @@ import logging
 import os
 import re
 import sys
+import time
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlencode
 
 import websockets
-from dotenv import load_dotenv
+from dotenv import dotenv_values, load_dotenv
 from fastapi import FastAPI, Query, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
@@ -69,6 +70,15 @@ ALLOWED_ORIGINS = [o.strip() for o in ALLOWED_ORIGINS_RAW.split(",") if o.strip(
 # MOSS Live protocol timeouts
 GRACEFUL_CLOSE_TIMEOUT_S = 5.0
 HANDSHAKE_STEP_TIMEOUT_S = 15.0
+
+# Multi-key rotation & failover settings
+KEY_COOLDOWN_429_S = 30.0
+KEY_COOLDOWN_AUTH_S = 300.0
+MAX_SESSION_KEY_CACHE = 500
+
+_key_rr_index = 0
+_key_cooldown_until: dict[str, float] = {}
+_session_key_map: dict[str, str] = {}
 
 PRESET_VOICES = [
     {
@@ -118,12 +128,76 @@ app.add_middleware(
 )
 
 
-def _get_api_key() -> str:
-    _load_env_files()
-    key = os.getenv("MOSS_API_KEY", "").strip()
-    if not key or key == "your_moss_api_key_here":
-        return ""
-    return key
+def _parse_key_list(raw: str | None) -> list[str]:
+    if not raw:
+        return []
+    keys: list[str] = []
+    for part in re.split(r"[\s,;]+", raw.strip()):
+        key = part.strip()
+        if key and key != "your_moss_api_key_here" and key not in keys:
+            keys.append(key)
+    return keys
+
+
+def _get_api_keys() -> list[str]:
+    env_path = REPO_ROOT / ".env"
+    file_vals = dotenv_values(env_path) if env_path.is_file() else {}
+    raw_single = file_vals.get("MOSS_API_KEY") if "MOSS_API_KEY" in file_vals else os.getenv("MOSS_API_KEY")
+    raw_multi = file_vals.get("MOSS_API_KEYS") if "MOSS_API_KEYS" in file_vals else os.getenv("MOSS_API_KEYS")
+
+    keys: list[str] = []
+    for k in _parse_key_list(raw_single) + _parse_key_list(raw_multi):
+        if k not in keys:
+            keys.append(k)
+    return keys
+
+
+def _mask_key(api_key: str) -> str:
+    if len(api_key) >= 14:
+        return f"{api_key[:7]}...{api_key[-4:]}"
+    return "***"
+
+
+def _mark_key_cooldown(api_key: str, seconds: float) -> None:
+    _key_cooldown_until[api_key] = time.monotonic() + seconds
+
+
+def _clear_key_cooldown(api_key: str) -> None:
+    _key_cooldown_until.pop(api_key, None)
+
+
+def _remember_session_key(session_id: str, api_key: str) -> None:
+    if not session_id or not api_key:
+        return
+    _session_key_map.pop(session_id, None)
+    _session_key_map[session_id] = api_key
+    while len(_session_key_map) > MAX_SESSION_KEY_CACHE:
+        oldest = next(iter(_session_key_map))
+        _session_key_map.pop(oldest, None)
+
+
+def _select_candidate_keys(api_keys: list[str], preferred_key: str | None = None) -> list[str]:
+    global _key_rr_index
+    if not api_keys:
+        return []
+
+    count = len(api_keys)
+    start = _key_rr_index % count
+    _key_rr_index = (start + 1) % count
+    rotated = api_keys[start:] + api_keys[:start]
+
+    now = time.monotonic()
+    ready = [k for k in rotated if _key_cooldown_until.get(k, 0.0) <= now]
+    cooled = sorted(
+        (k for k in rotated if _key_cooldown_until.get(k, 0.0) > now),
+        key=lambda k: _key_cooldown_until.get(k, 0.0),
+    )
+    ordered = ready + cooled
+
+    if preferred_key and preferred_key in ordered:
+        ordered.remove(preferred_key)
+        ordered.insert(0, preferred_key)
+    return ordered
 
 
 def _resolve_skill_dir() -> Path:
@@ -217,11 +291,13 @@ async def serve_index_page() -> FileResponse:
 @app.get("/api/health")
 async def health_check() -> dict[str, Any]:
     skill_info = inspect_skill_dir(_resolve_skill_dir())
+    api_keys = _get_api_keys()
     return {
         "status": "ok",
         "service": "orbi-moss-live",
         "model": MOSS_MODEL,
-        "api_key_configured": bool(_get_api_key()),
+        "api_key_configured": bool(api_keys),
+        "api_key_count": len(api_keys),
         "skill_name": skill_info["skill_name"],
         "skill_loaded": skill_info["skill_loaded"],
         "skill_files": skill_info["skill_files"],
@@ -272,14 +348,14 @@ async def moss_live_bridge(
 ) -> None:
     await client_ws.accept()
 
-    api_key = _get_api_key()
-    if not api_key:
+    api_keys = _get_api_keys()
+    if not api_keys:
         await _send_bridge_event(
             client_ws,
             "bridge.error",
             {
                 "code": "missing_api_key",
-                "message": "服务端未配置有效的 MOSS_API_KEY，请在根目录 .env 中填写密钥后重试。",
+                "message": "服务端未配置有效的 MOSS_API_KEY / MOSS_API_KEYS，请在根目录 .env 中填写密钥后重试。",
                 "retryable": False,
             },
         )
@@ -324,32 +400,128 @@ async def moss_live_bridge(
         },
     )
 
+    preferred_key = _session_key_map.get(session_id.strip()) if resume_requested and session_id else None
+    candidate_keys = _select_candidate_keys(api_keys, preferred_key=preferred_key)
+
     moss_ws = None
-    try:
-        moss_ws = await websockets.connect(upstream_url, **_ws_connect_kwargs(api_key))
-    except InvalidStatus as exc:
-        status_code = getattr(getattr(exc, "response", None), "status_code", None)
-        retryable = status_code not in {400, 401, 403, 404}
-        if status_code in {401, 403}:
-            msg = f"MOSS API 鉴权失败（HTTP {status_code}），请检查根目录 .env 中的 MOSS_API_KEY 是否正确有效。"
-        elif status_code == 429:
-            msg = "MOSS API 请求过于频繁或并发已满（HTTP 429），请稍后重试。"
-        else:
-            msg = f"MOSS Live 握手失败（HTTP {status_code or 'unknown'}），请稍后重试。"
-        logger.warning("Upstream handshake failed: status=%s err=%s", status_code, exc)
-        await _send_bridge_event(
-            client_ws,
-            "bridge.error",
-            {
-                "code": f"upstream_http_{status_code or 'error'}",
-                "message": msg,
-                "retryable": retryable,
-            },
-        )
-        await client_ws.close(code=1011, reason="Upstream handshake failed")
-        return
-    except (asyncio.TimeoutError, OSError, InvalidURI) as exc:
-        logger.warning("Upstream connection error: %s", exc)
+    used_api_key = ""
+    switched_from_preferred = False
+    rate_limited_count = 0
+    auth_failed_count = 0
+    last_status_code: int | None = None
+    last_connect_exc: Exception | None = None
+
+    total_keys = len(candidate_keys)
+    for idx, candidate_key in enumerate(candidate_keys):
+        try:
+            moss_ws = await websockets.connect(upstream_url, **_ws_connect_kwargs(candidate_key))
+            _clear_key_cooldown(candidate_key)
+            used_api_key = candidate_key
+            switched_from_preferred = bool(preferred_key and candidate_key != preferred_key)
+            logger.info(
+                "MOSS upstream connected: key=%s attempt=%d/%d resumed=%s switched_key=%s",
+                _mask_key(candidate_key),
+                idx + 1,
+                total_keys,
+                resume_requested,
+                switched_from_preferred,
+            )
+            break
+        except InvalidStatus as exc:
+            status_code = getattr(getattr(exc, "response", None), "status_code", None)
+            last_status_code = status_code
+            last_connect_exc = exc
+            if status_code == 429:
+                rate_limited_count += 1
+                _mark_key_cooldown(candidate_key, KEY_COOLDOWN_429_S)
+                logger.warning(
+                    "Upstream HTTP 429 on key=%s (%d/%d): %s",
+                    _mask_key(candidate_key),
+                    idx + 1,
+                    total_keys,
+                    exc,
+                )
+                if idx + 1 < total_keys:
+                    await _send_bridge_event(
+                        client_ws,
+                        "bridge.status",
+                        {
+                            "stage": "switching_key",
+                            "code": "upstream_http_429",
+                            "message": f"当前 MOSS 密钥触发限流（HTTP 429），正在切换备用密钥重试（{idx + 2}/{total_keys}）…",
+                            "resuming": resume_requested,
+                        },
+                    )
+                    continue
+                break
+            if status_code in {401, 403}:
+                auth_failed_count += 1
+                _mark_key_cooldown(candidate_key, KEY_COOLDOWN_AUTH_S)
+                logger.warning(
+                    "Upstream HTTP %s on key=%s (%d/%d): %s",
+                    status_code,
+                    _mask_key(candidate_key),
+                    idx + 1,
+                    total_keys,
+                    exc,
+                )
+                if idx + 1 < total_keys:
+                    await _send_bridge_event(
+                        client_ws,
+                        "bridge.status",
+                        {
+                            "stage": "switching_key",
+                            "code": f"upstream_http_{status_code}",
+                            "message": f"当前 MOSS 密钥鉴权失败（HTTP {status_code}），正在尝试备用密钥（{idx + 2}/{total_keys}）…",
+                            "resuming": resume_requested,
+                        },
+                    )
+                    continue
+                break
+            logger.warning("Upstream handshake failed: status=%s err=%s", status_code, exc)
+            break
+        except (asyncio.TimeoutError, OSError, InvalidURI) as exc:
+            last_connect_exc = exc
+            logger.warning("Upstream connection error: %s", exc)
+            break
+
+    if moss_ws is None:
+        if isinstance(last_connect_exc, InvalidStatus):
+            if rate_limited_count > 0 and (
+                last_status_code == 429 or rate_limited_count + auth_failed_count == total_keys
+            ):
+                status_code = 429
+                retryable = True
+                if total_keys > 1:
+                    msg = f"MOSS API 请求过于频繁或并发已满（HTTP 429，已轮询全部 {total_keys} 组密钥），请稍后重试。"
+                else:
+                    msg = "MOSS API 请求过于频繁或并发已满（HTTP 429），请稍后重试。"
+            elif last_status_code in {401, 403}:
+                status_code = last_status_code
+                retryable = False
+                msg = f"MOSS API 鉴权失败（HTTP {status_code}），请检查根目录 .env 中的 MOSS_API_KEY / MOSS_API_KEYS 是否正确有效。"
+            else:
+                status_code = last_status_code
+                retryable = status_code not in {400, 401, 403, 404}
+                msg = f"MOSS Live 握手失败（HTTP {status_code or 'unknown'}），请稍后重试。"
+
+            await _send_bridge_event(
+                client_ws,
+                "bridge.error",
+                {
+                    "code": f"upstream_http_{status_code or 'error'}",
+                    "status_code": status_code,
+                    "message": msg,
+                    "retryable": retryable,
+                    "tried_keys": total_keys,
+                },
+            )
+            await client_ws.close(
+                code=1011,
+                reason="Upstream HTTP 429" if status_code == 429 else "Upstream handshake failed",
+            )
+            return
+
         await _send_bridge_event(
             client_ws,
             "bridge.error",
@@ -378,6 +550,8 @@ async def moss_live_bridge(
             err_obj = (attach_resp.get("data") or {}).get("error") or {}
             err_code = err_obj.get("code") or "attach_failed"
             err_msg = err_obj.get("message") or "创建或恢复会话失败"
+            if resume_requested and switched_from_preferred:
+                err_msg = "已切换备用密钥，但原会话无法跨密钥恢复，将自动新建会话重连（原对话上下文会重置）。"
             await _send_bridge_event(
                 client_ws,
                 "bridge.error",
@@ -391,6 +565,7 @@ async def moss_live_bridge(
             return
 
         active_session_id = (attach_resp.get("data") or {}).get("session_id", "")
+        _remember_session_key(active_session_id, used_api_key)
         logger.info(
             "MOSS session attached: session_id=%s resumed=%s skill=%s (%d files)",
             active_session_id,
@@ -487,6 +662,7 @@ async def moss_live_bridge(
                 "model": MOSS_MODEL,
                 "skill": loaded_skill.name,
                 "resumed": resume_requested,
+                "key_switched": switched_from_preferred,
             },
         )
 
