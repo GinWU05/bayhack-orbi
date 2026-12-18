@@ -8,6 +8,7 @@ window.createMossVoiceClient = function (callbacks = {}) {
  const STORAGE_VOICE_KEY = 'orbi_voice_id';
  const STORAGE_SCENARIO_KEY = 'orbi_voice_scenario';
  const STORAGE_SPEED_KEY = 'orbi_voice_speed';
+ const STORAGE_USER_ID_KEY = 'orbi_user_id';
 
  const BACKOFF_MS = [1000, 2000, 4000, 8000, 15000];
  const PING_INTERVAL_MS = 15000;
@@ -43,6 +44,15 @@ window.createMossVoiceClient = function (callbacks = {}) {
   }
  } catch {}
 
+ function getOrCreateUserId() {
+  let uid = readSaved(STORAGE_USER_ID_KEY, '');
+  if (!uid) {
+   uid = 'orbi_' + (crypto.randomUUID ? crypto.randomUUID().slice(0, 12) : (Date.now().toString(36) + Math.random().toString(36).slice(2, 8)));
+   writeSaved(STORAGE_USER_ID_KEY, uid);
+  }
+  return uid;
+ }
+
  const state = {
   apiBaseOverride: normalizeApiBase(readSaved(STORAGE_API_KEY, '')),
   voiceId: readSaved(STORAGE_VOICE_KEY, '6c3152b1-1d4f-4e49-ade3-09f447712fec'),
@@ -55,7 +65,7 @@ window.createMossVoiceClient = function (callbacks = {}) {
   connState: 'disconnected',
   voiceState: 'disconnected',
   sessionId: '',
-  userId: 'orbi_' + Math.random().toString(36).slice(2, 10),
+  userId: getOrCreateUserId(),
   ws: null,
   reconnectAttempt: 0,
   reconnectTimer: null,
@@ -886,6 +896,7 @@ window.createMossVoiceClient = function (callbacks = {}) {
    user_stage: state.sessionMeta.userStage || '',
    user_aim: state.sessionMeta.userAim || '',
    scene_context: state.sessionMeta.sceneContext || '',
+   mode: state.sessionMeta.mode || 'free',
    voice_id: state.voiceId,
    scenario: state.scenario,
    speed: state.speed,
@@ -1165,6 +1176,7 @@ window.createMossVoiceClient = function (callbacks = {}) {
   checkHealth,
   getApiBase,
   setApiBase,
+  getUserId: () => state.userId,
   setVoice,
   setScenario,
   setSpeed,

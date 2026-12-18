@@ -1,12 +1,28 @@
-// Real-time MOSS Live voice companion dialog for Orbi (powered by socratic-career-midwife skill).
+// Unified Orbi AI Pet Career Companion UI:
+// - Full-duplex MOSS Live 1.1 real-time voice
+// - Streaming DeepSeek Flash multi-turn text chat with emotion & scene awareness
+// - Opt-in consent, 8-dimension structured profile (confirmed vs. tentative inference),
+//   long-term memory / 14-day micro-experiments, and game pre/post guidance.
 'use strict';
 window.createCompanion = function ({ context, freeze, resume, guide }) {
 
  const $ = id => document.getElementById(id);
  const panel = $('conversation');
+ const chatView = $('chatView');
+ const profileView = $('profileView');
+ const profileBody = $('profileBody');
+ const profileBtn = $('profile');
+ const profileBadge = $('profileBadge');
+ const profileBackBtn = $('profileBackBtn');
+ const profileExtractBtn = $('profileExtractBtn');
+ const consentBar = $('consentBar');
+ const consentAcceptBtn = $('consentAcceptBtn');
+ const consentDeclineBtn = $('consentDeclineBtn');
+
  const log = $('history');
  const options = $('replies');
  const box = $('sayText');
+ const sendBtn = $('saySendBtn');
 
  const statusDot = $('voiceStatusDot');
  const statusText = $('voiceStatusText');
@@ -29,19 +45,30 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
  const micFill = $('voiceMicFill');
  const outFill = $('voiceOutFill');
 
- const profile = { name: '', stage: '', aim: '' };
- let mode = 'first';
+ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+ let mode = 'first';          // 'first' | 'free' | 'pre_game' | 'in_game' | 'post_game' | 'returning'
+ let activeProfileTab = 'profile';
  let inputAt = 0;
  let autoScroll = true;
  let meterRaf = 0;
  let timerInterval = null;
  let greetTriggered = false;
+ let bootstrapped = false;
+ let hydratedFromDb = false;
+ let textStreaming = false;
+ let chatAbort = null;
+ let snapshot = null;
+ let llmConfigured = false;
+ let llmModel = 'deepseek-flash';
+ let wasVoiceActive = false;
 
- const userTurnBubbles = new Map();     // turn -> { p, textNode, tailNode, tagNode }
- const assistantRunBubbles = new Map(); // runId -> { p, bodyNode, tagNode }
+ const ephemeralHistory = [];           // In-memory history when user declines persistence
+ const userTurnBubbles = new Map();     // turn -> { p, body, tag }
+ const assistantRunBubbles = new Map(); // runId -> { p, body, tag, kind }
 
  const VOICE_LABELS = {
-  disconnected: { text: '实时语音 · 待机', dot: '' },
+  disconnected: { text: '智能陪伴 · 待机', dot: '' },
   connecting: { text: '实时语音 · 连接中…', dot: 'accent' },
   listening: { text: '实时语音 · 聆听中', dot: 'ok' },
   muted: { text: '实时语音 · 已静音', dot: 'warn' },
@@ -64,21 +91,36 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
  });
 
  function trimHistory() {
-  while (log.childElementCount > 60) {
+  while (log.childElementCount > 80) {
    log.firstElementChild.remove();
   }
  }
 
- function message(text, mine = false) {
+ function message(text, mine = false, { tag = '', emotionLabel = '' } = {}) {
   const p = document.createElement('p');
   p.className = mine ? 'mine' : 'answer';
-  p.textContent = text;
+  const body = document.createElement('span');
+  body.textContent = text;
+  p.appendChild(body);
+  if (tag) {
+   const t = document.createElement('span');
+   t.className = 'vtag';
+   t.textContent = tag;
+   p.appendChild(t);
+  }
+  if (emotionLabel && emotionLabel !== '平和' && emotionLabel !== '平静') {
+   const e = document.createElement('span');
+   e.className = 'etag';
+   e.textContent = emotionLabel;
+   p.appendChild(e);
+  }
   log.appendChild(p);
   trimHistory();
   scrollBottom();
   if (!mine && !voice.active) {
-   orbi.expression('talk', Math.min(4100, 650 + text.length * 72));
+   orbi.expression('talk', Math.min(4100, 650 + text.length * 60));
   }
+  return { p, body };
  }
 
  function systemNote(text) {
@@ -176,15 +218,46 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
   }
  }
 
- function showAlert(msgOrPayload, opts = {}) {
-  const payload = typeof msgOrPayload === 'object' && msgOrPayload !== null
-   ? msgOrPayload
-   : { message: msgOrPayload, ...opts };
-  const { message = '', warn = false, showReconnect = false } = payload;
-  alertText.textContent = String(message || '');
+ function renderSuggestions(suggestions) {
+  if (!Array.isArray(suggestions) || !suggestions.length) {
+   idleMenu();
+   return;
+  }
+  const pairs = [];
+  for (const s of suggestions.slice(0, 4)) {
+   if (!s || !s.label) continue;
+   if (s.action === 'send' && s.text) {
+    pairs.push([s.label, () => answer(s.text)]);
+   } else if (s.action === 'profile') {
+    pairs.push([s.label, () => showProfileView('profile')]);
+   } else if (s.action === 'directions') {
+    pairs.push([s.label, directions]);
+   } else if (s.action === 'play') {
+    pairs.push([s.label, play]);
+   } else if (s.action === 'guide' && s.zone) {
+    pairs.push([s.label, () => follow(Number(s.zone))]);
+   } else if (s.action === 'pre_game') {
+    pairs.push([s.label, () => triggerProactiveInChat('pre_game')]);
+   } else if (s.action === 'debrief') {
+    pairs.push([s.label, () => triggerProactiveInChat('post_game')]);
+   } else if (s.action === 'work_status') {
+    pairs.push([s.label, () => message(context().work)]);
+   } else if (s.action === 'close') {
+    pairs.push([s.label, skip]);
+   }
+  }
+  if (!pairs.length) {
+   idleMenu();
+   return;
+  }
+  choices(...pairs);
+ }
+
+ function showAlert(msg, { warn = false, showReconnect = false } = {}) {
+  alertText.textContent = msg;
   alertBox.classList.toggle('warn', Boolean(warn));
   reconnectBtn.hidden = !showReconnect;
-  alertBox.hidden = !message;
+  alertBox.hidden = false;
  }
 
  function clearAlert() {
@@ -248,10 +321,15 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
 
  function syncVoiceControls(snap) {
   const meta = VOICE_LABELS[snap.voiceState] || VOICE_LABELS.disconnected;
-  statusText.textContent = snap.subText && ['connecting', 'reconnecting', 'error'].includes(snap.voiceState)
-   ? snap.subText
-   : meta.text;
-  statusDot.className = 'vdot ' + meta.dot;
+  if (snap.callActive || snap.voiceState !== 'disconnected') {
+   statusText.textContent = snap.subText && ['connecting', 'reconnecting', 'error'].includes(snap.voiceState)
+    ? snap.subText
+    : meta.text;
+   statusDot.className = 'vdot ' + meta.dot;
+  } else {
+   statusText.textContent = llmConfigured ? `智能陪伴 · ${llmModel}` : meta.text;
+   statusDot.className = 'vdot ' + (llmConfigured ? 'ok' : '');
+  }
 
   if (snap.closing) {
    callBtn.textContent = '挂断中…';
@@ -279,19 +357,25 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
 
   box.placeholder = ready
    ? '语音连线中，可直接开口说，也可在这里打字发送…'
-   : '输入消息，或点击上方「开始语音对话」直接开聊…';
+   : '直接打字和 Orbi 聊，或点上方「开始语音对话」…';
 
   syncOrbiExpression(snap.voiceState);
   syncTimer();
   if (snap.callActive) startMeterLoop();
   else stopMeterLoop();
+
+  if (wasVoiceActive && !snap.callActive) {
+   // Voice call just finished: refresh profile after server finishes async extraction
+   setTimeout(() => refreshProfileSnapshot(), 2200);
+  }
+  wasVoiceActive = Boolean(snap.callActive);
  }
 
  const voice = window.createMossVoiceClient({
   onStateChange: snap => {
    syncVoiceControls(snap);
    if (snap.callActive && snap.bridgeReady) liveMenu();
-   else if (!snap.callActive && !panel.hidden && mode === 'free') idleMenu();
+   else if (!snap.callActive && !panel.hidden && profileView.hidden) idleMenu();
   },
   onUserTranscript: upsertUserBubble,
   onAssistantTranscript: upsertAssistantBubble,
@@ -305,13 +389,87 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
    if (!data.resumed && !greetTriggered) {
     greetTriggered = true;
     orbi.react(true);
-    const introPrompt = profile.name
-     ? `请以温暖松弛的口语向刚接通语音的“${profile.name}”打个简短招呼，并自然抛出阶段一的第 1 个核心问题（2-4 句话，只问 1 个问题）。`
-     : '请以温暖松弛的口语向刚接通语音的大学生朋友打个简短招呼，并自然抛出阶段一的第 1 个核心问题（2-4 句话，只问 1 个问题）。';
-    voice.triggerResponse(introPrompt, { interrupt: false });
+    const uname = snapshot?.user?.display_name || '';
+    const modeHint = mode === 'post_game'
+     ? '用户刚完成职业试玩并进入下班复盘，请结合上下文里的最近游戏行为，温暖开启复盘对话（2-4句，只问1个问题）。'
+     : mode === 'pre_game'
+      ? '用户准备试玩职业工牌，请结合已知画像温暖引导他怎么开始试玩（2-4句，只问1个问题）。'
+      : uname
+       ? `请以温暖松弛的口语向刚接通语音的“${uname}”打个简短招呼，如有过往记忆可自然承接，并抛出 1 个核心问题（2-4 句话）。`
+       : '请以温暖松弛的口语向刚接通语音的朋友打个简短招呼，并自然抛出第 1 个核心问题（2-4 句话，只问 1 个问题）。';
+    voice.triggerResponse(modeHint, { interrupt: false });
    }
   },
  });
+
+ const agentApi = window.createOrbiAgentClient({
+  getApiBase: () => voice.getApiBase(),
+  getUserId: () => voice.getUserId(),
+ });
+
+ function syncSnapshotUI(nextSnap) {
+  if (!nextSnap) return;
+  snapshot = nextSnap;
+  const stats = snapshot.stats || {};
+  const pendingReview = (stats.inferred_count || 0) + (stats.conflict_count || 0);
+  const totalItems = (stats.confirmed_count || 0) + (stats.inferred_count || 0);
+  if (pendingReview > 0) {
+   profileBadge.textContent = String(pendingReview);
+   profileBadge.title = `有 ${pendingReview} 条待核对推测/变更`;
+   profileBadge.hidden = false;
+  } else if (totalItems > 0) {
+   profileBadge.textContent = String(totalItems);
+   profileBadge.title = `已记录 ${totalItems} 条档案项`;
+   profileBadge.hidden = false;
+  } else {
+   profileBadge.hidden = true;
+  }
+
+  const consent = snapshot.user?.consent || {};
+  consentBar.hidden = Boolean(consent.decided) || !profileView.hidden;
+
+  if (!profileView.hidden) {
+   renderProfileView();
+  }
+ }
+
+ async function bootstrapAgent() {
+  try {
+   const res = await agentApi.bootstrap();
+   bootstrapped = true;
+   llmConfigured = Boolean(res.llm_configured);
+   llmModel = res.llm_model || 'deepseek-flash';
+   syncSnapshotUI(res.snapshot);
+
+   // Hydrate persisted recent messages once on page load if user opted in
+   const recent = res.snapshot?.recent_messages || [];
+   if (!hydratedFromDb && res.snapshot?.user?.consent?.memory && recent.length && !log.childElementCount) {
+    hydratedFromDb = true;
+    systemNote('已载入你上次的对话记忆（可在「我的档案 → 授权与隐私」随时关闭或清空）。');
+    for (const m of recent.slice(-12)) {
+     message(m.content, m.role === 'user', { tag: m.channel === 'voice' ? '语音' : '' });
+    }
+   }
+   if (!voice.active) {
+    statusText.textContent = llmConfigured ? `智能陪伴 · ${llmModel}` : '智能陪伴 · 仅本地';
+    statusDot.className = 'vdot ' + (llmConfigured ? 'ok' : 'warn');
+   }
+   return res;
+  } catch (err) {
+   console.debug('[companion] bootstrap failed:', err?.message);
+   return null;
+  }
+ }
+
+ async function refreshProfileSnapshot() {
+  try {
+   const res = await agentApi.getProfile();
+   if (res?.snapshot) syncSnapshotUI(res.snapshot);
+   return res?.snapshot || null;
+  } catch {
+   return null;
+  }
+ }
 
  // Sync saved settings into controls
  function loadSettingsUI() {
@@ -328,24 +486,29 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
   if (!res.ok) {
    backendHint.textContent = `未连通后端（${res.base}），请先在 backend/ 启动 FastAPI 服务。`;
    if (!voice.active) {
-    statusText.textContent = '实时语音 · 后端未启动';
+    statusText.textContent = '智能陪伴 · 后端未启动';
     statusDot.className = 'vdot warn';
    }
    return res;
   }
   const info = res.info || {};
-  if (!info.api_key_configured) {
-   backendHint.textContent = `已连通 ${res.base}，但根目录 .env 尚未填入有效的 MOSS_API_KEY。`;
-   showAlert('后端已启动，但未检测到有效的 MOSS_API_KEY，请在根目录 .env 中填写后重试。', { warn: true });
-  } else if (!info.skill_loaded) {
+  llmConfigured = Boolean(info.llm_configured);
+  llmModel = info.llm_model || 'deepseek-flash';
+
+  const voiceOk = Boolean(info.api_key_configured && info.skill_loaded);
+  if (!info.skill_loaded) {
    backendHint.textContent = `已连通 ${res.base}，但未找到 socratic-career-midwife 技能目录。`;
    showAlert('服务端缺少 socratic-career-midwife 技能文件，请检查 SKILL_DIR 配置。', { warn: false });
   } else {
-   const keyBadge = info.api_key_count > 1 ? ` · ${info.api_key_count} 组密钥` : '';
-   backendHint.textContent = `后端就绪 · ${info.model}${keyBadge} · 技能 ${info.skill_name}`;
-   if (!voice.active && voice.voiceState !== 'error') {
-    clearAlert();
-    statusText.textContent = '实时语音 · 就绪';
+   const parts = [
+    llmConfigured ? `文字对话 ${llmModel} 就绪` : '文字模型未配置',
+    voiceOk ? `实时语音 ${info.model} 就绪` : 'MOSS 语音密钥未配置',
+    'SQLite 本地记忆已挂载',
+   ];
+   backendHint.textContent = parts.join(' · ');
+   clearAlert();
+   if (!voice.active) {
+    statusText.textContent = llmConfigured ? `智能陪伴 · ${llmModel}` : '实时语音 · 就绪';
     statusDot.className = 'vdot ok';
    }
   }
@@ -354,14 +517,14 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
 
  async function startVoiceSession() {
   if (voice.active || voice.closing) return;
+  showChatView();
   greetTriggered = false;
-  mode = 'free';
+  if (mode === 'first') mode = 'free';
   const sceneText = context().greet || '';
   await voice.start({
-   userName: profile.name,
-   userStage: profile.stage,
-   userAim: profile.aim,
+   userName: snapshot?.user?.display_name || '',
    sceneContext: sceneText,
+   mode: mode || 'free',
   });
  }
 
@@ -389,12 +552,315 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
   }
  }
 
+ function showChatView() {
+  profileView.hidden = true;
+  chatView.hidden = false;
+  panel.classList.remove('wide');
+  const consent = snapshot?.user?.consent;
+  consentBar.hidden = !consent || Boolean(consent.decided);
+ }
+
+ function showProfileView(tab = activeProfileTab) {
+  activeProfileTab = tab;
+  chatView.hidden = true;
+  consentBar.hidden = true;
+  profileView.hidden = false;
+  panel.classList.add('wide');
+  for (const btn of profileView.querySelectorAll('.ptab')) {
+   const isAct = btn.dataset.ptab === activeProfileTab;
+   btn.classList.toggle('active', isAct);
+   btn.setAttribute('aria-selected', String(isAct));
+  }
+  renderProfileView();
+  refreshProfileSnapshot();
+ }
+
+ function renderProfileView() {
+  if (!snapshot) {
+   profileBody.innerHTML = '<p class="sub">正在连接本地档案库…</p>';
+   return;
+  }
+
+  if (activeProfileTab === 'profile') {
+   const stats = snapshot.stats || {};
+   const dims = snapshot.dimensions || [];
+   const dimOptions = dims.map(d => `<option value="${esc(d.id)}">${esc(d.label)}</option>`).join('');
+
+   let html = `
+    <div class="pstats">
+     <span>已确认 <b>${stats.confirmed_count || 0}</b></span>
+     <span>· 待验证推测 <b>${stats.inferred_count || 0}</b></span>
+     ${stats.conflict_count ? `<span>· 待确认变更 <b>${stats.conflict_count}</b></span>` : ''}
+     <span>· 区分「用户明确表达」与「系统推测」</span>
+    </div>
+    <details>
+     <summary>+ 手动补充一条职业档案信息</summary>
+     <form id="manualAddForm" class="paddForm">
+      <select name="dimension">${dimOptions}</select>
+      <input name="key" maxlength="40" placeholder="条目名，如：专业、意向城市" required />
+      <input name="value" class="full" maxlength="220" placeholder="具体内容，如：法学大三，希望留在长三角…" required />
+      <button type="submit" class="prime full">保存为已确认信息</button>
+     </form>
+    </details>
+   `;
+
+   for (const dim of dims) {
+    const items = dim.items || [];
+    html += `<div class="pdim">
+     <div class="pdimHead"><h4>${esc(dim.label)}</h4><small>${esc(dim.description)}</small></div>`;
+    if (!items.length) {
+     html += '<p class="pempty">暂未记录，聊天或试玩后会自动提取，也可上方手动补充。</p>';
+    } else {
+     for (const item of items) {
+      const hasConflict = Boolean(item.conflict_value);
+      const cls = hasConflict ? 'conflict' : item.status === 'inferred' ? 'inferred' : 'confirmed';
+      const badgeText = hasConflict
+       ? '待确认变更'
+       : item.status === 'confirmed'
+        ? '用户明确表达 · 已确认'
+        : `系统推测 · 待验证 (${Math.round((item.confidence || 0.65) * 100)}%)`;
+      html += `<div class="pitem ${cls}" data-item-id="${item.id}">
+       <div class="pitemTop">
+        <span class="pitemKey">${esc(item.key)}</span>
+        <span class="pstatus ${cls}">${badgeText}</span>
+       </div>
+       <div class="pitemVal">${esc(item.value)}</div>
+       ${hasConflict ? `<div class="pitemMeta">新线索：「${esc(item.conflict_value)}」</div>` : ''}
+       ${item.evidence_quote ? `<div class="pitemMeta">依据：「${esc(item.evidence_quote)}」</div>` : ''}
+       ${item.verify_question && item.status !== 'confirmed' ? `<div class="pitemMeta">待求证：${esc(item.verify_question)}</div>` : ''}
+       <div class="pitemOps">
+        ${hasConflict ? `<button type="button" class="ok" data-pop="accept_conflict" data-id="${item.id}">更新为新线索</button><button type="button" data-pop="dismiss_conflict" data-id="${item.id}">保留原值</button>` : ''}
+        ${!hasConflict && item.status === 'inferred' ? `<button type="button" class="ok" data-pop="confirm" data-id="${item.id}">确认属实</button><button type="button" data-pop="reject" data-id="${item.id}">不太符合</button>` : ''}
+        <button type="button" data-pop="edit" data-id="${item.id}" data-val="${esc(item.value)}">编辑</button>
+        <button type="button" class="danger" data-pop="delete" data-id="${item.id}">删除</button>
+       </div>
+      </div>`;
+     }
+    }
+    html += '</div>';
+   }
+   profileBody.innerHTML = html;
+   return;
+  }
+
+  if (activeProfileTab === 'memories') {
+   const memories = snapshot.memories || [];
+   const runs = snapshot.game_runs || [];
+   const kindLabels = {
+    session_summary: '对话记忆摘要',
+    game_reflection: '职业试玩复盘',
+    micro_experiment: '14 天微行动实验',
+    career_milestone: '职业探索节点',
+   };
+
+   let html = '<div class="pstats"><span>长期记忆与持续陪伴记录，Orbi 会在下次聊天和试玩前后自动结合这些上下文。</span></div>';
+   if (!memories.length) {
+    html += '<p class="pempty">还没有长期记忆摘要。开启记忆授权并聊上几轮，或完成一次试玩复盘后会自动沉淀。</p>';
+   } else {
+    for (const m of memories) {
+     const done = m.status === 'done';
+     html += `<div class="pmem ${done ? 'done' : ''}">
+      <div class="pmemHead">
+       <b>${esc(m.title)}</b>
+       <span class="pstatus ${done ? 'confirmed' : 'inferred'}">${esc(kindLabels[m.kind] || m.kind)}${done ? ' · 已完成' : ''}</span>
+      </div>
+      <p>${esc(m.summary)}</p>
+      ${m.due_hint ? `<div class="pitemMeta">跟进提示：${esc(m.due_hint)}</div>` : ''}
+      <div class="pitemOps">
+       <button type="button" class="ok" data-mop="${done ? 'reopen' : 'done'}" data-id="${m.id}">${done ? '标为进行中' : '标为已完成'}</button>
+       <button type="button" class="danger" data-mop="delete" data-id="${m.id}">删除</button>
+      </div>
+     </div>`;
+    }
+   }
+
+   if (runs.length) {
+    html += '<div class="pdim"><div class="pdimHead"><h4>最近职业试玩记录</h4><small>用于游戏后复盘</small></div>';
+    for (const r of runs.slice(0, 3)) {
+     html += `<div class="pitem confirmed">
+      <div class="pitemTop">
+       <span class="pitemKey">${esc(r.pack_title || r.pack_id)}</span>
+       <span class="pstatus confirmed">${esc(r.status)}</span>
+      </div>
+      <div class="pitemMeta">切入：${r.entry_choice === 'material' ? '先翻材料' : r.entry_choice === 'person' ? '先听当事人' : '自由进入'} · 追问 ${(r.asked || []).length} 项 · 摘录 ${r.evidence_count || 0} 份 · 交稿 ${r.draft_count || 0} 次${r.pref ? ` · 下班自评「${esc(r.pref)}」` : ''}</div>
+     </div>`;
+    }
+    html += '</div>';
+   }
+   profileBody.innerHTML = html;
+   return;
+  }
+
+  // Privacy & consent tab
+  const u = snapshot.user || {};
+  const c = u.consent || {};
+  profileBody.innerHTML = `
+   <div class="pprivacy">
+    <div class="pnameRow">
+     <input id="privacyNameInput" maxlength="24" placeholder="想让 Orbi 怎么称呼你？" value="${esc(u.display_name || '')}" />
+     <button id="privacyNameSave" type="button" class="prime">保存称呼</button>
+    </div>
+    <label class="ptoggle">
+     <input id="chkConsentMem" type="checkbox" ${c.memory ? 'checked' : ''} />
+     <span><b>保存多轮对话与长期记忆</b><br><small>跨页面保留近期对话、阶段摘要和 14 天微行动进度（存放在本地 SQLite）。</small></span>
+    </label>
+    <label class="ptoggle">
+     <input id="chkConsentProf" type="checkbox" ${c.profile ? 'checked' : ''} />
+     <span><b>从自然对话提取 8 维职业画像</b><br><small>自动区分「用户明确表达」与「待验证推测」，绝不作为招聘评估或能力打分。</small></span>
+    </label>
+    <label class="ptoggle">
+     <input id="chkConsentGame" type="checkbox" ${c.game ? 'checked' : ''} />
+     <span><b>记录职业试玩行为用于复盘</b><br><small>把追问、材料对照、交稿和下班自评同步给 Orbi，用于生成个性化复盘。</small></span>
+    </label>
+    <div class="pitemMeta">本地身份标识：<code>${esc(u.user_id || '')}</code> · 已存消息 ${snapshot.stats?.message_count || 0} 条</div>
+    <div class="pdangerRow">
+     <button id="exportProfileBtn" type="button" class="secondary">导出档案 JSON</button>
+     <button id="clearMsgsOnlyBtn" type="button" class="secondary">仅清空对话记录</button>
+     <button id="wipeAllBtn" type="button" class="danger">彻底删除全部记忆与档案</button>
+    </div>
+   </div>
+  `;
+ }
+
+ profileBody.addEventListener('submit', async e => {
+  if (e.target.id !== 'manualAddForm') return;
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  const dimension = String(fd.get('dimension') || '');
+  const key = String(fd.get('key') || '').trim();
+  const value = String(fd.get('value') || '').trim();
+  if (!key || !value) return;
+  try {
+   const res = await agentApi.addProfileItem({ dimension, key, value, status: 'confirmed' });
+   syncSnapshotUI(res.snapshot);
+   window.feedback?.('已保存到你的职业档案。');
+  } catch (err) {
+   showAlert('保存失败：' + err.message, { warn: true });
+  }
+ });
+
+ profileBody.addEventListener('click', async e => {
+  const popBtn = e.target.closest('[data-pop]');
+  if (popBtn) {
+   const op = popBtn.dataset.pop;
+   const id = Number(popBtn.dataset.id);
+   try {
+    let res = null;
+    if (op === 'confirm') res = await agentApi.updateProfileItem(id, { status: 'confirmed' });
+    else if (op === 'reject') res = await agentApi.updateProfileItem(id, { status: 'rejected' });
+    else if (op === 'accept_conflict') res = await agentApi.updateProfileItem(id, { acceptConflict: true });
+    else if (op === 'dismiss_conflict') res = await agentApi.updateProfileItem(id, { dismissConflict: true });
+    else if (op === 'edit') {
+     const nextVal = prompt('修改这条档案内容：', popBtn.dataset.val || '');
+     if (nextVal === null || !nextVal.trim()) return;
+     res = await agentApi.updateProfileItem(id, { value: nextVal.trim(), status: 'confirmed' });
+    } else if (op === 'delete') {
+     res = await agentApi.deleteProfileItem(id);
+    }
+    if (res?.snapshot) syncSnapshotUI(res.snapshot);
+   } catch (err) {
+    showAlert('操作失败：' + err.message, { warn: true });
+   }
+   return;
+  }
+
+  const mopBtn = e.target.closest('[data-mop]');
+  if (mopBtn) {
+   const op = mopBtn.dataset.mop;
+   const id = Number(mopBtn.dataset.id);
+   try {
+    let res = null;
+    if (op === 'done') res = await agentApi.updateMemory(id, { status: 'done' });
+    else if (op === 'reopen') res = await agentApi.updateMemory(id, { status: 'active' });
+    else if (op === 'delete') res = await agentApi.deleteMemory(id);
+    if (res?.snapshot) syncSnapshotUI(res.snapshot);
+   } catch (err) {
+    showAlert('操作失败：' + err.message, { warn: true });
+   }
+   return;
+  }
+
+  if (e.target.id === 'privacyNameSave') {
+   const val = $('privacyNameInput')?.value?.trim() || '';
+   try {
+    const res = await agentApi.updateConsent({ displayName: val });
+    syncSnapshotUI(res.snapshot);
+    window.feedback?.(val ? `已保存称呼「${val}」。` : '已清空称呼。');
+   } catch (err) {
+    showAlert('保存称呼失败：' + err.message, { warn: true });
+   }
+   return;
+  }
+
+  if (e.target.id === 'exportProfileBtn' && snapshot) {
+   const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: 'application/json;charset=utf-8' });
+   const a = document.createElement('a');
+   a.href = URL.createObjectURL(blob);
+   a.download = 'orbi_career_profile.json';
+   a.click();
+   setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+   return;
+  }
+
+  if (e.target.id === 'clearMsgsOnlyBtn') {
+   if (!confirm('确认仅清空对话记录？（你的 8 维职业档案和长期记忆会保留）')) return;
+   try {
+    const res = await agentApi.clearMessages();
+    ephemeralHistory.length = 0;
+    userTurnBubbles.clear();
+    assistantRunBubbles.clear();
+    log.replaceChildren();
+    syncSnapshotUI(res.snapshot);
+    window.feedback?.('对话记录已清空。');
+   } catch (err) {
+    showAlert('清空失败：' + err.message, { warn: true });
+   }
+   return;
+  }
+
+  if (e.target.id === 'wipeAllBtn') {
+   if (!confirm('确认彻底删除你在本地的全部对话、8 维职业档案、长期记忆与试玩记录？此操作不可撤销。')) return;
+   try {
+    const res = await agentApi.wipeAllData();
+    ephemeralHistory.length = 0;
+    userTurnBubbles.clear();
+    assistantRunBubbles.clear();
+    log.replaceChildren();
+    hydratedFromDb = false;
+    syncSnapshotUI(res.snapshot);
+    window.feedback?.('已彻底删除所有个人记录与档案。');
+   } catch (err) {
+    showAlert('删除失败：' + err.message, { warn: true });
+   }
+  }
+ });
+
+ profileBody.addEventListener('change', async e => {
+  if (!['chkConsentMem', 'chkConsentProf', 'chkConsentGame'].includes(e.target.id)) return;
+  try {
+   const res = await agentApi.updateConsent({
+    memory: Boolean($('chkConsentMem')?.checked),
+    profile: Boolean($('chkConsentProf')?.checked),
+    game: Boolean($('chkConsentGame')?.checked),
+   });
+   syncSnapshotUI(res.snapshot);
+  } catch (err) {
+   showAlert('更新授权失败：' + err.message, { warn: true });
+  }
+ });
+
  function close() {
   if (panel.hidden) return;
+  if (chatAbort) {
+   try { chatAbort.abort(); } catch {}
+   chatAbort = null;
+   textStreaming = false;
+  }
   if (voice.active && !voice.closing) {
    voice.stop({ sendClose: true });
   }
   stopMeterLoop();
+  showChatView();
   panel.hidden = $('chatShade').hidden = true;
   box.blur();
   block(false);
@@ -411,6 +877,7 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
   if (!panel.hidden) return;
   freeze();
   block(true);
+  showChatView();
   panel.hidden = $('chatShade').hidden = false;
   document.body.classList.add('chatting');
   if (orbi.away) $('petBack').click();
@@ -419,87 +886,87 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
   orbi.clock();
   scrollBottom();
   refreshBackendHealth();
+  bootstrapAgent();
  }
 
  function idleMenu() {
-  mode = 'free';
-  choices(
+  const hasGame = (snapshot?.stats?.game_run_count || 0) > 0;
+  const items = [
    ['开始语音对话', startVoiceSession],
-   ['帮我带路', directions],
-   ['动一动', play],
-   ['直接探索', skip]
-  );
+   ['帮我选试玩方向', () => triggerProactiveInChat('pre_game')],
+  ];
+  if (hasGame) items.push(['复盘刚才的试玩', () => triggerProactiveInChat('post_game')]);
+  items.push(['帮我带路', directions], ['动一动', play]);
+  choices(...items);
  }
 
  function liveMenu() {
   choices(
    ['让 Orbi 接着问', () => voice.triggerResponse('请自然接话，用简短温暖的 2-4 句口语继续推进职业方向探索，并只问 1 个核心问题。', { interrupt: false })],
    ['帮我做个总结', () => voice.triggerResponse('用户希望现在进入收尾总结阶段，请先用 60 秒左右温暖口语做镜像复述、工作生态特征和 1 个两周最小行动实验。', { interrupt: true })],
-   ['清空字幕', clearTranscript],
+   ['查看我的档案', () => showProfileView('profile')],
    ['挂断并探索', skip]
   );
  }
 
- function clearTranscript() {
-  userTurnBubbles.clear();
-  assistantRunBubbles.clear();
-  log.replaceChildren();
-  systemNote('字幕记录已清空。');
+ async function triggerProactiveInChat(trigger, extraNote = '') {
+  showChatView();
+  if (trigger === 'pre_game') mode = 'pre_game';
+  else if (trigger === 'post_game') mode = 'post_game';
+  orbi.expression('thinking', 2400);
+  const placeholder = message('Orbi 正在整理思路…');
+  try {
+   const res = await agentApi.proactive({
+    trigger,
+    scene: context().greet || '',
+    packId: window.LESSON?.id || 'LD-01',
+    extraNote,
+    saveToHistory: true,
+   });
+   placeholder.body.textContent = res.message || '我在，想从哪儿聊起？';
+   orbi.expression(res.expression || 'talk', 2600);
+   if (res.mode) mode = res.mode;
+   if (!snapshot?.user?.consent?.memory && res.message) {
+    ephemeralHistory.push({ role: 'assistant', content: res.message });
+   }
+   renderSuggestions(res.suggestions);
+   scrollBottom();
+  } catch (err) {
+   placeholder.body.textContent = trigger === 'post_game'
+    ? '今天在会谈室辛苦啦！刚才从追问到核对材料再交底稿，哪一步让你觉得最顺手，或者最消耗能量？'
+    : '早呀，我是 Orbi！你可以直接打字和我聊，也可以点上方「开始语音对话」开口聊——最近关于未来方向，脑子里最常冒出来的一个念头是什么？';
+   idleMenu();
+  }
  }
 
- function greeting() {
+ async function greeting() {
   open();
   mode = 'free';
   orbi.react(true);
+  await bootstrapAgent();
   if (!log.childElementCount) {
-   message('早呀，我是 Orbi！点「开始语音对话」就能直接开口和我聊你对未来方向的真实想法，也可以先逛逛海湾。');
+   await triggerProactiveInChat('greeting');
+  } else if (snapshot?.memories?.length) {
+   await triggerProactiveInChat('greeting');
+  } else {
+   idleMenu();
   }
-  idleMenu();
+ }
+
+ async function openWithMode(nextMode, { trigger = '', extraNote = '' } = {}) {
+  open();
+  mode = nextMode || 'free';
+  await bootstrapAgent();
+  if (trigger) {
+   await triggerProactiveInChat(trigger, extraNote);
+  } else {
+   idleMenu();
+  }
  }
 
  function skip() {
-  mode = 'free';
   box.value = '';
   close();
- }
-
- function info() {
-  const prevMode = mode;
-  mode = 'profile';
-  message(
-   '本局称呼与背景（可选，用于连线时传给 Orbi）：\n' +
-   '称呼：' + (profile.name || '未填写') + '\n' +
-   '阶段：' + (profile.stage || '未填写') + '\n' +
-   '想法：' + (profile.aim || '未填写')
-  );
-  choices(
-   ['填写称呼', () => {
-    mode = 'edit_name';
-    message('想让我怎么称呼你？在下方输入后回车即可。');
-    box.placeholder = '输入昵称后按回车…';
-    box.focus();
-   }],
-   ['填写年级/阶段', () => {
-    mode = 'edit_stage';
-    message('你现在是大几或处在什么阶段？在下方输入后回车即可。');
-    box.placeholder = '例如：大二、大三纠结考研还是找工作…';
-    box.focus();
-   }],
-   ['清空记录与信息', () => {
-    profile.name = profile.stage = profile.aim = '';
-    userTurnBubbles.clear();
-    assistantRunBubbles.clear();
-    log.replaceChildren();
-    box.value = '';
-    message('已清空本局对话记录和个人信息，工作底稿没有改动。');
-    mode = prevMode === 'first' ? 'free' : prevMode;
-    voice.active && voice.ready ? liveMenu() : idleMenu();
-   }],
-   ['返回', () => {
-    mode = 'free';
-    voice.active && voice.ready ? liveMenu() : idleMenu();
-   }]
-  );
  }
 
  function follow(n) {
@@ -533,27 +1000,80 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
   );
  }
 
+ async function streamTextChat(value) {
+  if (textStreaming) return;
+  textStreaming = true;
+  sendBtn.disabled = true;
+
+  const userRec = message(value, true);
+  if (!snapshot?.user?.consent?.memory) {
+   ephemeralHistory.push({ role: 'user', content: value });
+  }
+
+  orbi.expression('thinking');
+  const replyRec = message('…', false);
+  let acc = '';
+  let scheduledExtract = false;
+
+  chatAbort = new AbortController();
+  try {
+   await agentApi.streamChat({
+    message: value,
+    mode: mode === 'first' ? 'free' : mode,
+    scene: `${document.body.dataset.phase || ''} · ${context().greet || ''}`.trim(),
+    ephemeralHistory: snapshot?.user?.consent?.memory ? [] : ephemeralHistory.slice(-12),
+    signal: chatAbort.signal,
+    onMeta: meta => {
+     if (meta.emotion_label && meta.emotion_label !== '平和' && meta.emotion_label !== '平静') {
+      const et = document.createElement('span');
+      et.className = 'etag';
+      et.textContent = meta.emotion_label;
+      userRec.p.appendChild(et);
+     }
+     if (meta.expression) orbi.expression(meta.expression);
+     if (meta.emotion === 'excited') orbi.react(true);
+    },
+    onDelta: delta => {
+     acc += delta.text || '';
+     replyRec.body.textContent = acc || '…';
+     if (acc.length < 18) orbi.expression('talk');
+     scrollBottom();
+    },
+    onDone: done => {
+     const finalReply = (done.reply || acc || '').trim();
+     replyRec.body.textContent = finalReply || '我在听呢，你可以接着往下说。';
+     if (!snapshot?.user?.consent?.memory && finalReply) {
+      ephemeralHistory.push({ role: 'assistant', content: finalReply });
+     }
+     orbi.expression(done.expression || 'talk', 2200);
+     renderSuggestions(done.suggestions);
+     scheduledExtract = Boolean(done.extraction_scheduled);
+     scrollBottom();
+    },
+    onError: err => {
+     replyRec.body.textContent = err.message || 'Orbi 暂时没连上，请稍后再试。';
+     orbi.expression();
+    },
+   });
+  } catch (err) {
+   if (err?.name !== 'AbortError') {
+    replyRec.body.textContent = `暂时没连上后端文字对话（${err.message}）。请确认已启动 python3 backend/server.py，或点上方「开始语音对话」。`;
+    showAlert(`文字对话请求失败：${err.message}`, { warn: true });
+   }
+  } finally {
+   chatAbort = null;
+   textStreaming = false;
+   sendBtn.disabled = false;
+   if (scheduledExtract) {
+    setTimeout(() => refreshProfileSnapshot(), 2600);
+   }
+  }
+ }
+
  function answer(str) {
-  const value = str.trim();
+  const value = String(str || '').trim();
   if (!value) return;
-
-  if (mode === 'edit_name') {
-   profile.name = value.slice(0, 20);
-   message(value, true);
-   message('记下啦，下次连线我会叫你「' + profile.name + '」。');
-   mode = 'free';
-   voice.active && voice.ready ? liveMenu() : idleMenu();
-   return;
-  }
-
-  if (mode === 'edit_stage') {
-   profile.stage = value.slice(0, 52);
-   message(value, true);
-   message('收到，已记录你的当前阶段：「' + profile.stage + '」。');
-   mode = 'free';
-   voice.active && voice.ready ? liveMenu() : idleMenu();
-   return;
-  }
+  showChatView();
 
   // When MOSS Live voice session is connected, send text straight into the live session
   if (voice.active && voice.ready) {
@@ -562,25 +1082,34 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
    return;
   }
 
-  // Local navigation & bay commands while voice is disconnected
-  message(value, true);
-  if (/我是谁|我的信息|个人信息/.test(value)) return info();
-  if (/走路|怎么移动|自由移动|跑步|走动|怎么操作/.test(value)) {
+  // Explicit quick world-navigation / mascot commands stay instant
+  if (/^(我的信息|我的档案|查看档案|打开档案)$/.test(value)) {
+   showProfileView('profile');
+   return;
+  }
+  if (/^(带路|帮我带路|怎么走|去律所|去书屋|去栈桥)$/.test(value)) {
+   message(value, true);
+   return directions();
+  }
+  if (/^(动一动|换装|跳一下|挥手)$/.test(value)) {
+   message(value, true);
+   return play();
+  }
+  if (/^(怎么移动|怎么操作|键位)$/.test(value)) {
+   message(value, true);
    message('按住 WASD 移动，Shift 快走。拖动鼠标环视，右键点空地就能走过去。也可以点小地图，途中按任意方向键接手。');
    idleMenu();
    return;
   }
-  if (/怎么走|在哪|方向|哪里|迷路|带路|去律所|去书屋|去栈桥/.test(value)) return directions();
-  if (/动一动|跳|换装|挥手/.test(value)) return play();
-  if (/笔记|进度|还差|做到哪/.test(value)) {
+  if (/^(笔记进度|当前进度|还差什么)$/.test(value)) {
+   message(value, true);
    message(context().work);
    idleMenu();
    return;
   }
 
-  profile.aim = value.slice(0, 100);
-  message('点上方「开始语音对话」接通 MOSS Live 实时语音后，我就能边听你说边用语音陪你聊这件事（连线后也支持打字）。');
-  choices(['立即开始语音', startVoiceSession], ['帮我带路', directions], ['直接探索', skip]);
+  // All natural conversation goes to the unified DeepSeek Flash streaming agent
+  streamTextChat(value);
  }
 
  function toggle() {
@@ -593,9 +1122,10 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
    greeting();
   } else {
    if (!log.childElementCount) {
-    message('我在这儿。点击「开始语音对话」随时继续聊，或者让我带你逛海湾。');
+    triggerProactiveInChat('greeting');
+   } else {
+    voice.active && voice.ready ? liveMenu() : idleMenu();
    }
-   voice.active && voice.ready ? liveMenu() : idleMenu();
   }
  }
 
@@ -631,10 +1161,63 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
   apiBaseInput.value = voice.getSettings().apiBase;
   backendHint.textContent = '正在检测 ' + effective + '/api/health …';
   refreshBackendHealth();
+  bootstrapAgent();
+ };
+
+ consentAcceptBtn.onclick = async () => {
+  try {
+   const res = await agentApi.updateConsent({ memory: true, profile: true, game: true });
+   syncSnapshotUI(res.snapshot);
+   systemNote('已开启记忆与 8 维职业档案授权，你随时可在「我的档案」中核对、修改或一键清空。');
+  } catch (err) {
+   showAlert('授权保存失败：' + err.message, { warn: true });
+  }
+ };
+
+ consentDeclineBtn.onclick = async () => {
+  try {
+   const res = await agentApi.updateConsent({ memory: false, profile: false, game: false });
+   syncSnapshotUI(res.snapshot);
+   systemNote('已切换为「仅本轮临时聊」，对话与档案不会落库保存。');
+  } catch {
+   consentBar.hidden = true;
+  }
+ };
+
+ profileBtn.onclick = () => {
+  if (profileView.hidden) showProfileView('profile');
+  else showChatView();
+ };
+
+ profileBackBtn.onclick = showChatView;
+
+ for (const tabBtn of profileView.querySelectorAll('.ptab')) {
+  tabBtn.onclick = () => showProfileView(tabBtn.dataset.ptab);
+ }
+
+ profileExtractBtn.onclick = async () => {
+  if (!snapshot?.user?.consent?.profile && !snapshot?.user?.consent?.memory) {
+   showAlert('请先在「授权与隐私」中开启记忆或画像提取授权。', { warn: true });
+   showProfileView('privacy');
+   return;
+  }
+  profileExtractBtn.disabled = true;
+  profileExtractBtn.textContent = '提取中…';
+  try {
+   const res = await agentApi.extractProfile({ source: 'chat', force: true });
+   syncSnapshotUI(res.snapshot);
+   const n = res.extraction?.updated_items?.length || 0;
+   window.feedback?.(n > 0 ? `已从近期对话更新 ${n} 条档案信息。` : '当前对话暂无新增可提取的档案项。');
+  } catch (err) {
+   showAlert('提取失败：' + err.message, { warn: true });
+  } finally {
+   profileExtractBtn.disabled = false;
+   profileExtractBtn.textContent = '立即提取';
+  }
  };
 
  box.addEventListener('input', () => {
-  if (!voice.active) orbi.expression(box.value ? 'listen' : '', 1450);
+  if (!voice.active && !textStreaming) orbi.expression(box.value ? 'listen' : '', 1450);
  });
 
  $('sayForm').onsubmit = e => {
@@ -647,7 +1230,6 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
  $('chatShade').onclick = skip;
  $('readingChat').onclick = toggle;
  reading.addEventListener('close', () => { if (modal) skip(); });
- $('profile').onclick = info;
  $('companion').onclick = toggle;
  $('closeChat').onclick = skip;
 
@@ -656,6 +1238,10 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
   if (e.code === 'Escape' && !panel.hidden) {
    e.preventDefault();
    e.stopImmediatePropagation();
+   if (!profileView.hidden) {
+    showChatView();
+    return;
+   }
    skip();
    return;
   }
@@ -667,11 +1253,17 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
   }
  }, true);
 
+ // Warm bootstrap in background so persistent user state is ready immediately
+ setTimeout(() => { if (!bootstrapped) bootstrapAgent(); }, 400);
+
  return {
   greeting,
   toggle,
   close,
   skip,
+  openWithMode,
+  sendGameEvent: (type, payload) => agentApi.sendGameEvent(type, payload),
+  requestProactive: opts => agentApi.proactive(opts),
   menu: () => (voice.active && voice.ready ? liveMenu() : idleMenu()),
   get open() { return !panel.hidden; },
  };

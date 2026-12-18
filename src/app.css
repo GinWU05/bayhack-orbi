@@ -256,3 +256,58 @@ body[data-phase=roam] #zones:before{content:'带路';align-self:center;padding:1
 #readingChat{float:right}
 #reading>button:hover{background:#255548}
 #reading:has(#conversation:not([hidden])){overflow:visible}
+
+/* Orbi AI Pet Agent: consent bar, 8-dimension profile drawer, memories, and emotion tags */
+#profile{position:relative;display:inline-flex;align-items:center;gap:5px}
+.pbadge{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;border-radius:99px;font-size:11px;font-weight:700;background:#d9842c;color:#fffdf6}
+#consentBar{margin-top:12px;padding:10px 13px;border-radius:14px;background:#fbf1d8;border:1px solid #e4cc97;font-size:13px;color:#4a3d28;display:flex;flex-direction:column;gap:8px}
+.consentActions{display:flex;gap:8px;flex-wrap:wrap}
+.consentActions button{padding:6px 13px;font-size:13px;border-radius:18px}
+#profileView{margin-top:12px;display:flex;flex-direction:column;gap:10px}
+.pbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pbar button{font-size:13px;padding:6px 12px;border-radius:18px}
+.ptabs{display:flex;gap:4px;background:#f3ead4;padding:3px;border-radius:20px;margin-right:auto}
+.ptab{background:transparent;color:#4d5c52;padding:5px 11px;border-radius:16px;font-size:13px;font-weight:600}
+.ptab.active{background:#25564e;color:#fffbea}
+#profileBody{max-height:54vh;overflow:auto;padding-right:4px;scrollbar-width:thin;overscroll-behavior:contain;display:flex;flex-direction:column;gap:10px}
+.pstats{display:flex;gap:8px;flex-wrap:wrap;font-size:12px;color:#59665c;padding:7px 11px;background:#f8f0dc;border-radius:11px;align-items:center}
+.pstats b{color:#204c43}
+.pdim{background:#fffef9;border:1px solid #e5dac0;border-radius:14px;padding:10px 13px}
+.pdimHead{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:6px}
+.pdimHead h4{margin:0;font-size:15px;color:#214b43}
+.pdimHead small{font-size:11px;color:#7a7c6b}
+.pempty{font-size:12px;color:#8c8a78;margin:4px 0}
+.pitem{padding:8px 10px;border-radius:10px;background:#fbf7ea;border:1px solid #ebe1c9;margin-top:6px;font-size:13px}
+.pitem.inferred{background:#fffaf0;border-style:dashed;border-color:#dfb773}
+.pitem.conflict{background:#fdf3ec;border-color:#dfa285}
+.pitemTop{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.pitemKey{font-weight:700;color:#234941}
+.pstatus{font-size:11px;padding:1px 7px;border-radius:99px;font-weight:600}
+.pstatus.confirmed{background:#d7ece1;color:#1d5a46}
+.pstatus.inferred{background:#f8e4be;color:#815314}
+.pstatus.conflict{background:#f7d8cc;color:#91341f}
+.pitemVal{margin:4px 0 3px;color:#2c423b;line-height:1.5}
+.pitemMeta{font-size:12px;color:#6c7260;margin:2px 0}
+.pitemOps{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.pitemOps button{font-size:12px;padding:3px 9px;border-radius:12px;background:#eee6d2;color:#2b4b43}
+.pitemOps button:hover{background:#dce7cf}
+.pitemOps button.ok{background:#25564e;color:#fffbea}
+.pitemOps button.danger{background:#f6ddd7;color:#8c2f21}
+.paddForm{background:#f8f0dc;border:1px solid #e4d6b7;border-radius:12px;padding:10px 12px;display:grid;grid-template-columns:1fr 1fr;gap:7px;font-size:13px}
+.paddForm select,.paddForm input{font:inherit;font-size:13px;padding:6px 8px;border:1px solid #d4c6a6;border-radius:8px;background:#fff;color:#24443b}
+.paddForm .full{grid-column:1/-1}
+.pmem{background:#fffef9;border:1px solid #e5dac0;border-radius:13px;padding:10px 13px;font-size:13px}
+.pmem.done{opacity:.7}
+.pmemHead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.pmemHead b{color:#214a42;font-size:14px}
+.pmem p{margin:5px 0;color:#3d5049;line-height:1.55}
+.pprivacy{background:#fffef9;border:1px solid #e5dac0;border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:10px;font-size:13px}
+.ptoggle{display:flex;align-items:flex-start;gap:9px;padding:4px 0;cursor:pointer}
+.ptoggle input{margin-top:3px;flex:none}
+.pnameRow{display:flex;gap:8px;align-items:center}
+.pnameRow input{flex:1;font:inherit;padding:7px 10px;border:1px solid #d4c6a6;border-radius:9px;background:#fff;color:#24443b}
+.pdangerRow{display:flex;gap:8px;flex-wrap:wrap;padding-top:8px;border-top:1px solid #eae0c8}
+.pdangerRow button{font-size:13px;padding:7px 12px;border-radius:16px}
+.pdangerRow .danger{background:#c44d3c;color:#fffaf5}
+#history .etag{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:99px;font-size:11px;background:#efe2c4;color:#6c5224;vertical-align:middle}
+#conversation.wide{width:clamp(600px,48vw,780px)}

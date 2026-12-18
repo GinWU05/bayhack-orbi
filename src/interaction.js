@@ -52,8 +52,8 @@ function home(){
 $('skip').onclick=()=>chooseJob(0);
 $('chatStart').onclick=()=>{
  state('talk');studio.go('calling');orbi.expression('talk',2460);
- show('今天想试试什么？','Orbi　/　本地字幕','<blockquote>先试一天律所助理吧。有人带了几份材料来，你想先听她讲，还是先翻一翻？</blockquote>'+
- row(btn('job-0','看看工牌','prime'),btn('voice','使用语音'),btn('home','回到窗边')),false)
+ show('今天想试试什么？','Orbi　/　游戏前引导','<blockquote>先试一天律所助理吧。有人带了几份材料来，你想先听她讲，还是先翻一翻？也可以让我结合你的档案给个试玩建议。</blockquote>'+
+ row(btn('orbi-pregame','结合档案问 Orbi','prime'),btn('job-0','看看工牌'),btn('voice','语音来电引导'),btn('home','回到窗边')),false)
 };
 function hint(){
  if(phase==='roam'){
@@ -72,10 +72,11 @@ function hint(){
 }
 let said='早呀！我是 Orbi。今天想去哪儿上班？';
 const menu=$('petPanel');
-function speak(line){
+function speak(line,withChat=false){
  said=line;orbi.expression('talk',2160);menu.hidden=false;
- menu.innerHTML='<b>Orbi　·　本地字幕</b>'+btn('closepet','×','exit')+'<p>'+escape(line)+'</p>'+
-  row(btn('hint','我该做什么'),btn('again','再说一遍'))+row(btn('rest','先安静一下'),btn('hidepet','收起'))
+ menu.innerHTML='<b>Orbi　·　海湾陪伴</b>'+btn('closepet','×','exit')+'<p>'+escape(line)+'</p>'+
+  (withChat?row(btn('open-chat','和 Orbi 聊聊','prime'),btn('hint','我该做什么')):row(btn('hint','我该做什么'),btn('again','再说一遍')))+
+  row(btn('rest','先安静一下'),btn('hidepet','收起'))
 }
 window.petMenu=()=>{if(agent.open)return;if(phase==='roam')return agent.toggle();if(['talk','phone'].includes(phase))return;chime();speak(hint())};
 function toggle(id,fn){
@@ -95,10 +96,76 @@ const agent=createCompanion({
   route:phase==='roam'?(walker.area==='lobby'?'朝桌子走近，按 E 入座；背后是出口。':'看小地图，左边是书屋，右边是律所，中间的路通往栈桥。按 1 到 4，我会带路；按 WASD 可以自己接着走。'):'点左上角「起身走动」或按 WASD 就能继续散步。'
  })
 });
+
+// Bridge bookshop phone/voice pre-game request (trial:game -> trial:voice) to Orbi Agent
+window.addEventListener('trial:game',async event=>{
+ const detail=event.detail;
+ if(!detail||detail.version!==1||detail.type!=='call.request')return;
+ const sid=detail.session;
+ const reply=(type,payload={})=>window.dispatchEvent(new CustomEvent('trial:voice',{detail:{version:1,session:sid,type,payload}}));
+ reply('call.ready');
+ reply('call.caption',{text:'正在结合你的职业档案整理试玩建议…'});
+ try{
+  const res=await agent.requestProactive({
+   trigger:'pre_game',
+   scene:detail.payload?.opening==='future_monday'?'来自未来的电话 · 书屋窗边':'Orbi 书屋游戏前引导',
+   packId:detail.payload?.packId||d.id,
+   saveToHistory:false
+  });
+  if(res?.message)reply('call.caption',{text:res.message.slice(0,170)});
+  setTimeout(()=>{
+   reply('context.ready',{
+    startAt:res?.startAt==='material'?'material':'person',
+    summary:(res?.summary||res?.message||'先体验律所助理初访，观察自己的工作体感。').slice(0,90),
+    packId:res?.packId||d.id,
+    recommendations:Array.isArray(res?.recommendations)?res.recommendations:[]
+   });
+  },900);
+ }catch{
+  reply('call.error');
+ }
+});
+
+// Proactive idle nudge in roam phase (gentle, once per roam session)
+let idleNudgeTimer=0,idleNudgeShown=false;
+function resetIdleNudge(){
+ clearTimeout(idleNudgeTimer);
+ if(phase!=='roam'||agent.open||idleNudgeShown)return;
+ idleNudgeTimer=setTimeout(async()=>{
+  if(phase!=='roam'||agent.open||idleNudgeShown)return;
+  idleNudgeShown=true;
+  try{
+   const res=await agent.requestProactive({
+    trigger:'idle_nudge',
+    scene:walker.area==='lobby'?'律所会谈室附近':walker.area==='study'?'窗边书屋附近':'海湾街区漫游',
+    packId:d.id,
+    saveToHistory:false
+   });
+   if(res?.message&&phase==='roam'&&!agent.open)speak(res.message,true);
+  }catch{}
+ },45000);
+}
+document.addEventListener('pointerdown',resetIdleNudge,{passive:true});
+document.addEventListener('keydown',resetIdleNudge,{passive:true});
+
+function syncReflectToAgent(extra={}){
+ agent.sendGameEvent('scene.reflect',{
+  packId:d.id,
+  packTitle:d.title,
+  pref,
+  asked:Array.from(asked,i=>d.ask[i]?.[0]||''),
+  evidenceSlots:slots.filter(k=>refs[k]).map(k=>book.item(k).title),
+  pairs:book.pairs.map(([k,x])=>book.item(k).title+' / '+book.item(x).title),
+  draftCount:book.drafts.length,
+  memoExcerpt:(book.note||'').slice(0,280),
+  ...extra
+ });
+}
 function explore(){
  futurePort.cancel();reader.leave();state('roam');
  walker.show();orbi.wear(walker.area==='lobby'?'lawyer':walker.area==='study'?'jobseeker':'');orbi.expression();
- $('group').textContent='/　法律职业体验'
+ $('group').textContent='/　法律职业体验';
+ resetIdleNudge()
 }
 function visit(site){
  if(phase!=='roam'||agent.open)return;
@@ -109,7 +176,9 @@ function visit(site){
   $('status').textContent='07:12　·　书屋'
  }else if(site==='sit'){
   if(visited){$('group').textContent='/　'+d.group;work();return}
-  futurePort.enter(focus);brief()
+  futurePort.enter(focus);
+  agent.sendGameEvent('scene.enter',{packId:d.id,packTitle:d.title,startAt:focus});
+  brief()
  }
 }
 $('leave').onclick=explore;
@@ -153,7 +222,7 @@ function brief(){
 function enter(where){
  if(!['phone','jobs','talk'].includes(phase))return;
  const arrive=futurePort.deferEntry(where);explore();
- walker.guide(3,()=>{if(phase!=='roam'||walker.nearby!=='sit')return;walker.leave();focus=where;arrive();brief()})
+ walker.guide(3,()=>{if(phase!=='roam'||walker.nearby!=='sit')return;walker.leave();focus=where;arrive();agent.sendGameEvent('scene.enter',{packId:d.id,packTitle:d.title,startAt:where});brief()})
 }
 const reader=makeReader({drawer,escape,btn,row,show,toast,model:()=>book,choose:pick,compare,refresh});
 function status(){
@@ -177,7 +246,8 @@ function compare(k,x){
  state('compare');which=k;status();
  const keys=[k,x].sort((a,b)=>slots.indexOf(a)-slots.indexOf(b));
  book.pair(k,x);reader.render(keys);studio.go('compare',false,{keys});
- futurePort.notify('scene.focus',{packId:d.id,slot:k})
+ futurePort.notify('scene.focus',{packId:d.id,slot:k});
+ agent.sendGameEvent('scene.compare',{packId:d.id,packTitle:d.title,pair:[book.item(k).title,book.item(x).title]})
 }
 function refresh(k){
  status();
@@ -227,6 +297,15 @@ function deliver(){
  }
  if(!book.deliver()){toast('和上次交件相同，没有重复提交。');return}
  futurePort.notify('scene.handoff',{packId:d.id,evidenceCount:Object.keys(refs).length,requestCount:requests.size});
+ agent.sendGameEvent('scene.handoff',{
+  packId:d.id,
+  packTitle:d.title,
+  evidenceCount:Object.keys(refs).length,
+  evidenceSlots:slots.filter(k=>refs[k]).map(k=>book.item(k).title),
+  requestCount:requests.size,
+  draftCount:book.drafts.length,
+  memoExcerpt:(book.note||'').slice(0,280)
+ });
  chime(820);review()
 }
 function review(){
@@ -271,8 +350,10 @@ function evening(mode=''){
    '<h3>求职准备</h3><p>从目标机构官网、律协或高校就业网查岗位说明，记下来源、核验日期和要求。把这份模拟底稿中可展示的步骤整理成一次面试练习。</p>'+row(btn('after','返回手记'),btn('save','带走底稿','prime')):
    facts+'<h3>'+said+'</h3><div class="roles">'+interests.map((v,i)=>btn('pref-'+i,v,'secondary'+(pref===v?' selected':''))).join('')+'</div>'+
    (pref?'<p>'+next+'</p>':'')+
-   row(btn('save','下载底稿','prime'),btn('retry',pref==='再追问'?'重试访谈':'重试对照'),btn('careers','职业方向'))+
-   '<p class="sub">选择仅留在本页。未连接语音、分析或长期保存服务。</p>'+row(btn('revise','回到工作'),btn('restart','重新开始')) ,false)
+   row(btn('orbi-debrief','和 Orbi 复盘今天','prime'),btn('save','下载底稿'),btn('careers','职业方向'))+
+   row(btn('retry',pref==='再追问'?'重试访谈':'重试对照'),btn('revise','回到工作'),btn('restart','重新开始'))+
+   '<p class="sub">开启记忆授权后，复盘发现会自动沉淀为待验证画像与 14 天微行动实验。</p>' ,false)
+ if(back)syncReflectToAgent();
 }
 drawer.oninput=e=>{if(e.target.id==='memo'){book.note=e.target.value;studio.sync(book,'memo')}};
 drawer.onchange=e=>{if(e.target.dataset.r!=null){
@@ -286,6 +367,9 @@ document.addEventListener('click',e=>{
  else if(a.startsWith('flip-'))chooseJob(+a.split('-')[1],!!+a.split('-')[2]);
  else if(a==='home')home();
  else if(a==='voice'){callPanel('等待语音端',false);futurePort.start('orbi')}
+ else if(a==='orbi-pregame'){agent.openWithMode('pre_game',{trigger:'pre_game'})}
+ else if(a==='orbi-debrief'){syncReflectToAgent();agent.openWithMode('post_game',{trigger:'post_game',extraNote:pref?`用户下班自评倾向：${pref}`:''})}
+ else if(a==='open-chat'){menu.hidden=true;agent.toggle()}
  else if(a==='hint')speak(hint());
  else if(a==='again')speak(said);
  else if(a==='rest')orbi.sleep(true);
@@ -298,7 +382,10 @@ document.addEventListener('click',e=>{
  else if(a.startsWith('ask-')){
   const j=+a.slice(4),first=!asked.has(j);asked.add(j);orbi.nod();studio.sync(book,'client');details(true);
   drawer.querySelector('[data-answer="'+j+'"]').scrollIntoView({block:'nearest'});
-  if(first)futurePort.notify('scene.question',{packId:d.id,index:j})
+  if(first){
+   futurePort.notify('scene.question',{packId:d.id,index:j});
+   agent.sendGameEvent('scene.question',{packId:d.id,packTitle:d.title,index:j,question:d.ask[j][0]})
+  }
  }
  else if(a.startsWith('trace-'))pick(a.slice(6),true);
  else if(a.startsWith('source-')){
@@ -313,7 +400,7 @@ document.addEventListener('click',e=>{
  else if(a==='review')review();
  else if(a==='after')evening();
  else if(a==='careers')evening('jobs');
- else if(a.startsWith('pref-')){pref=['再追问','对照材料','都不想','还不确定','跳过'][+a.slice(5)];evening()}
+ else if(a.startsWith('pref-')){pref=['再追问','对照材料','都不想','还不确定','跳过'][+a.slice(5)];syncReflectToAgent();evening()}
  else if(a==='retry'){if(pref==='再追问')pick('client');else compare('chat','contract')}
  else if(a.startsWith('replay-'))compare(...a.split('-').slice(1));
  else if(a==='restart'){if(!book.dirty||confirm('还有未导出的记录。放弃本局，重新开始？')){ignoreUnload=true;location.reload()}}

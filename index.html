@@ -24,38 +24,59 @@
 <button id="leave" hidden>起身离开　↗</button>
 <button id="companion" hidden>与 Orbi 聊聊　<kbd>C</kbd></button>
 <div id="chatShade" hidden></div>
-<section id="conversation" aria-label="与 Orbi 实时语音对话" hidden>
+<section id="conversation" aria-label="与 Orbi 智能陪伴对话" hidden>
  <div class="agentTitle">
   <b>Orbi</b>
-  <span class="vstatus"><i id="voiceStatusDot" class="vdot"></i><em id="voiceStatusText">实时语音 · 待机</em></span>
+  <span class="vstatus"><i id="voiceStatusDot" class="vdot"></i><em id="voiceStatusText">智能陪伴 · 待机</em></span>
   <button id="voiceCfgBtn" type="button" aria-expanded="false" aria-controls="voiceSettings">语音设置</button>
-  <button id="profile" type="button">我的信息</button>
+  <button id="profile" type="button">我的档案<span id="profileBadge" class="pbadge" hidden>0</span></button>
   <button id="closeChat" type="button" aria-label="收起对话">×</button>
  </div>
- <div id="voiceBar">
-  <button id="voiceCallBtn" type="button" class="vbtn call">开始语音对话</button>
-  <button id="voiceMuteBtn" type="button" class="vbtn" aria-pressed="false" disabled>静音</button>
-  <button id="voiceInterruptBtn" type="button" class="vbtn" disabled>打断</button>
-  <div class="vmeters" aria-hidden="true">
-   <span class="vmeter" title="麦克风输入"><small>麦</small><i><b id="voiceMicFill"></b></i></span>
-   <span class="vmeter" title="Orbi 语音输出"><small>声</small><i><b id="voiceOutFill"></b></i></span>
+ <div id="consentBar" hidden>
+  <span>开启记忆授权后，Orbi 会保存多轮对话、自动整理 8 维职业档案（区分确认与推测）并在试玩前后陪你复盘。你随时可修改或清空。</span>
+  <div class="consentActions">
+   <button id="consentAcceptBtn" type="button" class="prime">开启记忆与档案</button>
+   <button id="consentDeclineBtn" type="button" class="secondary">仅本轮临时聊</button>
   </div>
-  <span id="voiceTimer" aria-label="通话时长">00:00</span>
  </div>
- <div id="voiceAlert" role="alert" hidden>
-  <span id="voiceAlertText"></span>
-  <button id="voiceReconnectBtn" type="button" hidden>立即重连</button>
+ <div id="chatView">
+  <div id="voiceBar">
+   <button id="voiceCallBtn" type="button" class="vbtn call">开始语音对话</button>
+   <button id="voiceMuteBtn" type="button" class="vbtn" aria-pressed="false" disabled>静音</button>
+   <button id="voiceInterruptBtn" type="button" class="vbtn" disabled>打断</button>
+   <div class="vmeters" aria-hidden="true">
+    <span class="vmeter" title="麦克风输入"><small>麦</small><i><b id="voiceMicFill"></b></i></span>
+    <span class="vmeter" title="Orbi 语音输出"><small>声</small><i><b id="voiceOutFill"></b></i></span>
+   </div>
+   <span id="voiceTimer" aria-label="通话时长">00:00</span>
+  </div>
+  <div id="voiceAlert" role="alert" hidden>
+   <span id="voiceAlertText"></span>
+   <button id="voiceReconnectBtn" type="button" hidden>立即重连</button>
+  </div>
+  <div id="voiceSettings" hidden>
+   <label><span>音色</span><select id="voiceSelect"><option value="6c3152b1-1d4f-4e49-ade3-09f447712fec">暖暖（女声）</option><option value="6cc93520-3207-4f7a-bca9-2d560b9c306b">沐沐（男声）</option></select></label>
+   <label><span>接话节奏</span><select id="scenarioSelect"><option value="normal">日常对话</option><option value="eager">积极接话</option><option value="cautious">谨慎接话</option></select></label>
+   <label><span>语速</span><select id="speedSelect"><option value="0.9">0.9x</option><option value="1.0" selected>1.0x</option><option value="1.1">1.1x</option><option value="1.2">1.2x</option><option value="1.5">1.5x</option></select></label>
+   <label class="vapi"><span>后端地址</span><input id="apiBaseInput" type="url" placeholder="默认同源或 http://127.0.0.1:8000" /></label>
+   <div id="voiceBackendHint">正在检测后端服务…</div>
+  </div>
+  <div id="history" aria-live="polite"></div>
+  <div id="replies"></div>
+  <form id="sayForm"><input id="sayText" maxlength="400" autocomplete="off" aria-label="发送给 Orbi" placeholder="直接打字开聊，或点上方「开始语音对话」…" /><button id="saySendBtn" class="prime">发送</button></form>
  </div>
- <div id="voiceSettings" hidden>
-  <label><span>音色</span><select id="voiceSelect"><option value="6c3152b1-1d4f-4e49-ade3-09f447712fec">暖暖（女声）</option><option value="6cc93520-3207-4f7a-bca9-2d560b9c306b">沐沐（男声）</option></select></label>
-  <label><span>接话节奏</span><select id="scenarioSelect"><option value="normal">日常对话</option><option value="eager">积极接话</option><option value="cautious">谨慎接话</option></select></label>
-  <label><span>语速</span><select id="speedSelect"><option value="0.9">0.9x</option><option value="1.0" selected>1.0x</option><option value="1.1">1.1x</option><option value="1.2">1.2x</option></select></label>
-  <label class="vapi"><span>后端地址</span><input id="apiBaseInput" type="url" placeholder="默认同源或 http://127.0.0.1:8000" /></label>
-  <div id="voiceBackendHint">正在检测实时语音后端…</div>
+ <div id="profileView" hidden>
+  <div class="pbar">
+   <button id="profileBackBtn" type="button" class="secondary">← 返回对话</button>
+   <div class="ptabs" role="tablist">
+    <button type="button" class="ptab active" data-ptab="profile" role="tab" aria-selected="true">8 维档案</button>
+    <button type="button" class="ptab" data-ptab="memories" role="tab" aria-selected="false">记忆与陪伴</button>
+    <button type="button" class="ptab" data-ptab="privacy" role="tab" aria-selected="false">授权与隐私</button>
+   </div>
+   <button id="profileExtractBtn" type="button" class="vbtn" title="立即从近期对话提取并更新档案">立即提取</button>
+  </div>
+  <div id="profileBody"></div>
  </div>
- <div id="history" aria-live="polite"></div>
- <div id="replies"></div>
- <form id="sayForm"><input id="sayText" maxlength="260" autocomplete="off" aria-label="发送给 Orbi" placeholder="输入消息，或点击上方「开始语音对话」直接开聊…" /><button class="prime">发送</button></form>
 </section>
 <header><span><i></i> 人生试用期　<span class="thin" id="group">/　法律职业体验</span></span><span id="status">序章　/　07:12</span></header>
 <div id="cover" hidden>
@@ -82,5 +103,5 @@
 <script src="src/director.js"></script><script src="src/guide.js"></script><script src="src/harbor.js"></script>
 <script src="src/desk.js"></script><script src="src/visitor.js"></script><script src="src/gestures.js"></script><script src="src/studio.js"></script>
 <script src="src/notebook.js"></script><script src="src/reader.js"></script><script src="src/paths.js"></script><script src="src/walk.js"></script>
-<script src="src/moss-voice.js"></script><script src="src/companion.js"></script><script src="src/interaction.js"></script>
+<script src="src/moss-voice.js"></script><script src="src/orbi-agent.js"></script><script src="src/companion.js"></script><script src="src/interaction.js"></script>
 <script src="vendor/GLTFExporter.js"></script><script src="tools/export.js"></script></body></html>

@@ -16,3 +16,11 @@ venv/
 .DS_Store
 .vscode/
 .idea/
+
+# Local SQLite database
+backend/data/
+*.db
+*.sqlite
+*.sqlite3
+*.db-wal
+*.db-shm

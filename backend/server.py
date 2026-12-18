@@ -43,7 +43,11 @@ REPO_ROOT = BACKEND_DIR.parent
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
+from agent_core import build_agent_system_prompt, detect_emotion
+from agent_routes import create_agent_router, schedule_background_extraction
+from llm_client import DeepSeekClient
 from skill_loader import inspect_skill_dir, load_socratic_skill
+from store import OrbiStore
 
 
 def _load_env_files() -> None:
@@ -64,6 +68,7 @@ MOSS_REALTIME_URL = os.getenv("MOSS_REALTIME_URL", "wss://api.mosi.cn/v1/realtim
 MOSS_MODEL = os.getenv("MOSS_MODEL", "moss-live-1.1").strip()
 DEFAULT_VOICE_ID = os.getenv("MOSS_VOICE_ID", "6c3152b1-1d4f-4e49-ade3-09f447712fec").strip()
 SKILL_DIR_RAW = os.getenv("SKILL_DIR", "socratic-career-midwife").strip()
+DB_PATH_RAW = os.getenv("ORBI_DB_PATH", "backend/data/orbi_agent.db").strip()
 ALLOWED_ORIGINS_RAW = os.getenv("ALLOWED_ORIGINS", "*").strip()
 ALLOWED_ORIGINS = [o.strip() for o in ALLOWED_ORIGINS_RAW.split(",") if o.strip()] or ["*"]
 
@@ -123,9 +128,20 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=ALLOWED_ORIGINS,
     allow_credentials=False,
-    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["*"],
 )
+
+
+def _resolve_db_path() -> Path:
+    path = Path(DB_PATH_RAW)
+    if not path.is_absolute():
+        path = (REPO_ROOT / path).resolve()
+    return path
+
+
+store = OrbiStore(_resolve_db_path())
+deepseek_client = DeepSeekClient()
 
 
 def _parse_key_list(raw: str | None) -> list[str]:
@@ -298,6 +314,9 @@ async def health_check() -> dict[str, Any]:
         "model": MOSS_MODEL,
         "api_key_configured": bool(api_keys),
         "api_key_count": len(api_keys),
+        "llm_configured": deepseek_client.configured,
+        "llm_model": deepseek_client.model,
+        "db_ready": True,
         "skill_name": skill_info["skill_name"],
         "skill_loaded": skill_info["skill_loaded"],
         "skill_files": skill_info["skill_files"],
@@ -321,6 +340,9 @@ async def get_public_config() -> dict[str, Any]:
     }
 
 
+# Mount unified AI Pet Agent API router (chat, profile, consent, memories, game events)
+app.include_router(create_agent_router(store, deepseek_client, _resolve_skill_dir))
+
 # Mount only explicit public frontend asset directories (never exposing backend/, .env, or skill files)
 for _public_dir in ("src", "content", "art", "vendor"):
     _full_dir = REPO_ROOT / _public_dir
@@ -340,6 +362,7 @@ async def moss_live_bridge(
     user_stage: str | None = Query(default=None),
     user_aim: str | None = Query(default=None),
     scene_context: str | None = Query(default=None),
+    mode: str = Query(default="free"),
     voice_id: str | None = Query(default=None),
     scenario: str = Query(default="normal"),
     speed: float | None = Query(default=None),
@@ -363,6 +386,7 @@ async def moss_live_bridge(
         return
 
     skill_dir = _resolve_skill_dir()
+    effective_uid = (user_id or "").strip()
     try:
         loaded_skill = load_socratic_skill(
             skill_dir,
@@ -371,6 +395,21 @@ async def moss_live_bridge(
             user_aim=user_aim,
             scene_context=scene_context,
         )
+        if effective_uid:
+            user_snap = store.get_user_snapshot(effective_uid)
+            if user_name and not user_snap["user"].get("display_name"):
+                store.set_display_name(effective_uid, user_name)
+                user_snap = store.get_user_snapshot(effective_uid)
+            voice_persona_prompt, voice_instructions = build_agent_system_prompt(
+                skill_dir,
+                user_snap,
+                mode=mode if mode in {"free", "pre_game", "in_game", "post_game", "returning"} else "free",
+                scene_context=scene_context or "",
+                compact_for_voice=True,
+            )
+        else:
+            voice_persona_prompt = loaded_skill.persona_prompt
+            voice_instructions = loaded_skill.instructions
     except FileNotFoundError:
         logger.error("Required skill files missing in %s", skill_dir)
         await _send_bridge_event(
@@ -589,14 +628,14 @@ async def moss_live_bridge(
             else:
                 logger.warning("change_voice returned error, continuing with default voice.")
 
-        # 3. Inject server-side socratic-career-midwife skill via session.update
+        # 3. Inject server-side socratic-career-midwife skill + live user memory/profile via session.update
         session_config: dict[str, Any] = {
             "persona": {
                 "name": "Orbi",
                 "aliases": ["小饼"],
-                "prompt": loaded_skill.persona_prompt,
+                "prompt": voice_persona_prompt,
             },
-            "instructions": loaded_skill.instructions,
+            "instructions": voice_instructions,
             "reply_language": "zh",
             "scenario": {
                 "preset": selected_scenario,
@@ -666,7 +705,40 @@ async def moss_live_bridge(
             },
         )
 
-        # --- Full-Duplex Bidirectional Forwarding ---
+        # --- Full-Duplex Bidirectional Forwarding (with consented transcript capture) ---
+        voice_turns_captured = 0
+        recorded_user_turns: set[str] = set()
+        recorded_assistant_runs: set[str] = set()
+
+        def _maybe_persist_voice_turn(role: str, text: str) -> None:
+            nonlocal voice_turns_captured
+            if not effective_uid or not text.strip():
+                return
+            u = store.get_user(effective_uid)
+            if not u["consent"]["memory"]:
+                return
+            emo = detect_emotion(text)["emotion"] if role == "user" else ""
+            store.add_message(
+                effective_uid,
+                session_id=active_session_id or "voice_default",
+                role=role,
+                content=text.strip(),
+                channel="voice",
+                emotion=emo,
+                scene=scene_context or mode,
+            )
+            if role == "assistant":
+                voice_turns_captured += 1
+                if voice_turns_captured % 2 == 0 and (u["consent"]["profile"] or u["consent"]["memory"]):
+                    asyncio.create_task(
+                        schedule_background_extraction(
+                            store,
+                            deepseek_client,
+                            effective_uid,
+                            source="voice",
+                            force=False,
+                        )
+                    )
 
         async def browser_to_moss() -> None:
             nonlocal client_requested_close
@@ -696,6 +768,11 @@ async def moss_live_bridge(
                     logger.debug("Blocked unsupported/restricted client action: %s", action)
                     continue
 
+                if action == "conversation.item.create":
+                    item = payload.get("item") or {}
+                    if item.get("role") == "user" and item.get("content"):
+                        _maybe_persist_voice_turn("user", str(item["content"]))
+
                 if action == "session.close":
                     client_requested_close = True
                     await moss_ws.send(json.dumps({"action": "session.close"}))
@@ -714,7 +791,23 @@ async def moss_live_bridge(
                         parsed = json.loads(packet)
                     except json.JSONDecodeError:
                         continue
-                    if parsed.get("action") == "session.closed":
+                    act = parsed.get("action")
+                    data = parsed.get("data") or {}
+                    if act in {"input.transcript.done", "input.transcript.revised"}:
+                        turn_key = str(data.get("turn") or "")
+                        txt = str(data.get("text") or "").strip()
+                        if txt and (not turn_key or turn_key not in recorded_user_turns):
+                            if turn_key:
+                                recorded_user_turns.add(turn_key)
+                            _maybe_persist_voice_turn("user", txt)
+                    elif act == "output.transcript.done":
+                        run_key = str(data.get("run_id") or "")
+                        txt = str(data.get("text") or "").strip()
+                        if txt and (not run_key or run_key not in recorded_assistant_runs):
+                            if run_key:
+                                recorded_assistant_runs.add(run_key)
+                            _maybe_persist_voice_turn("assistant", txt)
+                    elif act == "session.closed":
                         session_closed_received = True
                         return
 
@@ -797,6 +890,21 @@ async def moss_live_bridge(
             },
         )
     finally:
+        if effective_uid:
+            try:
+                u_end = store.get_user(effective_uid)
+                if u_end["consent"]["profile"] or u_end["consent"]["memory"]:
+                    asyncio.create_task(
+                        schedule_background_extraction(
+                            store,
+                            deepseek_client,
+                            effective_uid,
+                            source="voice",
+                            force=True,
+                        )
+                    )
+            except Exception:
+                pass
         if moss_ws is not None:
             try:
                 if not session_closed_received and not client_requested_close:
