@@ -19,6 +19,8 @@
 
 ## 实机与开发
 
+[Orbi 动作录像](qa/Orbi.mp4) · [连续走动与翻页录像](qa/Walkthrough.mp4)（浏览器时钟逐帧采集，非帧率测试）。
+
 | 在书屋拿工牌 | 走到会谈桌 |
 | --- | --- |
 | ![窗边](qa/shots/1440/01-window.png) | ![会谈](qa/shots/1440/04-work.png) |
