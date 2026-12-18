@@ -2,7 +2,7 @@
 FastAPI backend for Orbit — Orbi (MOSS Live 1.1 full-duplex voice agent).
 
 Responsibilities:
-1. Keep MOSS_API_KEY strictly on the server (loaded from backend/.env with fallback to root .env).
+1. Keep MOSS_API_KEY strictly on the server (loaded from repository root .env).
 2. Load the `socratic-career-midwife` skill bundle server-side and inject it into
    MOSS Live via `session.update` — never exposing skill internals to clients.
 3. Provide a full-duplex WebSocket bridge (`/ws/moss-live`) between the Orbi web app
@@ -24,6 +24,7 @@ import json
 import logging
 import os
 import re
+import sys
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlencode
@@ -36,15 +37,16 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from websockets.exceptions import ConnectionClosed, InvalidStatus, InvalidURI
 
-from skill_loader import inspect_skill_dir, load_socratic_skill
-
 BACKEND_DIR = Path(__file__).resolve().parent
 REPO_ROOT = BACKEND_DIR.parent
+if str(BACKEND_DIR) not in sys.path:
+    sys.path.insert(0, str(BACKEND_DIR))
+
+from skill_loader import inspect_skill_dir, load_socratic_skill
 
 
 def _load_env_files() -> None:
-    """Load backend/.env first, then fall back to repository root .env without overwriting."""
-    load_dotenv(BACKEND_DIR / ".env", override=False)
+    """Load environment variables from the single repository root .env file."""
     load_dotenv(REPO_ROOT / ".env", override=False)
 
 
@@ -60,7 +62,7 @@ logger = logging.getLogger("orbi.moss_live")
 MOSS_REALTIME_URL = os.getenv("MOSS_REALTIME_URL", "wss://api.mosi.cn/v1/realtime").strip()
 MOSS_MODEL = os.getenv("MOSS_MODEL", "moss-live-1.1").strip()
 DEFAULT_VOICE_ID = os.getenv("MOSS_VOICE_ID", "6c3152b1-1d4f-4e49-ade3-09f447712fec").strip()
-SKILL_DIR_RAW = os.getenv("SKILL_DIR", "../socratic-career-midwife").strip()
+SKILL_DIR_RAW = os.getenv("SKILL_DIR", "socratic-career-midwife").strip()
 ALLOWED_ORIGINS_RAW = os.getenv("ALLOWED_ORIGINS", "*").strip()
 ALLOWED_ORIGINS = [o.strip() for o in ALLOWED_ORIGINS_RAW.split(",") if o.strip()] or ["*"]
 
@@ -127,7 +129,7 @@ def _get_api_key() -> str:
 def _resolve_skill_dir() -> Path:
     path = Path(SKILL_DIR_RAW)
     if not path.is_absolute():
-        path = (BACKEND_DIR / path).resolve()
+        path = (REPO_ROOT / path).resolve()
     return path
 
 
@@ -277,7 +279,7 @@ async def moss_live_bridge(
             "bridge.error",
             {
                 "code": "missing_api_key",
-                "message": "服务端未配置有效的 MOSS_API_KEY，请在 backend/.env 中填写密钥后重试。",
+                "message": "服务端未配置有效的 MOSS_API_KEY，请在根目录 .env 中填写密钥后重试。",
                 "retryable": False,
             },
         )
@@ -329,7 +331,7 @@ async def moss_live_bridge(
         status_code = getattr(getattr(exc, "response", None), "status_code", None)
         retryable = status_code not in {400, 401, 403, 404}
         if status_code in {401, 403}:
-            msg = f"MOSS API 鉴权失败（HTTP {status_code}），请检查 backend/.env 中的 MOSS_API_KEY 是否正确有效。"
+            msg = f"MOSS API 鉴权失败（HTTP {status_code}），请检查根目录 .env 中的 MOSS_API_KEY 是否正确有效。"
         elif status_code == 429:
             msg = "MOSS API 请求过于频繁或并发已满（HTTP 429），请稍后重试。"
         else:
@@ -647,4 +649,4 @@ if __name__ == "__main__":
 
     host = os.getenv("HOST", "127.0.0.1")
     port = int(os.getenv("PORT", "8000"))
-    uvicorn.run("server:app", host=host, port=port, reload=False)
+    uvicorn.run(app, host=host, port=port)

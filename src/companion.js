@@ -331,8 +331,8 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
   }
   const info = res.info || {};
   if (!info.api_key_configured) {
-   backendHint.textContent = `已连通 ${res.base}，但 backend/.env 尚未填入有效的 MOSS_API_KEY。`;
-   showAlert('后端已启动，但未检测到有效的 MOSS_API_KEY，请在 backend/.env 中填写后重试。', { warn: true });
+   backendHint.textContent = `已连通 ${res.base}，但根目录 .env 尚未填入有效的 MOSS_API_KEY。`;
+   showAlert('后端已启动，但未检测到有效的 MOSS_API_KEY，请在根目录 .env 中填写后重试。', { warn: true });
   } else if (!info.skill_loaded) {
    backendHint.textContent = `已连通 ${res.base}，但未找到 socratic-career-midwife 技能目录。`;
    showAlert('服务端缺少 socratic-career-midwife 技能文件，请检查 SKILL_DIR 配置。', { warn: false });

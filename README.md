@@ -9,10 +9,9 @@
 后端工程位于独立目录 [backend/](backend/)，技能目录位于 [socratic-career-midwife/](socratic-career-midwife/)：
 
 ```bash
-cd backend
-cp .env.example .env   # 填入 MOSS_API_KEY
-pip install -r requirements.txt
-python3 server.py
+cp .env.example .env   # 在仓库根目录填入 MOSS_API_KEY
+pip install -r backend/requirements.txt
+python3 backend/server.py
 ```
 
 浏览器打开 `http://127.0.0.1:8000`，点击「点击开始游戏」后即可在 Orbi 对话框点击「开始语音对话」开启全双工语音交流（支持随时打断、静音、音色与语速切换以及语音/文字混聊）。
