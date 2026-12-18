@@ -1,0 +1,650 @@
+"""
+FastAPI backend for Orbit — Orbi (MOSS Live 1.1 full-duplex voice agent).
+
+Responsibilities:
+1. Keep MOSS_API_KEY strictly on the server (loaded from backend/.env with fallback to root .env).
+2. Load the `socratic-career-midwife` skill bundle server-side and inject it into
+   MOSS Live via `session.update` — never exposing skill internals to clients.
+3. Provide a full-duplex WebSocket bridge (`/ws/moss-live`) between the Orbi web app
+   and `wss://api.mosi.cn/v1/realtime?model=moss-live-1.1`, supporting:
+   - Session attach & reconnect/resume (`session_id`)
+   - Voice switching (`change_voice`) and output speed/volume (`media.output.configure`)
+   - Continuous 16 kHz mono PCM S16LE uplink & 48 kHz mono PCM S16LE downlink
+   - Synchronized transcript, voice state, interruption, and playback receipt events
+   - Graceful `session.close` -> `session.closed` usage receipt handoff (up to 5s wait)
+4. Serve the Orbi frontend from the repository root over HTTP so browser microphone
+   capture and WebSocket streaming work out of the box on localhost.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import inspect
+import json
+import logging
+import os
+import re
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlencode
+
+import websockets
+from dotenv import load_dotenv
+from fastapi import FastAPI, Query, WebSocket, WebSocketDisconnect
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from websockets.exceptions import ConnectionClosed, InvalidStatus, InvalidURI
+
+from skill_loader import inspect_skill_dir, load_socratic_skill
+
+BACKEND_DIR = Path(__file__).resolve().parent
+REPO_ROOT = BACKEND_DIR.parent
+
+
+def _load_env_files() -> None:
+    """Load backend/.env first, then fall back to repository root .env without overwriting."""
+    load_dotenv(BACKEND_DIR / ".env", override=False)
+    load_dotenv(REPO_ROOT / ".env", override=False)
+
+
+_load_env_files()
+
+logging.basicConfig(
+    level=os.getenv("LOG_LEVEL", "INFO").upper(),
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+)
+logger = logging.getLogger("orbi.moss_live")
+
+# --- Configuration ---
+MOSS_REALTIME_URL = os.getenv("MOSS_REALTIME_URL", "wss://api.mosi.cn/v1/realtime").strip()
+MOSS_MODEL = os.getenv("MOSS_MODEL", "moss-live-1.1").strip()
+DEFAULT_VOICE_ID = os.getenv("MOSS_VOICE_ID", "6c3152b1-1d4f-4e49-ade3-09f447712fec").strip()
+SKILL_DIR_RAW = os.getenv("SKILL_DIR", "../socratic-career-midwife").strip()
+ALLOWED_ORIGINS_RAW = os.getenv("ALLOWED_ORIGINS", "*").strip()
+ALLOWED_ORIGINS = [o.strip() for o in ALLOWED_ORIGINS_RAW.split(",") if o.strip()] or ["*"]
+
+# MOSS Live protocol timeouts
+GRACEFUL_CLOSE_TIMEOUT_S = 5.0
+HANDSHAKE_STEP_TIMEOUT_S = 15.0
+
+PRESET_VOICES = [
+    {
+        "id": "6c3152b1-1d4f-4e49-ade3-09f447712fec",
+        "name": "暖暖（女声）",
+        "tag": "温暖亲切 · 推荐",
+    },
+    {
+        "id": "6cc93520-3207-4f7a-bca9-2d560b9c306b",
+        "name": "沐沐（男声）",
+        "tag": "自然沉稳",
+    },
+]
+
+SCENARIO_PRESETS = [
+    {"id": "normal", "name": "日常对话（默认）", "desc": "自然接话节奏，适合一对一语音聊天"},
+    {"id": "eager", "name": "积极接话", "desc": "停顿更短，互动更紧凑"},
+    {"id": "cautious", "name": "谨慎接话", "desc": "适合有环境噪声或需要多思考的场景"},
+]
+
+# Client actions permitted to be forwarded directly to MOSS Live.
+# `session.update` and `attach_session` are intentionally excluded so clients
+# cannot override or inspect the server-side socratic-career-midwife skill.
+ALLOWED_CLIENT_ACTIONS = {
+    "mic_state",
+    "playback.chunk.completed",
+    "playback.completed",
+    "playback.stopped",
+    "change_voice",
+    "media.output.configure",
+    "response.create",
+    "response.cancel",
+    "conversation.item.create",
+    "client_context.update",
+    "ping",
+    "session.close",
+}
+
+app = FastAPI(title="Orbit Orbi — MOSS Live API Service", version="2.0.0")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=ALLOWED_ORIGINS,
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["*"],
+)
+
+
+def _get_api_key() -> str:
+    _load_env_files()
+    key = os.getenv("MOSS_API_KEY", "").strip()
+    if not key or key == "your_moss_api_key_here":
+        return ""
+    return key
+
+
+def _resolve_skill_dir() -> Path:
+    path = Path(SKILL_DIR_RAW)
+    if not path.is_absolute():
+        path = (BACKEND_DIR / path).resolve()
+    return path
+
+
+def _build_moss_ws_url(user_id: str | None = None) -> str:
+    params: dict[str, str] = {"model": MOSS_MODEL}
+    if user_id:
+        cleaned_uid = re.sub(r"[^A-Za-z0-9._:@-]", "", user_id.strip())[:128]
+        if cleaned_uid:
+            params["user"] = cleaned_uid
+    sep = "&" if "?" in MOSS_REALTIME_URL else "?"
+    return f"{MOSS_REALTIME_URL}{sep}{urlencode(params)}"
+
+
+def _ws_connect_kwargs(api_key: str) -> dict[str, Any]:
+    headers = {"Authorization": f"Bearer {api_key}"}
+    sig = inspect.signature(websockets.connect)
+    header_kw = "additional_headers" if "additional_headers" in sig.parameters else "extra_headers"
+    return {
+        header_kw: headers,
+        "open_timeout": 12,
+        "ping_interval": 20,
+        "ping_timeout": 20,
+        "close_timeout": 8,
+        "max_size": None,
+    }
+
+
+async def _send_bridge_event(
+    client_ws: WebSocket, action: str, data: dict[str, Any] | None = None
+) -> None:
+    try:
+        await client_ws.send_text(
+            json.dumps({"action": action, "data": data or {}}, ensure_ascii=False)
+        )
+    except Exception:
+        pass
+
+
+async def _wait_for_moss_event(
+    moss_ws: Any,
+    client_ws: WebSocket,
+    expected_actions: set[str],
+    timeout_s: float = HANDSHAKE_STEP_TIMEOUT_S,
+) -> dict[str, Any]:
+    """
+    Read JSON frames from MOSS Live during the initial handshake until one of
+    `expected_actions` (or `error`) arrives, forwarding informational events to the client.
+    """
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + timeout_s
+
+    while True:
+        remaining = deadline - loop.time()
+        if remaining <= 0:
+            raise asyncio.TimeoutError(
+                f"Timed out waiting for MOSS event: {', '.join(sorted(expected_actions))}"
+            )
+        packet = await asyncio.wait_for(moss_ws.recv(), timeout=remaining)
+        if isinstance(packet, (bytes, bytearray)):
+            continue
+        try:
+            msg = json.loads(packet)
+        except json.JSONDecodeError:
+            continue
+
+        action = msg.get("action")
+        await client_ws.send_text(packet)
+
+        if action in expected_actions or action == "error":
+            return msg
+
+
+# --- HTTP Routes ---
+
+
+@app.get("/", include_in_schema=False)
+@app.get("/index.html", include_in_schema=False)
+async def serve_index_page() -> FileResponse:
+    page_path = REPO_ROOT / "index.html"
+    if not page_path.is_file():
+        return JSONResponse({"error": "index.html not found"}, status_code=404)  # type: ignore[return-value]
+    return FileResponse(page_path, media_type="text/html; charset=utf-8")
+
+
+@app.get("/api/health")
+async def health_check() -> dict[str, Any]:
+    skill_info = inspect_skill_dir(_resolve_skill_dir())
+    return {
+        "status": "ok",
+        "service": "orbi-moss-live",
+        "model": MOSS_MODEL,
+        "api_key_configured": bool(_get_api_key()),
+        "skill_name": skill_info["skill_name"],
+        "skill_loaded": skill_info["skill_loaded"],
+        "skill_files": skill_info["skill_files"],
+        "default_voice_id": DEFAULT_VOICE_ID,
+    }
+
+
+@app.get("/api/config")
+async def get_public_config() -> dict[str, Any]:
+    skill_info = inspect_skill_dir(_resolve_skill_dir())
+    return {
+        "model": MOSS_MODEL,
+        "skill_name": skill_info["skill_name"],
+        "default_voice_id": DEFAULT_VOICE_ID,
+        "voices": PRESET_VOICES,
+        "scenarios": SCENARIO_PRESETS,
+        "audio": {
+            "input": {"format": "pcm16", "sample_rate": 16000, "channels": 1},
+            "output": {"format": "pcm16", "sample_rate": 48000, "channels": 1},
+        },
+    }
+
+
+# Mount only explicit public frontend asset directories (never exposing backend/, .env, or skill files)
+for _public_dir in ("src", "content", "art", "vendor"):
+    _full_dir = REPO_ROOT / _public_dir
+    if _full_dir.is_dir():
+        app.mount(f"/{_public_dir}", StaticFiles(directory=str(_full_dir)), name=_public_dir)
+
+
+# --- Full-Duplex WebSocket Bridge ---
+
+
+@app.websocket("/ws/moss-live")
+async def moss_live_bridge(
+    client_ws: WebSocket,
+    session_id: str | None = Query(default=None),
+    user_id: str | None = Query(default=None),
+    user_name: str | None = Query(default=None),
+    user_stage: str | None = Query(default=None),
+    user_aim: str | None = Query(default=None),
+    scene_context: str | None = Query(default=None),
+    voice_id: str | None = Query(default=None),
+    scenario: str = Query(default="normal"),
+    speed: float | None = Query(default=None),
+    volume_db: float | None = Query(default=None),
+    time_zone: str | None = Query(default="Asia/Shanghai"),
+) -> None:
+    await client_ws.accept()
+
+    api_key = _get_api_key()
+    if not api_key:
+        await _send_bridge_event(
+            client_ws,
+            "bridge.error",
+            {
+                "code": "missing_api_key",
+                "message": "服务端未配置有效的 MOSS_API_KEY，请在 backend/.env 中填写密钥后重试。",
+                "retryable": False,
+            },
+        )
+        await client_ws.close(code=4001, reason="Missing MOSS_API_KEY")
+        return
+
+    skill_dir = _resolve_skill_dir()
+    try:
+        loaded_skill = load_socratic_skill(
+            skill_dir,
+            user_name=user_name,
+            user_stage=user_stage,
+            user_aim=user_aim,
+            scene_context=scene_context,
+        )
+    except FileNotFoundError:
+        logger.error("Required skill files missing in %s", skill_dir)
+        await _send_bridge_event(
+            client_ws,
+            "bridge.error",
+            {
+                "code": "missing_skill",
+                "message": "服务端未找到 socratic-career-midwife 技能目录，请检查 SKILL_DIR 配置。",
+                "retryable": False,
+            },
+        )
+        await client_ws.close(code=4002, reason="Missing skill files")
+        return
+
+    selected_voice = (voice_id or DEFAULT_VOICE_ID).strip()
+    selected_scenario = scenario if scenario in {"normal", "eager", "cautious"} else "normal"
+    upstream_url = _build_moss_ws_url(user_id=user_id)
+    resume_requested = bool(session_id and session_id.strip())
+
+    await _send_bridge_event(
+        client_ws,
+        "bridge.status",
+        {
+            "stage": "connecting_upstream",
+            "message": "正在连接 MOSS Live 实时语音服务…",
+            "resuming": resume_requested,
+        },
+    )
+
+    moss_ws = None
+    try:
+        moss_ws = await websockets.connect(upstream_url, **_ws_connect_kwargs(api_key))
+    except InvalidStatus as exc:
+        status_code = getattr(getattr(exc, "response", None), "status_code", None)
+        retryable = status_code not in {400, 401, 403, 404}
+        if status_code in {401, 403}:
+            msg = f"MOSS API 鉴权失败（HTTP {status_code}），请检查 backend/.env 中的 MOSS_API_KEY 是否正确有效。"
+        elif status_code == 429:
+            msg = "MOSS API 请求过于频繁或并发已满（HTTP 429），请稍后重试。"
+        else:
+            msg = f"MOSS Live 握手失败（HTTP {status_code or 'unknown'}），请稍后重试。"
+        logger.warning("Upstream handshake failed: status=%s err=%s", status_code, exc)
+        await _send_bridge_event(
+            client_ws,
+            "bridge.error",
+            {
+                "code": f"upstream_http_{status_code or 'error'}",
+                "message": msg,
+                "retryable": retryable,
+            },
+        )
+        await client_ws.close(code=1011, reason="Upstream handshake failed")
+        return
+    except (asyncio.TimeoutError, OSError, InvalidURI) as exc:
+        logger.warning("Upstream connection error: %s", exc)
+        await _send_bridge_event(
+            client_ws,
+            "bridge.error",
+            {
+                "code": "upstream_connect_failed",
+                "message": "无法连接 MOSS Live 服务，请检查服务端网络后重试。",
+                "retryable": True,
+            },
+        )
+        await client_ws.close(code=1011, reason="Upstream unreachable")
+        return
+
+    client_requested_close = False
+    session_closed_received = False
+
+    try:
+        # 1. Attach or resume session
+        attach_payload: dict[str, Any] = {
+            "action": "attach_session",
+            "session_id": session_id.strip() if resume_requested else None,
+        }
+        await moss_ws.send(json.dumps(attach_payload, ensure_ascii=False))
+        attach_resp = await _wait_for_moss_event(moss_ws, client_ws, {"session_attached"})
+
+        if attach_resp.get("action") == "error":
+            err_obj = (attach_resp.get("data") or {}).get("error") or {}
+            err_code = err_obj.get("code") or "attach_failed"
+            err_msg = err_obj.get("message") or "创建或恢复会话失败"
+            await _send_bridge_event(
+                client_ws,
+                "bridge.error",
+                {
+                    "code": err_code,
+                    "message": err_msg,
+                    "retryable": resume_requested,
+                    "reset_session": resume_requested,
+                },
+            )
+            return
+
+        active_session_id = (attach_resp.get("data") or {}).get("session_id", "")
+        logger.info(
+            "MOSS session attached: session_id=%s resumed=%s skill=%s (%d files)",
+            active_session_id,
+            resume_requested,
+            loaded_skill.name,
+            len(loaded_skill.loaded_files),
+        )
+
+        # 2. Set voice before session.update (per MOSS Live reference order)
+        active_voice_id = selected_voice
+        if selected_voice:
+            await moss_ws.send(
+                json.dumps(
+                    {"action": "change_voice", "voice_name": selected_voice},
+                    ensure_ascii=False,
+                )
+            )
+            voice_resp = await _wait_for_moss_event(moss_ws, client_ws, {"voice_changed"})
+            if voice_resp.get("action") == "voice_changed":
+                active_voice_id = (voice_resp.get("data") or {}).get("name") or selected_voice
+            else:
+                logger.warning("change_voice returned error, continuing with default voice.")
+
+        # 3. Inject server-side socratic-career-midwife skill via session.update
+        session_config: dict[str, Any] = {
+            "persona": {
+                "name": "Orbi",
+                "aliases": ["小饼"],
+                "prompt": loaded_skill.persona_prompt,
+            },
+            "instructions": loaded_skill.instructions,
+            "reply_language": "zh",
+            "scenario": {
+                "preset": selected_scenario,
+            },
+        }
+        await moss_ws.send(
+            json.dumps({"action": "session.update", "session": session_config}, ensure_ascii=False)
+        )
+        upd_resp = await _wait_for_moss_event(moss_ws, client_ws, {"session.updated"})
+        upd_data = upd_resp.get("data") or {}
+        if upd_resp.get("action") == "error" or upd_data.get("error"):
+            err_val = upd_data.get("error")
+            err_msg = (
+                err_val.get("message")
+                if isinstance(err_val, dict)
+                else (err_val or "会话技能配置失败")
+            )
+            logger.error("MOSS session.update failed: %s", err_msg)
+            await _send_bridge_event(
+                client_ws,
+                "bridge.error",
+                {
+                    "code": "session_update_failed",
+                    "message": f"会话配置失败：{err_msg}",
+                    "retryable": False,
+                },
+            )
+            return
+
+        # 4. Optional client timezone context
+        if time_zone:
+            tz_clean = re.sub(r"[^A-Za-z0-9_/+.-]", "", time_zone.strip())[:64]
+            if tz_clean:
+                await moss_ws.send(
+                    json.dumps(
+                        {
+                            "action": "client_context.update",
+                            "context": {"time_zone": tz_clean},
+                        },
+                        ensure_ascii=False,
+                    )
+                )
+
+        # 5. Optional output speed/volume adjustment
+        output_cfg: dict[str, Any] = {"action": "media.output.configure"}
+        if speed is not None and 0.5 <= speed <= 1.5 and abs(speed - 1.0) > 1e-3:
+            output_cfg["speed"] = round(speed, 2)
+        if volume_db is not None and -20.0 <= volume_db <= 16.0 and abs(volume_db) > 1e-3:
+            output_cfg["volume_db"] = round(volume_db, 1)
+        if len(output_cfg) > 1:
+            await moss_ws.send(json.dumps(output_cfg, ensure_ascii=False))
+
+        # 6. Enable microphone input on MOSS Live
+        await moss_ws.send(json.dumps({"action": "mic_state", "enabled": True}))
+
+        # 7. Notify browser that full-duplex audio streaming can start
+        await _send_bridge_event(
+            client_ws,
+            "bridge.ready",
+            {
+                "session_id": active_session_id,
+                "voice_id": active_voice_id,
+                "model": MOSS_MODEL,
+                "skill": loaded_skill.name,
+                "resumed": resume_requested,
+            },
+        )
+
+        # --- Full-Duplex Bidirectional Forwarding ---
+
+        async def browser_to_moss() -> None:
+            nonlocal client_requested_close
+            while True:
+                message = await client_ws.receive()
+                msg_type = message.get("type")
+                if msg_type == "websocket.disconnect":
+                    break
+
+                raw_bytes = message.get("bytes")
+                if raw_bytes is not None:
+                    if raw_bytes:
+                        await moss_ws.send(raw_bytes)
+                    continue
+
+                raw_text = message.get("text")
+                if raw_text is None:
+                    continue
+
+                try:
+                    payload = json.loads(raw_text)
+                except json.JSONDecodeError:
+                    continue
+
+                action = payload.get("action")
+                if action not in ALLOWED_CLIENT_ACTIONS:
+                    logger.debug("Blocked unsupported/restricted client action: %s", action)
+                    continue
+
+                if action == "session.close":
+                    client_requested_close = True
+                    await moss_ws.send(json.dumps({"action": "session.close"}))
+                    return
+
+                await moss_ws.send(json.dumps(payload, ensure_ascii=False))
+
+        async def moss_to_browser() -> None:
+            nonlocal session_closed_received
+            async for packet in moss_ws:
+                if isinstance(packet, (bytes, bytearray)):
+                    await client_ws.send_bytes(bytes(packet))
+                else:
+                    await client_ws.send_text(packet)
+                    try:
+                        parsed = json.loads(packet)
+                    except json.JSONDecodeError:
+                        continue
+                    if parsed.get("action") == "session.closed":
+                        session_closed_received = True
+                        return
+
+        up_task = asyncio.create_task(browser_to_moss(), name="browser_to_moss")
+        down_task = asyncio.create_task(moss_to_browser(), name="moss_to_browser")
+
+        done, pending = await asyncio.wait(
+            {up_task, down_task}, return_when=asyncio.FIRST_COMPLETED
+        )
+
+        if up_task in done and down_task in pending:
+            if client_requested_close:
+                try:
+                    await asyncio.wait_for(down_task, timeout=GRACEFUL_CLOSE_TIMEOUT_S)
+                except asyncio.TimeoutError:
+                    logger.info("Timed out waiting 5s for session.closed receipt.")
+                    down_task.cancel()
+                except Exception:
+                    pass
+            else:
+                down_task.cancel()
+        else:
+            for task in pending:
+                task.cancel()
+
+        for task in (up_task, down_task):
+            if task.done() and not task.cancelled():
+                exc = task.exception()
+                if exc and not isinstance(exc, (WebSocketDisconnect, ConnectionClosed)):
+                    raise exc
+
+    except ConnectionClosed as exc:
+        close_code = getattr(exc, "code", 1006)
+        close_reason = getattr(exc, "reason", "") or ""
+        logger.info("MOSS upstream closed: code=%s reason=%s", close_code, close_reason)
+        if not client_requested_close and not session_closed_received:
+            reset_session = close_code == 1008 and resume_requested
+            retryable = close_code != 1008 or reset_session
+            if close_code == 1013:
+                friendly = "MOSS 服务并发已满或维护中，正在等待重试…"
+            elif close_code == 1008 and reset_session:
+                friendly = "原会话已过期，将自动新建会话重新连接…"
+            elif close_code == 1008:
+                friendly = f"会话参数被服务端拒绝（{close_reason or '1008'}）。"
+            else:
+                friendly = f"与 MOSS Live 的连接已中断（code {close_code}）。"
+            await _send_bridge_event(
+                client_ws,
+                "bridge.error",
+                {
+                    "code": f"upstream_closed_{close_code}",
+                    "message": friendly,
+                    "retryable": retryable,
+                    "reset_session": reset_session,
+                },
+            )
+    except asyncio.TimeoutError as exc:
+        logger.warning("MOSS handshake timeout: %s", exc)
+        await _send_bridge_event(
+            client_ws,
+            "bridge.error",
+            {
+                "code": "handshake_timeout",
+                "message": "MOSS Live 会话初始化超时，请重试。",
+                "retryable": True,
+                "reset_session": resume_requested,
+            },
+        )
+    except WebSocketDisconnect:
+        logger.info("Browser client disconnected.")
+    except Exception as exc:
+        logger.exception("Unexpected bridge error: %s", exc)
+        await _send_bridge_event(
+            client_ws,
+            "bridge.error",
+            {
+                "code": "bridge_internal_error",
+                "message": f"实时语音服务异常：{exc}",
+                "retryable": True,
+            },
+        )
+    finally:
+        if moss_ws is not None:
+            try:
+                if not session_closed_received and not client_requested_close:
+                    await moss_ws.send(json.dumps({"action": "session.close"}))
+                    try:
+                        async with asyncio.timeout(2.5):
+                            async for packet in moss_ws:
+                                if isinstance(packet, str) and '"session.closed"' in packet:
+                                    break
+                    except Exception:
+                        pass
+            except Exception:
+                pass
+            try:
+                await moss_ws.close()
+            except Exception:
+                pass
+        try:
+            await client_ws.close()
+        except Exception:
+            pass
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    host = os.getenv("HOST", "127.0.0.1")
+    port = int(os.getenv("PORT", "8000"))
+    uvicorn.run("server:app", host=host, port=port, reload=False)
