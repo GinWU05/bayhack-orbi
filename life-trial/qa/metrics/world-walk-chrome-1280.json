@@ -1,0 +1,623 @@
+{
+  "device": {
+    "browser": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+    "device": "ANGLE (Intel, Intel(R) Arc(TM) Graphics (0x00007D55) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "cores": 22,
+    "screen": [
+      1280,
+      720
+    ],
+    "dpr": 1
+  },
+  "method": "file offline. rAF timestamps, renderer frame starts and Orbi command-to-next-draw; no screenshots, DPR=1. renderer info does not include driver buffers. Heap as exposed by performance.memory. Long frames >33.4 ms, over-budget >25.",
+  "entryMs": 5159.5,
+  "street": {
+    "calls": 78,
+    "triangles": 146497,
+    "gpuTextures": 45,
+    "sceneTextures": 44,
+    "estimatedRGBA8MiB": 120.13,
+    "pixelRatio": 1
+  },
+  "greeting": {
+    "intervals": {
+      "n": 297,
+      "mean": 17.06,
+      "hz": 58.62,
+      "median": 16.7,
+      "p95": 17.3,
+      "p99": 33.6,
+      "maximum": 83.2,
+      "over25": 5,
+      "over33": 3,
+      "over50": 1
+    },
+    "ms": {
+      "n": 297,
+      "mean": 17.052,
+      "hz": 58.65,
+      "median": 16.6,
+      "p95": 18.7,
+      "p99": 36.3,
+      "maximum": 89.8,
+      "over25": 5,
+      "over33": 4,
+      "over50": 1
+    },
+    "cpu": {
+      "n": 297,
+      "mean": 1.889,
+      "hz": 529.41,
+      "median": 1,
+      "p95": 5.8,
+      "p99": 18.4,
+      "maximum": 44.2,
+      "over25": 1,
+      "over33": 1,
+      "over50": 0
+    },
+    "rigDraw": {
+      "n": 231,
+      "mean": 0.266,
+      "hz": 3756.1,
+      "median": 0.2,
+      "p95": 0.7,
+      "p99": 1.4,
+      "maximum": 3.2,
+      "over25": 0,
+      "over33": 0,
+      "over50": 0
+    },
+    "reactionMs": {
+      "n": 2,
+      "mean": 20.95,
+      "hz": 47.73,
+      "median": 20.95,
+      "p95": 29.7,
+      "p99": 29.7,
+      "maximum": 29.7,
+      "over25": 1,
+      "over33": 0,
+      "over50": 0
+    },
+    "heap": 86400000,
+    "samples": [
+      [
+        54,
+        "harbor",
+        "harbor",
+        36.3,
+        1
+      ],
+      [
+        69,
+        "harbor",
+        "harbor",
+        89.8,
+        8.2
+      ],
+      [
+        262,
+        "harbor",
+        "harbor",
+        49.2,
+        1
+      ],
+      [
+        281,
+        "harbor",
+        "harbor",
+        34.3,
+        6.2
+      ]
+    ],
+    "info": {
+      "calls": 78,
+      "triangles": 146497,
+      "gpuTextures": 45,
+      "sceneTextures": 44,
+      "estimatedRGBA8MiB": 120.13,
+      "pixelRatio": 1
+    }
+  },
+  "firstWalk": {
+    "intervals": {
+      "n": 909,
+      "mean": 17.361,
+      "hz": 57.6,
+      "median": 16.7,
+      "p95": 17.9,
+      "p99": 33.5,
+      "maximum": 85.1,
+      "over25": 26,
+      "over33": 10,
+      "over50": 5
+    },
+    "ms": {
+      "n": 909,
+      "mean": 17.358,
+      "hz": 57.61,
+      "median": 16.6,
+      "p95": 22.3,
+      "p99": 39.8,
+      "maximum": 101.3,
+      "over25": 33,
+      "over33": 18,
+      "over50": 5
+    },
+    "cpu": {
+      "n": 909,
+      "mean": 1.859,
+      "hz": 538.0,
+      "median": 1.1,
+      "p95": 5.2,
+      "p99": 10.2,
+      "maximum": 36.5,
+      "over25": 3,
+      "over33": 1,
+      "over50": 0
+    },
+    "rigDraw": {
+      "n": 600,
+      "mean": 0.251,
+      "hz": 3992.02,
+      "median": 0.2,
+      "p95": 0.7,
+      "p99": 1.9,
+      "maximum": 6.6,
+      "over25": 0,
+      "over33": 0,
+      "over50": 0
+    },
+    "reactionMs": {
+      "n": 7,
+      "mean": 15.814,
+      "hz": 63.23,
+      "median": 16.8,
+      "p95": 20,
+      "p99": 20,
+      "maximum": 20,
+      "over25": 0,
+      "over33": 0,
+      "over50": 0
+    },
+    "heap": 86400000,
+    "samples": [
+      [
+        17,
+        "harbor",
+        "harbor",
+        36.3,
+        1.4
+      ],
+      [
+        137,
+        "harbor",
+        "harbor",
+        46.5,
+        1.5
+      ],
+      [
+        187,
+        "harbor",
+        "harbor",
+        78.2,
+        1.1
+      ],
+      [
+        217,
+        "study",
+        "study",
+        39.7,
+        1.1
+      ],
+      [
+        225,
+        "study",
+        "study",
+        101.3,
+        9.2
+      ],
+      [
+        227,
+        "study",
+        "study",
+        63.2,
+        1
+      ],
+      [
+        240,
+        "study",
+        "study",
+        42.8,
+        1.5
+      ],
+      [
+        272,
+        "study",
+        "study",
+        88.2,
+        2.9
+      ],
+      [
+        289,
+        "study",
+        "study",
+        44.2,
+        0.9
+      ],
+      [
+        329,
+        "harbor",
+        "harbor",
+        36.7,
+        0.7
+      ],
+      [
+        379,
+        "harbor",
+        "harbor",
+        39.2,
+        6.8
+      ],
+      [
+        422,
+        "harbor",
+        "harbor",
+        38.6,
+        2.2
+      ],
+      [
+        464,
+        "harbor",
+        "harbor",
+        35.2,
+        5.7
+      ],
+      [
+        514,
+        "harbor",
+        "harbor",
+        34.9,
+        4.1
+      ],
+      [
+        609,
+        "lobby",
+        "lobby",
+        41.2,
+        2.1
+      ],
+      [
+        637,
+        "lobby",
+        "lobby",
+        38.7,
+        1
+      ],
+      [
+        676,
+        "harbor",
+        "harbor",
+        76.9,
+        1.1
+      ],
+      [
+        848,
+        "harbor",
+        "harbor",
+        39.8,
+        0.6
+      ]
+    ],
+    "info": {
+      "calls": 20,
+      "triangles": 137910,
+      "gpuTextures": 45,
+      "sceneTextures": 44,
+      "estimatedRGBA8MiB": 120.13,
+      "pixelRatio": 1
+    }
+  },
+  "warmWalk": {
+    "intervals": {
+      "n": 910,
+      "mean": 17.144,
+      "hz": 58.33,
+      "median": 16.7,
+      "p95": 17.2,
+      "p99": 20.7,
+      "maximum": 283.1,
+      "over25": 8,
+      "over33": 3,
+      "over50": 2
+    },
+    "ms": {
+      "n": 910,
+      "mean": 17.145,
+      "hz": 58.33,
+      "median": 16.7,
+      "p95": 19.5,
+      "p99": 28.6,
+      "maximum": 217.2,
+      "over25": 12,
+      "over33": 8,
+      "over50": 3
+    },
+    "cpu": {
+      "n": 910,
+      "mean": 1.607,
+      "hz": 622.22,
+      "median": 1.0,
+      "p95": 3.6,
+      "p99": 8.7,
+      "maximum": 82.7,
+      "over25": 2,
+      "over33": 1,
+      "over50": 1
+    },
+    "rigDraw": {
+      "n": 600,
+      "mean": 0.177,
+      "hz": 5665.72,
+      "median": 0.1,
+      "p95": 0.3,
+      "p99": 1.1,
+      "maximum": 3.2,
+      "over25": 0,
+      "over33": 0,
+      "over50": 0
+    },
+    "reactionMs": {
+      "n": 7,
+      "mean": 20.343,
+      "hz": 49.16,
+      "median": 18.5,
+      "p95": 29.2,
+      "p99": 29.2,
+      "maximum": 29.2,
+      "over25": 2,
+      "over33": 0,
+      "over50": 0
+    },
+    "heap": 86400000,
+    "samples": [
+      [
+        24,
+        "harbor",
+        "harbor",
+        217.2,
+        1.2
+      ],
+      [
+        25,
+        "harbor",
+        "harbor",
+        96.8,
+        7.2
+      ],
+      [
+        26,
+        "harbor",
+        "harbor",
+        38,
+        6.9
+      ],
+      [
+        30,
+        "harbor",
+        "harbor",
+        98,
+        1.2
+      ],
+      [
+        113,
+        "harbor",
+        "harbor",
+        39.7,
+        0.9
+      ],
+      [
+        177,
+        "study",
+        "study",
+        36,
+        1.6
+      ],
+      [
+        251,
+        "study",
+        "study",
+        33.5,
+        0.8
+      ],
+      [
+        583,
+        "lobby",
+        "lobby",
+        39.2,
+        2.7
+      ]
+    ],
+    "info": {
+      "calls": 23,
+      "triangles": 138214,
+      "gpuTextures": 45,
+      "sceneTextures": 44,
+      "estimatedRGBA8MiB": 120.13,
+      "pixelRatio": 1
+    }
+  },
+  "straight": {
+    "intervals": {
+      "n": 203,
+      "mean": 17.075,
+      "hz": 58.57,
+      "median": 16.7,
+      "p95": 17.2,
+      "p99": 22.7,
+      "maximum": 66.6,
+      "over25": 2,
+      "over33": 2,
+      "over50": 2
+    },
+    "ms": {
+      "n": 203,
+      "mean": 17.081,
+      "hz": 58.54,
+      "median": 16.6,
+      "p95": 19.6,
+      "p99": 34.9,
+      "maximum": 54.3,
+      "over25": 4,
+      "over33": 3,
+      "over50": 1
+    },
+    "cpu": {
+      "n": 203,
+      "mean": 0.977,
+      "hz": 1023.7,
+      "median": 0.8,
+      "p95": 2.3,
+      "p99": 3.7,
+      "maximum": 6.1,
+      "over25": 0,
+      "over33": 0,
+      "over50": 0
+    },
+    "rigDraw": {
+      "n": 204,
+      "mean": 0.23,
+      "hz": 4349.68,
+      "median": 0.2,
+      "p95": 0.4,
+      "p99": 2.8,
+      "maximum": 4.4,
+      "over25": 0,
+      "over33": 0,
+      "over50": 0
+    },
+    "reactionMs": {
+      "n": 0
+    },
+    "heap": 86400000,
+    "samples": [
+      [
+        60,
+        "harbor",
+        "harbor",
+        54.3,
+        0.9
+      ],
+      [
+        129,
+        "harbor",
+        "harbor",
+        34.9,
+        0.9
+      ],
+      [
+        130,
+        "harbor",
+        "harbor",
+        45.9,
+        2.3
+      ]
+    ],
+    "info": {
+      "calls": 32,
+      "triangles": 145596,
+      "gpuTextures": 45,
+      "sceneTextures": 44,
+      "estimatedRGBA8MiB": 120.13,
+      "pixelRatio": 1
+    }
+  },
+  "interrupt": {
+    "intervals": {
+      "n": 380,
+      "mean": 16.709,
+      "hz": 59.85,
+      "median": 16.7,
+      "p95": 17,
+      "p99": 17.2,
+      "maximum": 33.2,
+      "over25": 1,
+      "over33": 0,
+      "over50": 0
+    },
+    "ms": {
+      "n": 380,
+      "mean": 16.713,
+      "hz": 59.83,
+      "median": 16.7,
+      "p95": 18.4,
+      "p99": 22.1,
+      "maximum": 38.8,
+      "over25": 2,
+      "over33": 1,
+      "over50": 0
+    },
+    "cpu": {
+      "n": 380,
+      "mean": 0.942,
+      "hz": 1061.16,
+      "median": 0.7,
+      "p95": 2,
+      "p99": 5.7,
+      "maximum": 16.5,
+      "over25": 0,
+      "over33": 0,
+      "over50": 0
+    },
+    "rigDraw": {
+      "n": 381,
+      "mean": 0.263,
+      "hz": 3798.6,
+      "median": 0.2,
+      "p95": 0.5,
+      "p99": 1.2,
+      "maximum": 5,
+      "over25": 0,
+      "over33": 0,
+      "over50": 0
+    },
+    "reactionMs": {
+      "n": 20,
+      "mean": 8.685,
+      "hz": 115.14,
+      "median": 8.45,
+      "p95": 14.4,
+      "p99": 15.6,
+      "maximum": 15.6,
+      "over25": 0,
+      "over33": 0,
+      "over50": 0
+    },
+    "heap": 86400000,
+    "samples": [
+      [
+        167,
+        "harbor",
+        "harbor",
+        38.8,
+        0.7
+      ]
+    ],
+    "info": {
+      "calls": 21,
+      "triangles": 138126,
+      "gpuTextures": 45,
+      "sceneTextures": 44,
+      "estimatedRGBA8MiB": 120.13,
+      "pixelRatio": 1
+    }
+  },
+  "allocation": {
+    "heapLimit": 3760000000,
+    "heapUsed": 86400000,
+    "maxDispatch": 0.10000000149011612,
+    "actionCount": 44,
+    "mesh": 193
+  }
+}

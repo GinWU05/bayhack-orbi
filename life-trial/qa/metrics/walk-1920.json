@@ -1,0 +1,42 @@
+{
+  "moving": 1509,
+  "positions": 2124,
+  "across": 5,
+  "first": 0,
+  "maxStep": 0.2889574573087701,
+  "gap": 0.9984284577756533,
+  "issues": [],
+  "thresholds": [
+    [
+      "harbor",
+      "lobby",
+      6.78,
+      0.38
+    ],
+    [
+      "lobby",
+      "harbor",
+      6.84,
+      0.47
+    ],
+    [
+      "harbor",
+      "study",
+      -6.84,
+      0.41
+    ],
+    [
+      "study",
+      "harbor",
+      -6.84,
+      0.44
+    ],
+    [
+      "harbor",
+      "lobby",
+      6.84,
+      0.37
+    ]
+  ],
+  "zone": "lobby"
+}
