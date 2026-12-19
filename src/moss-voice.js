@@ -458,6 +458,9 @@ window.createMossVoiceClient = function (callbacks = {}) {
     return;
    }
    this.stream = stream;
+   if (state.muted) {
+    stream.getAudioTracks().forEach(track => { track.enabled = false; });
+   }
 
    const AC = window.AudioContext || window.webkitAudioContext;
    this.ctx = new AC();
@@ -655,7 +658,9 @@ window.createMossVoiceClient = function (callbacks = {}) {
     }
     startHeartbeat();
     if (!state.callStartMs) state.callStartMs = Date.now();
-    emit('onSystemNote', data.resumed ? '网络已恢复，原语音会话已继续。' : '实时语音已接通，直接开口就能和小饼聊。');
+    emit('onSystemNote', data.resumed
+     ? (state.muted ? '网络已恢复，当前已关麦，点击「开麦」后可继续说话。' : '网络已恢复，原语音会话已继续。')
+     : (state.muted ? '实时语音已接通，当前默认关麦，点击「开麦」开始说话或直接打字。' : '实时语音已接通，直接开口就能和小饼聊。'));
     emit('onReady', data);
     break;
 
@@ -997,7 +1002,7 @@ window.createMossVoiceClient = function (callbacks = {}) {
   state.callActive = true;
   state.closing = false;
   state.bridgeReady = false;
-  state.muted = false;
+  state.muted = Boolean(meta.muted);
   state.reconnectAttempt = 0;
   state.lastUsage = null;
   state.sessionId = '';

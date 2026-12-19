@@ -465,7 +465,7 @@ window.createCompanion = function ({ context, freeze, resume, guide, opening, ro
   introCall = true;
   greetTriggered = false;
   $('voiceBar').hidden = false;
-  await voice.start({mode:'pre_game'});
+  await voice.start({mode:'pre_game', muted:true});
  }, probe => connectBackend(probe));
  const sameOrigin = () => /^https?:$/.test(location.protocol) && voice.getApiBase()===location.origin;
  let manuallyOffline=false;
@@ -1664,6 +1664,13 @@ window.createCompanion = function ({ context, freeze, resume, guide, opening, ro
   skip,
   openWithMode,
   get inCall(){return voice.active},
+  get liveReady(){return Boolean(voice.active&&voice.ready)},
+  sendLiveText(text){
+   const clean=String(text||'').trim();
+   if(!clean||!voice.active||!voice.ready)return false;
+   upsertUserBubble({turn:'txt_'+Date.now(),text:clean,stableText:clean,statusTag:'文字'});
+   return voice.sendText(clean,interviewHost);
+  },
   get hostedInterview(){return interviewHost&&voice.active},
   get connected(){return ready()&&llmConfigured&&window.LESSON===window.BUNDLED_LESSON},
   get canShare(){return mayShare()},

@@ -56,7 +56,23 @@
 .memoMeter{display:flex;gap:.29em;align-items:center;height:2.7em}
 .memoMeter i{display:block;width:.27em;height:.38em;border-radius:1em;background:#17766d}
 #memoHeard{margin:1.8vh auto 2.85vh;max-height:9vh;overflow:auto;overflow-wrap:anywhere}
-#openingRoom[data-screen=live] #roomLine{font-size:1.45em;max-height:19vh;overflow:auto;overflow-wrap:anywhere}
+#openingRoom[data-screen=live] #roomLine{font-size:clamp(15px,2.05vh,20px);line-height:1.58;font-weight:500;letter-spacing:.01em;
+ text-align:left;max-height:30vh;min-height:14vh;width:min(42em,100%);overflow-y:auto;overflow-wrap:anywhere;
+ display:flex;flex-direction:column;gap:.65em;padding:.95em 1.15em;margin:1vh auto 1.4vh;
+ background:#fffef7b8;border:1px solid #5798953d;border-radius:1em;box-shadow:0 .3em 1.2em #1646530f;animation:none}
+.roomLogHint{margin:auto;color:#3f6669;text-align:center;font-size:.96em}
+.roomTurn{margin:0;padding:.58em .88em;border-radius:.85em;max-width:88%;display:flex;flex-wrap:wrap;align-items:baseline;gap:.35em .55em;line-height:1.52}
+.roomTurnAi{align-self:flex-start;background:#ffffffd6;color:#123e47;border:1px solid #5798952e}
+.roomTurnMine{align-self:flex-end;background:#155965;color:#fffef6}
+.roomTurnWho{font-size:.78em;font-weight:700;opacity:.75;flex-shrink:0}
+.roomTurnText{white-space:pre-wrap;word-break:break-word}
+.roomTurnTag{font-size:.72em;opacity:.72;margin-left:auto}
+.roomMicGuide{display:inline-block;margin:.2vh auto 1.1vh;padding:.38em 1em;border-radius:2em;
+ font-size:.86em;font-weight:600;color:#7a3e10;background:#ffefc8e0;border:1px solid #d59a4a55}
+.roomLiveInput{width:min(42em,100%);margin:.6vh auto 1.6vh}
+#openingRoom button.micPrompt:not(:disabled){background:#155965;color:#fffef6;border-color:#1e606d;
+ box-shadow:0 0 0 0 #2b958780;animation:micGuidePulse 2s ease-out infinite}
+@keyframes micGuidePulse{0%{box-shadow:0 0 0 0 #2b958780}70%{box-shadow:0 0 0 10px #2b958700}100%{box-shadow:0 0 0 0 #2b958700}}
 .memoInput,#memoEdit,.memoReview,.roomFields{width:min(33em,100%);margin:1.8vh auto 3vh}
 #openingRoom input{font:inherit;border:1px solid #57989552;color:#173e47;background:#fffef7d9;min-width:0;
  padding:.67em 1em;border-radius:.82em;display:block}

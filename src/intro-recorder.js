@@ -12,6 +12,7 @@ window.createIntroRecorder=function({home,play,agent,profile,atTitle,wake}){
  const status=text=>'<div class="roomStatus" role="status" id="memoStatus">'+U.e(text)+'</div>';
  let version=0,speech=0,media,stream,recognizer,meter,frame,limit,player,started;
  let hosted=false,live=false,muted=false,step=0,replies=[],saved=null,method='',taking=false,duration=0;
+ const liveTurns=new Map();
  function release(){
   cancelAnimationFrame(frame);clearTimeout(limit);
   if(meter){meter.close().catch(()=>{});meter=null}
@@ -27,7 +28,7 @@ window.createIntroRecorder=function({home,play,agent,profile,atTitle,wake}){
   media=null;release();taking=false;
   try{recognizer?.abort()}catch{}
   recognizer=null;
-  if(live){live=false;entryVoice.cancel();if(agent()?.open)agent().close()}
+  if(live){live=false;liveTurns.clear();entryVoice.cancel();if(agent()?.open)agent().close()}
  }
  function discard(i){
   if(replies[i]?.url)URL.revokeObjectURL(replies[i].url);
@@ -233,29 +234,85 @@ window.createIntroRecorder=function({home,play,agent,profile,atTitle,wake}){
   for(const el of body.querySelectorAll('[data-room-field]'))el.oninput=()=>{saved[el.dataset.roomField]=el.value}
  }
  function call(){
-  cancel();live=true;hosted=true;
-  screen('live',status('正在连接小饼')+title('聊聊兴趣和职业规划，找到你想试的工作。')+
-   '<p id="memoHeard" aria-live="polite">小饼先开口，你随时可以结束。</p>'+
-   actions(button('roomMic','关麦'),button('roomChat','查看对话'),button('memoEnd','结束对话','main'))+
+  cancel();live=true;hosted=true;liveTurns.clear();
+  screen('live',status('正在连接小饼')+
+   '<div id="roomLine" class="roomLog" role="log" aria-live="polite"><p class="roomLogHint">聊聊兴趣和职业规划，找到你想试的工作。对话记录会完整保留在这里。</p></div>'+
+   '<p id="roomMicGuide" class="roomMicGuide" role="status">当前默认关麦 · 接通后点下方「开麦」开始说话，或直接在输入框打字</p>'+
+   '<div class="memoInput roomLiveInput"><input type="text" autocomplete="off" id="roomWords" maxlength="500" aria-label="打字回复小饼" placeholder="连接后可在这里打字回复小饼…" disabled>'+
+   button('roomSend','发送','main')+'</div>'+
+   actions(button('roomMic','开麦','micPrompt'),button('roomChat','查看对话'),button('memoEnd','结束对话','plain'))+
    '<p class="roomFine">结束后可以直接开玩、建立档案或继续聊。</p>');
-  $('roomMic').disabled=true;agent().enter()
+  $('roomMic').disabled=true;$('roomMic').setAttribute('aria-pressed','true');
+  $('roomSend').disabled=true;
+  agent().enter()
  }
  function state(s){
   if(!live||!active()||!$('roomMic'))return;
-  $('roomMic').disabled=!s.bridgeReady||s.closing;
+  const ready=Boolean(s.bridgeReady&&!s.closing);
+  $('roomMic').disabled=!ready;
   $('roomMic').textContent=s.muted?'开麦':'关麦';
+  $('roomMic').setAttribute('aria-pressed',String(Boolean(s.muted)));
+  $('roomMic').classList.toggle('micPrompt',ready&&Boolean(s.muted));
+  if($('roomWords')){$('roomWords').disabled=!ready;$('roomWords').placeholder=ready?'可直接打字回复小饼，按 Enter 发送…':'连接后可在这里打字回复小饼…'}
+  if($('roomSend'))$('roomSend').disabled=!ready;
+  const guide=$('roomMicGuide');
+  if(guide){
+   if(!s.callActive)guide.hidden=true;
+   else if(!ready){guide.hidden=false;guide.textContent='当前默认关麦 · 接通后点下方「开麦」开始说话，或直接打字回复'}
+   else if(s.muted){guide.hidden=false;guide.textContent='引导：麦克风当前已关，点击下方「开麦」即可语音对话，也可以直接打字'}
+   else{guide.hidden=true}
+  }
   room.toggleAttribute('data-talk',!!s.aiActive);
-  $('memoStatus').textContent=!s.callActive?'通话已结束':!s.bridgeReady?'连接中…':s.aiActive?'小饼在说话':s.muted?'麦克风已关':'小饼在听'
+  $('memoStatus').textContent=!s.callActive?'通话已结束':!s.bridgeReady?'连接中…':s.aiActive?(s.muted?'小饼在说话 · 已关麦':'小饼在说话'):s.muted?'麦克风已关 · 可点开麦或打字':'小饼在听'
+ }
+ function sendLive(){
+  if(!live||!active())return;
+  const input=$('roomWords'),text=input?.value.trim();
+  if(!text){input?.focus();return}
+  if(!agent()?.sendLiveText?.(text))return;
+  caption({turn:'txt_'+Date.now(),text,statusTag:'文字'},true);
+  input.value='';input.focus()
  }
  function caption(data,mine){
-  if(!live||!active()||!data.text||data.remove)return;
-  $(mine?'memoHeard':'roomLine').textContent=(mine?'你：':'')+data.text.replace(/\b(Orbi|MOSS)\b/gi,'小饼')
+  if(!live||!active())return;
+  const log=$('roomLine');if(!log)return;
+  const key=mine?('u_'+String(data.turn||'live')):('a_'+String(data.runId||'live'));
+  if(data.remove){
+   const old=liveTurns.get(key);
+   if(old){old.el.remove();liveTurns.delete(key)}
+   return
+  }
+  const clean=String(data.text||'').replace(/\b(Orbi|MOSS)\b/gi,'小饼').trim();
+  if(!clean)return;
+  const hint=log.querySelector('.roomLogHint');if(hint)hint.remove();
+  const nearBottom=log.scrollHeight-log.scrollTop-log.clientHeight<80;
+  let rec=liveTurns.get(key);
+  if(!rec){
+   const el=document.createElement('p');
+   el.className='roomTurn '+(mine?'roomTurnMine':'roomTurnAi');
+   const who=document.createElement('b');who.className='roomTurnWho';who.textContent=mine?'你':'小饼';
+   const text=document.createElement('span');text.className='roomTurnText';
+   const tag=document.createElement('span');tag.className='roomTurnTag';tag.hidden=true;
+   el.append(who,text,tag);
+   log.appendChild(el);
+   rec={el,text,tag};
+   liveTurns.set(key,rec)
+  }
+  rec.text.textContent=clean;
+  if(data.statusTag!==undefined){
+   rec.tag.textContent=data.statusTag||'';
+   rec.tag.hidden=!data.statusTag
+  }
+  if(nearBottom)log.scrollTop=log.scrollHeight
  }
  function connected(ok){
   if(!active()||!live||ok||!$('roomMic'))return;
   $('memoStatus').textContent='实时语音未接通';
-  $('roomLine').textContent=lines.hobby[1];
-  $('memoHeard').textContent='可以改用本机录音，或打开对话打字。';
+  if($('roomMicGuide'))$('roomMicGuide').hidden=true;
+  if($('roomWords'))$('roomWords').disabled=true;
+  if($('roomSend'))$('roomSend').disabled=true;
+  if($('roomLine'))$('roomLine').textContent=lines.hobby[1];
+  $('roomMic').classList.remove('micPrompt');
   $('roomMic').disabled=false;$('roomMic').textContent='本机录音';$('roomMic').id='roomLocal'
  }
  function open(useLive=false){
@@ -285,6 +342,7 @@ window.createIntroRecorder=function({home,play,agent,profile,atTitle,wake}){
     if(hosted)call();else prompt(false,method==='text');
     break;
    case 'roomMic':$('voiceMuteBtn').click();break;
+   case 'roomSend':sendLive();break;
    case 'roomChat':live=false;leave();break;
    case 'roomLocal':hosted=false;prompt(true);break;
    case 'recordIntro':start();break;
@@ -305,6 +363,7 @@ window.createIntroRecorder=function({home,play,agent,profile,atTitle,wake}){
   e.stopPropagation();
   if(e.isComposing||e.repeat)return;
   if(e.key==='Enter'&&e.target.id==='memoWords'){e.preventDefault();send(false)}
+  if(e.key==='Enter'&&e.target.id==='roomWords'){e.preventDefault();sendLive()}
   if(e.key==='Home'&&!e.target.matches('input')){e.preventDefault();exit()}
  });
  window.addEventListener('pagehide',clear);
