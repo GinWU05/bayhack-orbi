@@ -14028,7 +14028,7 @@ window.RotationUI=(()=>{
 (async function(){
  'use strict';
  const $=id=>document.getElementById(id),body=document.body,R=RotationCore,U=RotationUI;
- const {cast,tracks,scenes}=ROTATION,{cases}=ROTATION_TEXT;
+ const {cast,tracks,scenes,closing}=ROTATION,{cases,reflection}=ROTATION_TEXT;
  const drawer=$('drawer'),dialog=$('logbook'),action=$('nextAction'),subtitle=$('subtitle');
  const pins=$('pins'),more=$('showMore');
  let agent,street=false;
