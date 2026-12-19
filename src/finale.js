@@ -3,7 +3,7 @@
 window.createFinale=function({voiceOff,saved,reduced,depart,settle}){
  const $=id=>document.getElementById(id),dialog=$('post'),film=$('finale'),sheet=$('postSheet');
  const controls=$('movieBar'),play=$('moviePlay'),sound=$('movieSound'),hint=$('filmMessage');
- let url='',letter=null,seq=0,pausedByTab=false,stage='closed',bookmark=null;
+ let url='',letter=null,activeShift=null,seq=0,pausedByTab=false,stage='closed',bookmark=null;
  function state(value){
   dialog.removeAttribute('data-dusk');
   dialog.dataset.view=value;stage=value;saved(value)
@@ -181,7 +181,7 @@ window.createFinale=function({voiceOff,saved,reduced,depart,settle}){
   PairVisit.close();sheet.replaceChildren();settle();
   if(dialog.open)dialog.close();
   document.body.classList.remove('watching');
-  letter=null;
+  letter=null;activeShift=null;
   if(restore){state('closed');document.querySelector('[data-action="letter"]')?.focus({preventScroll:true})}
  }
  function save(){
@@ -191,6 +191,7 @@ window.createFinale=function({voiceOff,saved,reduced,depart,settle}){
   a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
  }
  function request(kind,s,profile,glide=false,archive=false){
+  activeShift=s;
   PairVisit.start(s,profile,archive);
   letter=CareerLetter.build(s,profile);letter.archive=archive;
   if(kind==='movie')movie(glide);
@@ -225,6 +226,19 @@ window.createFinale=function({voiceOff,saved,reduced,depart,settle}){
    close();dialog.dispatchEvent(new Event('ask-guide'))
   }
   else if(a==='post-download')save();
+  else if((a==='post-job-intel'||a==='post-eigenflux')&&stage==='letter'&&activeShift){
+   const chosen=(key,axis)=>{
+    const anchor=activeShift.survey?.[key];
+    const row=activeShift.path.find(r=>activeShift.track==='L'?anchor==='S'+Number(r.id.slice(1)):r.answer.feel?.[axis]===2);
+    return row?ROTATION.scenes[row.id].short:''
+   };
+   const againText=chosen('anchor_favorite',4),tiringText=chosen('anchor_drain',1);
+   const trackLabel=activeShift.track==='M'?'并购律师线（非诉讼方向体验）':'诉讼律师线（争议解决方向体验）';
+   if(a==='post-job-intel'){
+    const careerContext=[trackLabel,againText?'再试意愿：'+againText:''].filter(Boolean).join(' · ');
+    window.orbiJobIntel?.open({track:activeShift.track,careerContext})
+   }else window.orbiEigenFlux?.open({track:activeShift.track,againText,tiringText,supportText:''});
+  }
   else if(a==='post-close')close();
   return true
  }
@@ -256,6 +270,7 @@ window.createFinale=function({voiceOff,saved,reduced,depart,settle}){
  window.addEventListener('pagehide',event=>{if(dialog.open&&!event.persisted)close(false)});
  function update(s,profile,archive){
   if(!dialog.open||stage!=='letter')return;
+  activeShift=s;
   letter=CareerLetter.build(s,profile);letter.archive=archive;
   sheet.innerHTML=Stationery.report(letter);
   sheet.querySelector('[data-avatar]').src=OrbiLooks.src;

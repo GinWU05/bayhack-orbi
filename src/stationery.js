@@ -85,7 +85,9 @@ window.Stationery=(()=>{
    '<details class="paperFacts"><summary>回看这次体验与感受</summary>'+para(m.outcome.title)+
    [...m.outcome.lines,...m.survey].map(v=>para(v)).join('')+
    m.decisions.map(v=>para(v.id+'　'+v.scene+' · '+v.choice+(v.tags?'　 /　'+v.tags:''),'fine')).join('')+
-   para(a.traits.map(t=>t.name+'：'+t.lean).join('　'),'fine')+'</details>';
+   para(a.traits.map(t=>t.name+'：'+t.lean).join('　'),'fine')+'</details>'+
+   '<div class="ji-entry">'+para('看完这份手记后，你可以主动输入城市、方向或实习/校招偏好，由小饼启动公开岗位检索并生成可下载的 .md 报告；也可选择让 EigenFlux 帮你拆出 Agent 持续广播与关注机会。','fine')+
+   bar(primary('post-job-intel','查找心仪岗位'),btn('post-eigenflux','让 EigenFlux 继续找'))+'</div>';
   const policy=p?resource('延伸阅读','<strong>'+e(p.title)+' · '+e(Pathways.jobs[p.route].short)+'</strong>'+
    para('建议学习：'+p.learn)+'<span>'+e(p.need.map(s=>s.learn).join('、'))+'</span> '+source(p)):'';
   const directions='<div class="folio">02　/　职业地图</div><h2>三条路，不分先后</h2>'+
