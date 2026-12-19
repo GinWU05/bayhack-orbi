@@ -83,6 +83,7 @@ bayhack-orbi/
 ├── vendor/                     # 内置第三方库（three.min.js、GLTFExporter.js 及 MIT 许可）
 ├── backend/                    # FastAPI 后端（MOSS Live 语音桥接、DeepSeek 对话、岗位检索、EigenFlux、SQLite 存档）
 ├── socratic-career-midwife/    # 服务端加载的对话与复盘 Skill 提示词目录
+├── job-intelligence-cn/        # 服务端加载的公开岗位检索 Skill（含来源注册表与合规采集脚本）
 ├── tools/                      # 剧本提取与单文件打包脚本（prepare_rotation.py、standalone.py）
 ├── docs/                       # 交接、内容与世界观文档
 └── qa/                         # 验收手册、截图记录与自动化检查脚本

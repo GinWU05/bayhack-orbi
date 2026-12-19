@@ -18,6 +18,7 @@ COPY content ./content
 COPY art ./art
 COPY vendor ./vendor
 COPY socratic-career-midwife ./socratic-career-midwife
+COPY job-intelligence-cn ./job-intelligence-cn
 
 RUN mkdir -p /app/backend/data
 
