@@ -11042,7 +11042,7 @@ window.createMossVoiceClient = function (callbacks = {}) {
    action: 'response.create',
    event_id: 'txt_' + Date.now(),
    response: {
-    instructions: '请紧扣用户刚发来的文字消息，按你的苏格拉底语音助产节奏，用简短温暖的 2-4 句口语回复并只问 1 个核心问题。',
+    instructions: '请紧扣用户刚发来的文字消息，严格按第一阶段 10 题偏好小访谈规则回应：若已作答则轻快接住并顺滑进入下一题；若跑偏或模糊则温柔拉回当前题并复述 3 个简短口语选项；若 Q10 已结束则只回复固定收尾提示。',
     interrupt: true,
    },
   });
@@ -11796,16 +11796,7 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
    if (!data.resumed && !greetTriggered) {
     greetTriggered = true;
     orbi.react(true);
-    const uname = snapshot?.user?.display_name || '';
-    const modeHint = introCall
-     ? '请像初次见面那样，欢迎对方来到湾畔。你是 Orbi，可以陪对方聊职业方向。用两三句自然的口语，问一个关于对方想体验什么的问题，等对方回答。'
-     : mode === 'post_game'
-     ? '用户刚完成职业试玩并进入下班复盘，请结合上下文里的最近游戏行为，温暖开启复盘对话（2-4句，只问1个问题）。'
-     : mode === 'pre_game'
-      ? '用户在家收到律所实习邮件，请结合已知画像温暖引导他怎么开始试玩（2-4句，只问1个问题）。'
-      : uname
-       ? `请以温暖松弛的口语向刚接通语音的“${uname}”打个简短招呼，如有过往记忆可自然承接，并抛出 1 个核心问题（2-4 句话）。`
-       : '请以温暖松弛的口语向刚接通语音的朋友打个简短招呼，并自然抛出第 1 个核心问题（2-4 句话，只问 1 个问题）。';
+    const modeHint = '请严格按系统提示词中的「开场白（第一轮固定说）」开启第一阶段偏好小访谈，自然说出开场白并抛出 Q1 的三个简短口语选项，然后等对方回答。';
     voice.triggerResponse(modeHint, { interrupt: false });
    }
   },
@@ -12482,8 +12473,8 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
 
  function liveMenu() {
   choices(
-   ['让 Orbi 接着问', () => voice.triggerResponse('请自然接话，用简短温暖的 2-4 句口语继续推进职业方向探索，并只问 1 个核心问题。', { interrupt: false })],
-   ['帮我做个总结', () => voice.triggerResponse('用户希望现在进入收尾总结阶段，请先用 60 秒左右温暖口语做镜像复述、工作生态特征和 1 个两周最小行动实验。', { interrupt: true })],
+   ['让 Orbi 接着问', () => voice.triggerResponse('请自然接话，严格按第一阶段偏好小访谈进度继续当前未完成的问题（只问 1 题、给 3 个简短口语选项）；若 Q10 已全部答完则说出固定收尾提示。', { interrupt: false })],
+   ['还有几题', () => voice.triggerResponse('用户询问当前访谈进度，请用一句话告知正在第几题、还差几题，并立刻接回当前题的 3 个简短口语选项；若 Q10 已答完则提醒直接开启下一段旅程。', { interrupt: true })],
    ['查看我的档案', () => showProfileView('profile')],
    ['挂断并探索', skip]
   );
@@ -12544,9 +12535,7 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
   open();
   mode = nextMode || 'free';
   if (voice.active && voice.ready) {
-   voice.triggerResponse(nextMode==='post_game'
-    ? '请陪我复盘刚才的实习体验，先问一个关于我感受的问题。'
-    : '请帮我对比诉讼和并购两种实习方向，先问我一个问题。',{interrupt:true});
+   voice.triggerResponse('请自然接回当前第一阶段偏好小访谈进度；若尚未答完 Q10 则复述当前题的 3 个简短口语选项，若已答完则说出固定收尾提示。', { interrupt: true });
    liveMenu();
   } else if (trigger) {
    await triggerProactiveInChat(trigger, extraNote);

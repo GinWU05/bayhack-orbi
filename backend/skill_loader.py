@@ -29,6 +29,11 @@ INSTRUCTION_REFERENCE_FILES = (
     "references/04_profile_and_report_template.md",
 )
 
+# Phase-1 MOSS Live voice interview prompt files
+MOSS_INTERVIEW_PROMPT_FILE = "MOSS_第一阶段语音访谈_SYSTEM_PROMPT.md"
+MOSS_INTERVIEW_BANK_FILE = "职业选择偏好测评题库.md"
+MOSS_INTERVIEW_NAME = "phase1-voice-interview"
+
 ORBI_VOICE_PREAMBLE = (
     "你在这个海湾互动世界中的形象与名字是 Orbi（中文昵称小饼），是用户的实时语音职业方向探索伙伴。"
     "请严格以 socratic-career-midwife 技能为核心身份开展自然、口语化、有来有回的语音对话，支持用户随时打断或切换话题。"
@@ -190,6 +195,115 @@ def load_socratic_skill(
     return LoadedSkill(
         name=skill_name,
         skill_dir=skill_dir,
+        loaded_files=tuple(loaded_files),
+        persona_prompt=persona_prompt,
+        instructions=instructions,
+    )
+
+
+def _extract_fenced_markdown_block(raw: str) -> str:
+    """Extract the first fenced markdown block from a prompt document."""
+    match = re.search(r"```(?:markdown)?\s*\n(.*?)\n```", raw, flags=re.DOTALL)
+    if match:
+        block = match.group(1).strip()
+        if block:
+            return block
+    return raw.strip()
+
+
+def _extract_markdown_section(raw: str, heading_prefix: str) -> str:
+    """Extract a level-2 markdown section starting with `heading_prefix`."""
+    pattern = rf"(?m)^({re.escape(heading_prefix)}[^\n]*\n.*?)(?=^##\s|\Z)"
+    match = re.search(pattern, raw, flags=re.DOTALL)
+    if not match:
+        return ""
+    section = match.group(1).strip()
+    section = re.sub(r"\n+---\s*$", "", section).strip()
+    return section
+
+
+def inspect_moss_prompt_dir(prompt_dir: Path) -> dict[str, object]:
+    """Check whether MOSS Live phase-1 interview prompt files exist."""
+    prompt_md = prompt_dir / MOSS_INTERVIEW_PROMPT_FILE
+    bank_md = prompt_dir / MOSS_INTERVIEW_BANK_FILE
+    present_files: list[str] = []
+    if prompt_md.is_file():
+        present_files.append(MOSS_INTERVIEW_PROMPT_FILE)
+    if bank_md.is_file():
+        present_files.append(MOSS_INTERVIEW_BANK_FILE)
+
+    return {
+        "moss_prompt_name": MOSS_INTERVIEW_NAME,
+        "moss_prompt_loaded": prompt_md.is_file(),
+        "moss_prompt_files": present_files,
+    }
+
+
+def load_moss_interview_prompt(prompt_dir: Path) -> LoadedSkill:
+    """
+    Load the Phase-1 MOSS Live voice interview prompt bundle from `01_第一阶段_问卷`
+    and compile it into MOSS Live `persona.prompt` and `session.instructions`.
+    """
+    prompt_md_path = prompt_dir / MOSS_INTERVIEW_PROMPT_FILE
+    bank_md_path = prompt_dir / MOSS_INTERVIEW_BANK_FILE
+
+    if not prompt_md_path.is_file():
+        raise FileNotFoundError(
+            f"Required MOSS prompt file ({MOSS_INTERVIEW_PROMPT_FILE}) missing in {prompt_dir}"
+        )
+
+    prompt_raw = prompt_md_path.read_text(encoding="utf-8")
+    persona_prompt = _extract_fenced_markdown_block(prompt_raw)
+    if len(persona_prompt) > MAX_PERSONA_PROMPT_CHARS:
+        logger.warning(
+            "MOSS persona prompt length (%d) exceeds limit (%d); truncating.",
+            len(persona_prompt),
+            MAX_PERSONA_PROMPT_CHARS,
+        )
+        persona_prompt = persona_prompt[:MAX_PERSONA_PROMPT_CHARS]
+
+    loaded_files: list[str] = [MOSS_INTERVIEW_PROMPT_FILE]
+    instruction_sections: list[str] = []
+
+    if bank_md_path.is_file():
+        loaded_files.append(MOSS_INTERVIEW_BANK_FILE)
+        bank_raw = bank_md_path.read_text(encoding="utf-8")
+        questions_section = _extract_markdown_section(bank_raw, "## 三、")
+        if questions_section:
+            # Strip legacy question numbering notes so the voice model never reads them aloud
+            questions_section = re.sub(r"（原第\s*\d+\s*题）", "", questions_section)
+            instruction_sections.append(questions_section)
+    else:
+        logger.warning("Optional MOSS question bank missing: %s", bank_md_path)
+
+    pullback_section = _extract_markdown_section(prompt_raw, "## 二、")
+    if pullback_section:
+        instruction_sections.append(pullback_section)
+
+    suffix = "\n".join(
+        [
+            "\n\n【安全与语音执行约束】",
+            "1. 严格以 persona.prompt 中的 10 题闭环访谈规则为最高准则：只围绕 Q1—Q10 顺序推进，不自创第 11 题、不展开职业规划建议、不提前分析性格或贴标签。",
+            "2. 第一轮严格按「开场白（第一轮固定说）」开启并抛出 Q1 的 3 个简短口语选项；每轮保持 2–3 句自然口语，绝不朗读 Markdown 符号、题库标题、内部文件名或任何后台分值与权重。",
+            "3. Q10 拿到答案后立刻播报固定收尾语并锁定结束态，后续无论用户说什么都不开启新话题。",
+        ]
+    )
+
+    combined_body = "\n\n---\n\n".join(instruction_sections)
+    budget = MAX_INSTRUCTIONS_CHARS - len(suffix)
+    if len(combined_body) > budget:
+        logger.warning(
+            "MOSS instructions length (%d) exceeds budget (%d); truncating cleanly.",
+            len(combined_body),
+            budget,
+        )
+        combined_body = combined_body[:budget]
+
+    instructions = (combined_body + suffix).strip()
+
+    return LoadedSkill(
+        name=MOSS_INTERVIEW_NAME,
+        skill_dir=prompt_dir,
         loaded_files=tuple(loaded_files),
         persona_prompt=persona_prompt,
         instructions=instructions,

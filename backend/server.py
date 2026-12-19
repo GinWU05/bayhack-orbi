@@ -43,10 +43,14 @@ REPO_ROOT = BACKEND_DIR.parent
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
-from agent_core import build_agent_system_prompt, detect_emotion
+from agent_core import detect_emotion
 from agent_routes import create_agent_router, schedule_background_extraction
 from llm_client import DeepSeekClient
-from skill_loader import inspect_skill_dir, load_socratic_skill
+from skill_loader import (
+    inspect_moss_prompt_dir,
+    inspect_skill_dir,
+    load_moss_interview_prompt,
+)
 from store import OrbiStore
 
 
@@ -68,6 +72,7 @@ MOSS_REALTIME_URL = os.getenv("MOSS_REALTIME_URL", "wss://api.mosi.cn/v1/realtim
 MOSS_MODEL = os.getenv("MOSS_MODEL", "moss-live-1.1").strip()
 DEFAULT_VOICE_ID = os.getenv("MOSS_VOICE_ID", "6c3152b1-1d4f-4e49-ade3-09f447712fec").strip()
 SKILL_DIR_RAW = os.getenv("SKILL_DIR", "socratic-career-midwife").strip()
+MOSS_PROMPT_DIR_RAW = os.getenv("MOSS_PROMPT_DIR", "backend/prompts/01_第一阶段_问卷").strip()
 DB_PATH_RAW = os.getenv("ORBI_DB_PATH", "backend/data/orbi_agent.db").strip()
 ALLOWED_ORIGINS_RAW = os.getenv("ALLOWED_ORIGINS", "*").strip()
 ALLOWED_ORIGINS = [o.strip() for o in ALLOWED_ORIGINS_RAW.split(",") if o.strip()] or ["*"]
@@ -223,6 +228,13 @@ def _resolve_skill_dir() -> Path:
     return path
 
 
+def _resolve_moss_prompt_dir() -> Path:
+    path = Path(MOSS_PROMPT_DIR_RAW)
+    if not path.is_absolute():
+        path = (REPO_ROOT / path).resolve()
+    return path
+
+
 def _build_moss_ws_url(user_id: str | None = None) -> str:
     params: dict[str, str] = {"model": MOSS_MODEL}
     if user_id:
@@ -307,6 +319,7 @@ async def serve_index_page() -> FileResponse:
 @app.get("/api/health")
 async def health_check() -> dict[str, Any]:
     skill_info = inspect_skill_dir(_resolve_skill_dir())
+    moss_prompt_info = inspect_moss_prompt_dir(_resolve_moss_prompt_dir())
     api_keys = _get_api_keys()
     return {
         "status": "ok",
@@ -318,8 +331,11 @@ async def health_check() -> dict[str, Any]:
         "llm_model": deepseek_client.model,
         "db_ready": True,
         "skill_name": skill_info["skill_name"],
-        "skill_loaded": skill_info["skill_loaded"],
+        "skill_loaded": bool(skill_info["skill_loaded"] and moss_prompt_info["moss_prompt_loaded"]),
         "skill_files": skill_info["skill_files"],
+        "moss_prompt_name": moss_prompt_info["moss_prompt_name"],
+        "moss_prompt_loaded": moss_prompt_info["moss_prompt_loaded"],
+        "moss_prompt_files": moss_prompt_info["moss_prompt_files"],
         "default_voice_id": DEFAULT_VOICE_ID,
     }
 
@@ -327,9 +343,11 @@ async def health_check() -> dict[str, Any]:
 @app.get("/api/config")
 async def get_public_config() -> dict[str, Any]:
     skill_info = inspect_skill_dir(_resolve_skill_dir())
+    moss_prompt_info = inspect_moss_prompt_dir(_resolve_moss_prompt_dir())
     return {
         "model": MOSS_MODEL,
         "skill_name": skill_info["skill_name"],
+        "moss_prompt_name": moss_prompt_info["moss_prompt_name"],
         "default_voice_id": DEFAULT_VOICE_ID,
         "voices": PRESET_VOICES,
         "scenarios": SCENARIO_PRESETS,
@@ -385,43 +403,28 @@ async def moss_live_bridge(
         await client_ws.close(code=4001, reason="Missing MOSS_API_KEY")
         return
 
-    skill_dir = _resolve_skill_dir()
+    moss_prompt_dir = _resolve_moss_prompt_dir()
     effective_uid = (user_id or "").strip()
     try:
-        loaded_skill = load_socratic_skill(
-            skill_dir,
-            user_name=user_name,
-            user_stage=user_stage,
-            user_aim=user_aim,
-            scene_context=scene_context,
-        )
+        loaded_skill = load_moss_interview_prompt(moss_prompt_dir)
         if effective_uid:
             user_snap = store.get_user_snapshot(effective_uid)
             if user_name and not user_snap["user"].get("display_name"):
                 store.set_display_name(effective_uid, user_name)
-                user_snap = store.get_user_snapshot(effective_uid)
-            voice_persona_prompt, voice_instructions = build_agent_system_prompt(
-                skill_dir,
-                user_snap,
-                mode=mode if mode in {"free", "pre_game", "in_game", "post_game", "returning"} else "free",
-                scene_context=scene_context or "",
-                compact_for_voice=True,
-            )
-        else:
-            voice_persona_prompt = loaded_skill.persona_prompt
-            voice_instructions = loaded_skill.instructions
+        voice_persona_prompt = loaded_skill.persona_prompt
+        voice_instructions = loaded_skill.instructions
     except FileNotFoundError:
-        logger.error("Required skill files missing in %s", skill_dir)
+        logger.error("Required MOSS prompt files missing in %s", moss_prompt_dir)
         await _send_bridge_event(
             client_ws,
             "bridge.error",
             {
                 "code": "missing_skill",
-                "message": "服务端未找到 socratic-career-midwife 技能目录，请检查 SKILL_DIR 配置。",
+                "message": "服务端未找到 MOSS 第一阶段访谈提示词目录，请检查 MOSS_PROMPT_DIR 配置。",
                 "retryable": False,
             },
         )
-        await client_ws.close(code=4002, reason="Missing skill files")
+        await client_ws.close(code=4002, reason="Missing MOSS prompt files")
         return
 
     selected_voice = (voice_id or DEFAULT_VOICE_ID).strip()
