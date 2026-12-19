@@ -13,13 +13,13 @@ window.rotationPapers=function(s){
  };
  if(!stage)return opening;
  const key=id.slice(0,1),f=flags(s);
- const line=stage.line;
+ const line=stage.line,script=lines(s);
  const sheet={
-  client:doc('现场记录',stage.place+' · '+stage.time,...(key==='L'?lines(s):[stage.context,cast[stage.speaker][0]+'：'+line,...carry(s)])),
+  client:doc('现场记录',stage.place+' · '+stage.time,...(key==='L'?script:[...(script.length?script:[stage.context,cast[stage.speaker][0]+'：'+line]),...carry(s)])),
   chat:doc('对话摘记',cast[stage.speaker][0],line),
   contract:doc('工作记录',track.group+' · '+act.title,stage.context,...carry(s)),
   bank:doc('我的待办',stage.place,act.prompt||stage.ask,track.scope),
-  report:doc('工作底稿',act.title,answer(s),v.note,v.extra,...v.clips,
+  report:doc('工作底稿',act.title,answer(s),v.note,v.extra,v.memo,...v.clips,
    ...s.path.slice(-3).reverse().map(r=>r.id+' · '+cases[r.id].title+'  '+(r.answer.note||answer({id:r.id,draft:r.answer}))))
  };
  const {M05,M11,M18}=cases;
@@ -54,8 +54,13 @@ window.rotationPapers=function(s){
   case 'L12':pair(f.has('cash')?firstOffer:terms,doc('银行流水','对公账户',...carry(s),'批量转账一笔退回。'));break;
   case 'L13':pair(doc('操作日志','第一批材料','已确认　D','旧版字段说明：D 为交付日期。'),doc('查询进度','平台与财务',...carry(s)));break;
   case 'L14':pair(doc('客户陈述','待核实','“对方从未对这批货提过异议。”'),doc('两封邮件','对方材料 · 第 19 页起','先收到色差投诉，后复检通过。'));break;
-  case 'L16':case 'L17':pair(doc('单价依据','补充证据 · 核对记录',...lines({...s,id:'L16'}).filter(t=>t.startsWith('F27')||t.startsWith('我能找到')||t.startsWith('我把邮件'))),
-   id==='L16'?price:doc('调解草稿','付款条款 · 修订','原：“七日内”。','改：“双方签收调解书当日付清”。','只了结本单加工费争议。'));break;
+  case 'L16':case 'L17':{
+   const offer=(f.has('found')?28:f.has('ledger')?16:10)+' 万元';
+   pair(doc('单价依据','补充证据 · 核对记录',...lines({...s,id:'L16'}).filter(t=>t.startsWith('F27')||t.startsWith('我能找到')||t.startsWith('我把邮件'))),
+    id==='L16'?price:doc('调解草稿','付款条款 · 修订','最后报价：'+offer+'。','原：“七日内”。','改：“双方签收调解书当日付清”。','只了结本单加工费争议。'));
+   if(id==='L17')sheet.bank.pocket={owner:['工资缺口','15 万元'],against:['签收日付清',offer]};
+   break
+  }
   case 'M01':case 'M02':pair(doc('收购委托','收购方','拟取得未来矩阵机器人有限公司 60% 股权。','开展法律尽职调查，协助设计交易条件、起草交易文件。'),doc('企业资料','未来矩阵','2020 年成立，约 180 名员工。','非上市有限责任公司，主营具身智能机器人研发、制造和销售。'));break;
   case 'M03':case 'M04':pair(doc('研发访谈','许工',scenes.M03.line),doc('访谈安排','黄律师','董办、财务、研发和销售部门负责人陆续到场。','律师主持，助理记录与补充提问。'));break;
   case 'M05':case 'M06':pair(accounts,approval,loans);break;
@@ -72,5 +77,11 @@ window.rotationPapers=function(s){
     doc('协议 V6','收购协议 · 当前稿',...M18.versions.slice(2)));break;
   case 'M20':pair(doc('待确认','谈判记录',RotationCore.selected(s,'M17')?.echo),doc('复核处理','第六版',RotationCore.selected(s,'M19')?.echo));break
  }
+ if(id==='M11'){
+  for(const k of ['contract','bank']){
+   sheet[k].marked=sheet[k].lines.filter((_,ix)=>v.keys.includes(letters[ix+(k==='bank'?3:0)]))
+  }
+ }
+ if(id==='M18'&&v.diff)sheet.bank.marked=[sheet.bank.lines[0]];
  return sheet
 };

@@ -83,7 +83,7 @@ window.directStudio = async function(J,pause) {
     camera.position.copy(pos);camera.fov=fov;camera.aspect=innerWidth/innerHeight;camera.lookAt(aim);
     camera.setViewOffset(innerWidth,innerHeight,Math.round(shift*innerWidth),0,innerWidth,innerHeight);
     camera.updateProjectionMatrix();camera.updateMatrixWorld(true);
-    const still=reduced()||!!window.cinema?.frozen,stroll=walking(mode);
+    const still=reduced(),stroll=walking(mode);
     const now=performance.now(),changing=J.harbor.update(now,camera,still,stroll);
     J.offer.update(now,mode,still);
     const gestures=J.gestures.update(now,camera,still);
@@ -93,7 +93,6 @@ window.directStudio = async function(J,pause) {
     const film=window.cinema;
     if(!film||!film.render(api,mode,now))renderer.render(scene,camera);
     if(film?.resting)life=false;
-    else if(film?.animating)life=true;
     project();
   }
   function goal(id) {
@@ -102,6 +101,10 @@ window.directStudio = async function(J,pause) {
     const drawer=document.getElementById('drawer'), width=drawer.offsetWidth||Math.min(440,innerWidth*.34);
     const side=['work','dawn','overview','calling','evening'].includes(id)?0:(width+innerWidth*.03)/innerWidth/2;
     let f=a[2]+narrow*(id==='work'?35:19);
+    if(id==='postcard'){
+      f=clamp(2*Math.atan(1.059*innerHeight/innerWidth)*180/Math.PI,64,84);
+      return {p,l,f,shift:0}
+    }
     // The unfolded folder is 53 cm wide. Fit both leaves inside the
     // unobstructed part of a narrow desktop, before deliberate wheel zoom.
     if(id==='report'){
@@ -111,6 +114,11 @@ window.directStudio = async function(J,pause) {
     if(id==='compare'){
       const free=Math.max(290,innerWidth*.936-width);
       f=Math.max(f,2*Math.atan2(.67*innerHeight,1.626*free)*180/Math.PI)
+    }
+    if(id==='project'){
+      // Keep the demo arm and the second interviewee inside the clear area.
+      const free=Math.max(360,innerWidth*.947-width);
+      f=Math.max(f,2*Math.atan2(1.28*innerHeight,2.54*free)*180/Math.PI)
     }
     if(id==='journal'){
       const squeeze=clamp((1.56-innerWidth/innerHeight)*2.8);
@@ -377,7 +385,7 @@ window.directStudio = async function(J,pause) {
   }
   renderer.setScissorTest(false);
   if(!document.body.dataset.phase||document.body.dataset.phase==='launch'){
-    walk('harbor',0,1.58,10.35,0,.105,true);render()
+    go('postcard',true)
   }
   else go('dawn',true);
   return api;

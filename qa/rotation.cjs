@@ -1,7 +1,7 @@
 // Executable rehearsal of the authors' six paths, all evidence tiers and the deal tasks.
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 global.window=globalThis;
-for(const name of ['content/rotation-scripts','content/rotation','src/rotation-core','src/rotation-save','content/rotation-props']){
+for(const name of ['content/rotation-scripts','content/rotation','content/rotation-rules','src/rotation-core','src/rotation-save','content/rotation-props']){
  const file=path.resolve(__dirname,'../'+name+'.js');
  vm.runInThisContext(fs.readFileSync(file,'utf8'),{filename:file})
 }
@@ -32,8 +32,19 @@ function turn(s,keys,rows=[]){
  assert(!JSON.stringify(props).includes('undefined'));
  if(id==='L04'||id==='L05')assert(!JSON.stringify(props).includes('盒饭'));
  if(id==='L11')assert(!R.flags(s).has('found'));
+ if(id==='L17'){
+  const f=R.flags(s),offer=f.has('found')?'28 万元':f.has('ledger')?'16 万元':'10 万元';
+  assert.equal(props.bank.pocket.against[1],offer);
+  assert(props.bank.lines[0].includes(offer))
+ }
+ s.draft.seen=['contract'];
+ s.draft.clips=[props.contract.title+' · 第 1 段：'+props.contract.lines[0].slice(0,8)];
  s.draft.will=4;
- assert(R.advance(s));assert(!R.advance(s));transitions++
+ assert(R.advance(s));assert(!R.advance(s));transitions++;
+ const replay=R.archive(s,s.path.length-1);
+ assert.deepEqual(replay.papers.contract,props.contract,id);
+ assert.equal(replay.traces[0]?.key,'contract',id);
+ assert.deepEqual(R.lines(replay.past),R.lines(t),id)
 }
 function litigate(opt,other='A'){
  const s=enter('L');
@@ -97,5 +108,9 @@ const check=enter('L');
 assert(!RotationSave.restore({...check,id:'L17'}));
 assert(!RotationSave.restore({...check,path:[{id:'M18'}]}));
 assert.equal(RotationSave.restore({...check,draft:{keys:['bad'],will:7}}).draft.will,null);
+assert.deepEqual(RotationSave.restore({...check,draft:{keys:[],seen:['chat','chat','<unsafe>']}}).draft.seen,['chat']);
+assert.equal(RotationSave.restore({...R.fresh(),stage:'outbound'}).walk,true);
+assert.equal(R.practice(check).will,'未填');
+assert.equal(R.practice(check).cost,'未填');
 assert.equal(visited.size,39);
 console.log('PASS',visited.size,'scenes;',transitions,'transitions; no premature disclosure; restore, costs and all branch tiers');

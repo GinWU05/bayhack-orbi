@@ -47,6 +47,14 @@ def test(br, url, team):
         if team=="L":
             p.wait_for_function("document.querySelector('video.standby')?.currentTime>.2")
             shot(p, "01-title")
+            assert not p.is_visible("#pet")
+            p.click("#backdrop")
+            p.wait_for_selector("#entryPoster", state="hidden")
+            p.wait_for_function("!studio.moving && document.querySelector('#pet').offsetHeight>0")
+            shot(p,"01-street")
+            p.click("#backdrop")
+            p.wait_for_function("document.querySelector('video.standby')?.currentTime>.2")
+            assert not p.is_visible("#pet")
         p.click("#playNow")
         stage("morning")
         if team=="L":

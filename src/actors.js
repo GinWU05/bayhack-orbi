@@ -88,7 +88,9 @@
   if(arrival!==null){pet.style.pointerEvents='none';pet.tabIndex=-1;return}
   let x=0,y=0,w=0,show=true;
   const origin=home?studio.home.position:studio.room.position;
-  if(focus){
+  if(launch&&mode==='postcard'){
+   x=W*.307;y=H*.917;w=Math.min(H*.34,W*.22)
+  }else if(focus){
    // Use actual space beside the conversation, including its wider profile.
    // The panel stays on the right when the desktop window is resized.
    const free=$('drawer').offsetLeft||W*.45;
@@ -124,9 +126,14 @@
    }
    show=probe.z<1&&w>30&&w<.75*H&&x-w*.35>0&&x+w*.35<W&&y-w*.70>0&&y<H;
   }else show=false;
-  show=show&&!away&&!launch&&mode!=='jobs';
+  show=show&&!away&&(!launch||mode==='postcard')&&mode!=='jobs';
   if(show){px.target=x;py.target=y;size.target=w}
   opacity.target=show?1:0;
+  if(reduced()){
+   for(const channel of [px,py,size,opacity]){channel.x=channel.target;channel.v=0}
+   if(show)pet.style.transform='translate3d('+(px.x-120)+'px,'+(py.x-212)+'px,0) scale('+(size.x/240)+')';
+   pet.style.opacity=opacity.x;pet.hidden=!show
+  }
   const active=show&&(!moving||focus)?'auto':'none',tab=show?0:-1,back=!away||launch||focus;
   if(pet.style.pointerEvents!==active)pet.style.pointerEvents=active;
   if(pet.tabIndex!==tab)pet.tabIndex=tab;

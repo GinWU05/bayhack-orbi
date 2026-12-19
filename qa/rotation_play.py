@@ -2,19 +2,19 @@
 import argparse
 from desktop import desktop, device, stats, snap, save, readback, Path, json, ROOT
 
-# Test expectations only. These are not included in the game.
+# Test expectations only. These are not loaded by either game entry.
 PATHS = {
  'E1': dict(L11='A'),
- 'E2': dict(L10='B',L11='B',L12='B',L18='B',L19='B'),
+ 'E2': dict(L11='B'),
  'E3': dict(L11='C',L17='B'),
  'E4': dict(L07='B',L11='C',L13='B',L17='B'),
  'E5': dict(L07='B',L11='C',L17='B'),
- 'E6': dict(L04='B',L07='B',L11='C',L17='A',L18='B'),
+ 'E6': dict(L11='C',L17='A'),
  'M': dict(M02='ABCF',M03='ABCDEH',M04='C',M05='B',M06='B',M09='ABD',M11='BD',M12='C',M14='B',M16='C',M17='B',M18='ABD',M19='B',M20='E'),
  'M+':dict(M02='DE',M03='EF',M05='C',M07='C',M08='B',M09='BH',M10='C',M11='AC',M12='A',M17='C',M18='AC',M19='C',M20='D')
 }
 
-def play(p,url,dest,paths,shots,extra,reduced):
+def play(p,url,dest,paths,shots,extra,reduced,agent=False):
     errors=[]
     p.on('console',lambda m:errors.append(m.text[:850]) if m.type=='error' else None)
     p.on('pageerror',lambda e: (errors.append(str(e)),print(str(e.stack)[:1050],flush=True)))
@@ -24,7 +24,6 @@ def play(p,url,dest,paths,shots,extra,reduced):
         p.wait_for_function('!!window.walker || document.body.classList.contains("unavailable")',timeout=80000)
         assert p.locator('#startupError').is_hidden(),errors
     ready()
-    if url.startswith('http:'):p.uncheck('#voiceOpt')
     result=dict(engine=device(p),paths=[],frames=[],artifacts=[])
     print('Testing',url[:165],result['engine'],flush=True)
     def loc(a):
@@ -52,24 +51,38 @@ def play(p,url,dest,paths,shots,extra,reduced):
           }
           const stuck=e=>e.scrollWidth>e.offsetWidth+2;
           const c=[a,u,v,document.getElementById('clockBand'),document.getElementById('nextAction')].filter(e=>e.offsetHeight);
+          const clashes=[];
+          for(const [n,k] of c.entries())for(const l of c.slice(n+1)){
+            const [x,y,w,h]=box(k),[i,j,s,t]=box(l);
+            if(Math.min(w,s)-Math.max(i,x)>4&&Math.min(h,t)-Math.max(y,j)>4)clashes.push([k.id,l.id])
+          }
           return {...d,time:document.querySelector('time').textContent,place:document.getElementById('where').textContent,
+            clashes,
             invalid:/undefined|\[object Object\]|NaN|差额两千|选择岗位|顾律师|LD-01/.test(document.body.innerText),
             overflow:c.filter(e=>outside(e)||stuck(e)).map(e=>[e.id,box(e)]),
             text:v.hidden?null:box(v),drawer:a.hidden?null:box(a),scroll:a.hidden?0:a.scrollHeight-a.clientHeight,
             actors:studio.cast.cast,location:studio.cast.location}
         }''')
         result['frames'].append(dict(name=name,**info))
-        assert not errors and not info['invalid'] and not info['overflow'],(name,errors,info)
+        assert not errors and not info['invalid'] and not info['overflow'] and not info['clashes'],(name,errors,info)
         if (name in shots or '*' in shots) and name not in taken:
             snap(p,dest,name)
             taken.add(name)
         return info
     def get():
         return p.evaluate('''()=>JSON.parse(sessionStorage.getItem(RotationSave.key))?.s''')
+    def companion():
+        if not agent:return
+        p.wait_for_function("document.querySelector('#profileLabel').innerText === '我的档案'")
+        if loc('#consentAcceptBtn').count():
+            click('#consentAcceptBtn')
+            p.wait_for_selector('#consentBar',state='hidden')
+        click('#closeChat')
     def restored():
         p.reload()
         ready()
         click('#continueStart')
+        companion()
         wait()
     def cross(going):
         k='outbound' if going else 'homebound'
@@ -101,6 +114,7 @@ def play(p,url,dest,paths,shots,extra,reduced):
         else:
             click('#playNow')
         stage('morning')
+        companion()
         assert check('morning',True)['time']=='07:12'
         if extra and cycle==0:
             click('curtain')
@@ -117,6 +131,10 @@ def play(p,url,dest,paths,shots,extra,reduced):
         click('depart')
         cross(True)
         assert check('desk')['actors']==['值班同事']
+        if agent:
+            click('orbi-pregame')
+            p.wait_for_selector('#conversation')
+            click('#closeChat')
         click('team:'+track)
         seq=[]
         for loop in range(23):
@@ -147,8 +165,15 @@ def play(p,url,dest,paths,shots,extra,reduced):
                 click('#tips')
                 assert loc('#logbook .operation').count()
                 click('close')
-            answer=PATHS[path].get(node,'A')
+            answer=PATHS[path].get(node,'B' if path=='E6' else 'A')
+            if extra and node in ('L18','L19'):
+                click('transcript')
+                assert ('六段语音' if node=='L18' else '应收清单') in loc('#logbook').inner_text()
+                click('close')
             if extra and node=='M18':
+                click('diff')
+                assert loc('#drawer mark').inner_text()=='尽合理努力'
+                click('diff')
                 click('open:compare')
                 click('diff')
                 assert '尽合理努力' in loc('#drawer mark').inner_text()
@@ -164,6 +189,9 @@ def play(p,url,dest,paths,shots,extra,reduced):
                 for letter in answer:click('toggle:'+letter)
                 if extra and node=='M09':
                     click('.item details summary')
+                    loc('.item textarea').fill(' ')
+                    click('submit')
+                    assert loc('#drawer textarea[aria-invalid=true]').count()
                     loc('.item textarea').fill('补充原件和签字页')
                     check('M09-edit')
                     restored()
@@ -176,10 +204,12 @@ def play(p,url,dest,paths,shots,extra,reduced):
                 if extra:
                     click('submit')
                     assert '空着' in loc('#toast').inner_text()
+                    assert loc('#drawer [aria-invalid=true]').count()
                 for i in range(4):
                     if node=='M13':click('row:'+str(i)+':'+('1' if path=='M+' else '0'))
                     else:loc('[name="rows:'+str(i)+'"]').select_option(str((i+(1 if path=='M+' else 0))%4))
                 check(node+'-filled')
+                assert not loc('#drawer [aria-invalid=true]').count()
                 click('submit')
             else:
                 click('pick:'+answer)
@@ -215,7 +245,24 @@ def play(p,url,dest,paths,shots,extra,reduced):
         stage('reflect')
         check('reflect-'+path)
         if extra:click('again:0')
-        click('journal')
+        if agent:
+            with p.expect_response(lambda r:r.url.endswith('/game-events') and
+                    r.request.post_data_json['event_type']=='scene.reflect') as event:
+                click('journal')
+            run=event.value.json()['game_run']
+            assert run['pack_id']=='ORBIT-'+track and run['status']=='evening'
+            assert run['draft_count'] and run['asked'] and run['pref'],run
+            if track=='L':
+                assert run['pairs'] and run['evidence_count'] and not run['memo_excerpt'],run
+            click('orbi-debrief')
+            p.wait_for_selector('#conversation')
+            click('#profile')
+            click('[data-ptab=memories]')
+            p.get_by_text(run['pack_title'],exact=True).first.wait_for()
+            snap(p,dest,'history-'+track)
+            click('#closeChat')
+            print('PASS authorized debrief',track,run['draft_count'],len(run['asked']))
+        else:click('journal')
         stage('journal')
         check('journal-'+path,True)
         s=get()
@@ -228,6 +275,15 @@ def play(p,url,dest,paths,shots,extra,reduced):
             assert p.locator('#logbook details').count()==len(seq)
             click('#logbook details summary')
             assert p.locator('#logbook details').first.get_attribute('open') is not None
+            click('source:0')
+            assert loc('#logbook .orig').count() and not loc('#logbook button[data-action^="clip:"]').count()
+            click('history:0')
+            if track=='L':
+                p.locator('#logbook details summary').nth(1).click()
+                click('source:1:0')
+                assert '变更单' in loc('#logbook mark').inner_text()
+                check('quote-L02')
+                click('history:1')
             click('close')
         with p.expect_download() as dl:click('save')
         txt=dest/(path+'-journal.txt')
@@ -240,9 +296,15 @@ def play(p,url,dest,paths,shots,extra,reduced):
             if track=='L':assert '留稿 <em>' in report and '核对绿勾和原机' in report
             else:assert '补充原件和签字页' in report and '核对授权再发' in report
         result['artifacts'].append(txt.name)
-        result['paths'].append(dict(path=path,steps=seq,conclusion=summary['title'],atHome=night['time'],stats=stats(p)))
+        answers={a['id']:''.join(a['answer']['keys']) or a['answer']['rows'] for a in s['path']}
+        result['paths'].append(dict(path=path,steps=seq,answers=answers,outcome=summary,
+          conclusion=summary['title'],atHome=night['time'],stats=stats(p)))
         print('\n',path,summary['title'],night['time'],flush=True)
     result['events']=p.evaluate('checkCalls')
+    if not extra:
+        for k in ['scene.enter','scene.reflect','scene.exit']:
+            assert sum(e['type']==k for e in result['events'])==len(paths),k
+        assert sum(e['type']=='scene.question' for e in result['events'])==sum(len(r['steps']) for r in result['paths'])
     assert not errors
     save(dest/'play.json',result)
     print('PASS',len(result['frames']),'states;',len(result['paths']),'routes')
@@ -260,8 +322,18 @@ if __name__=='__main__':
     a.add_argument('--extra',action='store_true')
     a.add_argument('--http',action='store_true')
     a.add_argument('--motion',action='store_true')
+    a.add_argument('--isolated',action='store_true',help='copy just PLAY.html to an otherwise empty folder')
     args=a.parse_args()
     assert args.name.isidentifier() and not (args.http and '..' in args.entry)
+    dest=Path('.qa-local/rotation')/args.name
+    if args.isolated:
+        assert not args.http and args.entry.endswith('PLAY.html')
+        copy=dest/'only'/'PLAY.html'
+        copy.parent.mkdir(parents=True,exist_ok=True)
+        assert not set(copy.parent.iterdir())-{copy}
+        copy.write_bytes(Path(args.entry).read_bytes())
+        readback(copy)
+        assert copy.read_bytes()==Path(args.entry).read_bytes()
     with desktop(channel=args.channel,http=args.http,reduced=not args.motion,
                  size=tuple(map(int,args.size.split('x'))),scale=args.scale) as (page,base):
-        play(page,base+args.entry,Path('.qa-local/rotation')/args.name,args.paths,args.shots,args.extra,not args.motion)
+        play(page,copy.resolve().as_uri() if args.isolated else base+args.entry,dest,args.paths,args.shots,args.extra,not args.motion)

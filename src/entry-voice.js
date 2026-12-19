@@ -5,10 +5,14 @@ window.entryVoice = (() => {
  const option = $('voiceOpt'), dock = $('voiceDock'), label = $('liveStatus');
  const mute = $('liveMic'), end = $('liveEnd'), retry = $('liveRetry');
  const hosted = /^https?:$/.test(location.protocol);
- let client, launch, sequence = 0, waiting = false, note = '', timer;
+ let client, launch, connect, sequence = 0, waiting = false, note = '', timer;
  $('voiceChoice').hidden = !hosted;
 
  function message(text) {
+  if (!$('conversation').hidden) {
+   $('voiceAlert').hidden = false;
+   $('voiceAlertText').textContent = text;
+  }
   clearTimeout(timer);
   dock.hidden = false;
   label.textContent = text;
@@ -42,8 +46,8 @@ window.entryVoice = (() => {
    : state.muted ? '麦克风已关' : state.aiActive ? 'Orbi 在说话' : 'MOSS 正在听';
  }
  async function begin() {
-  if (!hosted || !client || client.active || waiting || !option.checked) return;
-  if (client.getApiBase() !== location.origin) return message('非同源地址，请手动连接');
+  if (!client || client.active || waiting) return;
+  if (client.getApiBase() !== location.origin) return message('请在「语音与服务」中确认地址后手动连接');
   const id = ++sequence;
   waiting = true;
   note = '';
@@ -54,7 +58,14 @@ window.entryVoice = (() => {
    const probe = await client.checkHealth();
    if (id !== sequence) return;
    if (!probe.ok || probe.info?.service !== 'orbi-moss-live') return message('未连接后端 · 本地体验');
-   if (!probe.info.api_key_configured) return message('未配置 MOSS 密钥 · 本地体验');
+   // An unavailable microphone or a missing voice key must not disable
+   // the independent text agent, memory, consent and profile endpoints.
+   const boot = connect(probe);
+   if (!probe.info.api_key_configured) {
+    message('未配置 MOSS 密钥 · 请设置 MOSS_API_KEY');
+    await boot;
+    return;
+   }
    if (!probe.info.skill_loaded) return message('缺少语音技能 · 本地体验');
    if (!window.isSecureContext) return message('请使用本机地址或 HTTPS');
    if (client.getApiBase() !== location.origin || client.active) return;
@@ -62,7 +73,10 @@ window.entryVoice = (() => {
   } catch {
    if (id === sequence) message('语音暂不可用 · 本地体验');
   } finally {
-   if (id === sequence) waiting = false;
+   if (id === sequence) {
+    waiting = false;
+    if (!client.active && retry.hidden) dock.hidden = true;
+   }
   }
  }
  mute.onclick = () => client.toggleMute();
@@ -70,7 +84,9 @@ window.entryVoice = (() => {
  retry.onclick = begin;
  window.addEventListener('pagehide', cancel);
  return {
-  bind(voice, start) { client = voice; launch = start },
+  bind(voice, start, bootstrap) { client = voice; launch = start; connect = bootstrap },
+  get enabled() { return hosted && option.checked },
+  get pending() { return waiting },
   begin, cancel, update,
   failed(msg) {
    note = /权限|NotAllowed/.test(msg) ? '未获麦克风权限' :

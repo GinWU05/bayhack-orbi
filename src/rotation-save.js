@@ -3,7 +3,7 @@ window.RotationSave=(()=>{
  const R=RotationCore,version=ROTATION_TEXT.sources.map(a=>a.slice(0,8)).join('-')+'-1';
  const key='orbit.rotation.'+version;
  const allowed=['morning','mail','outbound','desk','play','leave','homebound','night','call','reflect','journal'];
- const slots=['chat','client','bank','contract','report','compare'];
+ const slots=['work','chat','client','bank','contract','report','compare'];
  const text=(v,l=600)=>typeof v==='string'?v.slice(0,l):'';
  function clean(a,id){
   const v=R.blank(),n=R.count(id);
@@ -14,9 +14,11 @@ window.RotationSave=(()=>{
   }
   if(id==='M09'&&Array.isArray(a.edits))v.edits=a.edits.slice(0,8).map(x=>typeof x==='string'?text(x,220):null);
   for(const k of ['will','cost'])if(Number.isInteger(a[k])&&a[k]>=1&&a[k]<=5)v[k]=a[k];
-  for(const k of ['note','extra'])v[k]=text(a[k]);
+  for(const k of ['note','extra','memo'])v[k]=text(a[k]);
   v.hints=Number.isSafeInteger(a.hints)?Math.max(0,Math.min(100,a.hints)):0;
-  for(const k of ['seen','clips'])if(Array.isArray(a[k]))v[k]=a[k].map(x=>text(x,k==='clips'?320:60)).filter(Boolean).slice(0,12);
+  v.diff=id==='M18'&&a.diff===true;
+  if(Array.isArray(a.seen))v.seen=[...new Set(a.seen.filter(x=>['client','chat','contract','bank','report'].includes(x)))];
+  if(Array.isArray(a.clips))v.clips=a.clips.map(x=>text(x,320)).filter(Boolean).slice(0,12);
   return v
  }
  function restore(q){
@@ -52,12 +54,14 @@ window.RotationSave=(()=>{
       q.mode==='write'&&ROTATION_TEXT.cases[s.id].prompt?'write':'task'
    }
   }
-  for(const k of ['followUp','reply','postscript','reflection','tiring'])s[k]=text(q[k]);
-  if(Number.isInteger(q.again)&&q.again>=0&&q.again<5)s.again=q.again;
-  s.walk=q.walk===true&&s.stage!=='journal'&&s.stage!=='reflect';
+  for(const k of ['followUp','reply','postscript','reflection','tiring','support'])s[k]=text(q[k]);
+  if(['journal','reflect'].includes(s.stage)&&Number.isInteger(q.again)&&q.again>=0&&q.again<5)s.again=q.again;
+  const roaming=!['journal','reflect','call'].includes(s.stage)&&!(s.stage==='play'&&ROTATION.scenes[s.id]?.set==='home');
+  s.walk=['outbound','homebound'].includes(s.stage)||(q.walk===true&&roaming);
   s.pose=q.pose&&['x','z','yaw','pitch'].every(k=>Number.isFinite(q.pose[k]))?
    {x:q.pose.x,z:q.pose.z,yaw:q.pose.yaw,pitch:q.pose.pitch}:null;
-  if(s.stage==='play'&&slots.includes(q.view))s.view=q.view;
+  if(s.stage==='play'&&ROTATION.scenes[s.id].set!=='home'&&slots.includes(q.view))s.view=q.view;
+  if(s.stage==='desk'&&q.view==='work')s.view=q.view;
   s.stop=!!q.stop;
   return s
  }

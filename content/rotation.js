@@ -149,8 +149,16 @@ window.ROTATION=(()=>{
   '今天初步工作完成了，剩下的明天继续。',
   '团队确认未决事项可以次日处理。你可以再安排 45 分钟，也可以直接下班。','接下来你想做什么？');
 
+ // 并购脚本中有原话的镜头使用原话。其他镜头的演出提示不充当新证据。
+ for(const scene of Object.values(scenes)){
+  if(scene.id[0]!=='M')continue;
+  const name=cast[scene.speaker][0];
+  const source=ROTATION_TEXT.cases[scene.id].lines.find(([,v])=>v.includes(name+'：“')||v.includes(name+'微信：“'));
+  const quote=source?.[1].match(/“(.+?)”/);
+  if(quote)scene.line=quote[1]
+ }
  const review={
-  M02:'尽调查重要事实、风险与对交易的影响，不保证零风险，也不替客户确定估值。最终是否收购，由客户决定。',
+  M02:ROTATION_TEXT.cases.M02.review,
   M03:'技术来源、授权、人员协议、训练数据、合作及争议都值得问。利润和贷款问财务，股东协议问董办。',
   M05:'董事会批准了担保，未必已经签署或仍然有效。还要看实际合同、生效和解除证明。',
   M12:'合同写的是客户享有终止权，不是自动终止。先查触发条件，再考虑交割前取得客户同意。',
@@ -169,4 +177,5 @@ window.ROTATION=(()=>{
 })();
 // Neutral desk binding before the player chooses a team. No sample case.
 window.LESSON={id:'ORBIT',group:'法律',title:'湾畔律所',evidence:[]};
+window.BUNDLED_LESSON=window.LESSON;
 window.ORBI_CINEMA={directory:'art/orbi/cinema/',title:{id:'V01',file:'V01.mp4',in:0,out:12.25},shots:[]};

@@ -10,12 +10,12 @@
   <h1><img src="art/orbi/title/wordmark.png" width="2172" height="724" fetchpriority="high" alt="第N种可能" draggable="false"></h1>
   <i class="gleam big"></i><i class="gleam small"></i><i class="gleam east"></i><i class="gleam pin"></i>
  </div>
- <div class="baySigns" aria-hidden="true"><span>我 的 家</span><span>湾 畔 律 所</span></div>
  <nav class="shortcuts" aria-label="游戏说明">
   <button aria-label="操作提示" data-action="help"><svg viewBox="0 0 64 64" aria-hidden="true">
    <circle cx="32" cy="32" r="24" fill="#ffb533"/><path d="M21 25a11 10 0 1 1 17 8q-6 3-6 6" stroke="#fffbea" stroke-width="6"/><circle cx="32" cy="48" r="3" stroke="#fffbea" fill="#fffbea"/>
   </svg><span>操作提示</span></button>
  </nav>
+ <button id="backdrop" type="button" hidden>切换街景</button>
  <div class="enterBay">
   <button id="continueStart" data-entry="resume" hidden>
    <svg viewBox="0 0 36 36" aria-hidden="true">
@@ -49,14 +49,14 @@
 </div>
 <header id="shiftTop" hidden>
  <div id="clockBand"><i></i><time id="homeTime">07:12</time><div><b id="where"></b><small id="when"></small></div></div>
-<button id="companion" hidden>问 Orbi<kbd>C</kbd></button>
+<button id="companion" hidden>和 Orbi 聊聊<kbd>C</kbd></button>
 </header>
 <div id="utilities">
  <button id="leave" hidden data-action="walk">起身走走</button>
  <button id="historyButton" hidden data-action="history">工作记录</button>
  <button id="tips" data-action="help" hidden>操作提示</button>
  <button id="returnBay" hidden data-action="title" title="自动保存并回首页">首页</button>
- <button id="mute" aria-pressed="false" title="切换游戏声音（首页视频默认静音）">
+ <button id="mute" aria-pressed="false" title="切换游戏声音">
  <svg viewBox="0 0 32 32" aria-hidden="true">
   <path fill="currentColor" d="M4 12h5l7-6v20l-7-6H4z"/>
   <path class="onIcon" d="M20.5 11.4q4.3 4.6 0 9.2M24 7.5q8 8.5 0 17"/>
@@ -68,11 +68,12 @@
  </svg><span>减少动态</span></button></div>
 <button id="pet" hidden title="点我互动 · 漫游中按空格跳跃" aria-label="与 Orbi 互动"></button><button id="petBack" hidden>叫回 Orbi</button>
 <div id="petPanel" hidden></div>
-<div id="pins" hidden></div>
-<div id="deskHint" hidden><span></span></div>
-<div id="subtitle" hidden></div>
-<nav id="nextAction" hidden></nav>
+<nav id="pins" hidden aria-label="桌面材料"></nav>
+<button id="deskHint" data-action="phone" hidden><span></span></button>
+<div id="subtitle" aria-live="polite" hidden></div>
+<nav id="nextAction" aria-label="可用操作" hidden></nav>
 <aside id="drawer" aria-label="当前工作" hidden></aside>
+<button id="showMore" data-action="down" hidden>往下看 ↓</button>
 <output id="toast" hidden role="status"></output>
 <dialog id="logbook" aria-labelledby="bookTitle"></dialog>
 <div id="chatShade" hidden></div>
@@ -82,10 +83,10 @@
   <span class="vstatus"><i id="voiceStatusDot" class="vdot"></i><em id="voiceStatusText">智能陪伴 · 待机</em></span>
   <button id="voiceCfgBtn" type="button" aria-expanded="false" aria-controls="voiceSettings">语音与服务</button>
   <button id="profile" type="button"><span id="profileLabel">我的信息</span><span id="profileBadge" class="pbadge" hidden>0</span></button>
-  <button id="closeChat" type="button" aria-label="收起对话">×</button>
+  <button id="closeChat" type="button" aria-label="结束通话并关闭对话" title="关闭对话，结束语音">×</button>
  </div>
  <div id="consentBar" hidden>
-  <span>开启授权后，服务可保存对话、整理职业档案，记录示例实习中的选择、摘录数量与交件次数。不会同步底稿正文和附件。可在「我的档案」修改或清空。</span>
+  <span>开启授权后，服务可保存对话、整理职业档案，记录轮岗组别、提问序号、材料对照、摘录数量、交件次数与所选自评。不会同步底稿正文和附件。可在「我的档案」修改或清空。</span>
   <div class="consentActions">
    <button id="consentAcceptBtn" type="button" class="prime">开启记忆与档案</button>
    <button id="consentDeclineBtn" type="button" class="secondary">仅本轮临时聊</button>
@@ -93,6 +94,7 @@
  </div>
  <div id="chatView">
   <div id="voiceBar" hidden>
+   <button id="minimizeCall" type="button" class="vbtn" hidden>边聊边探索</button>
    <button id="voiceCallBtn" type="button" class="vbtn call">开始语音对话</button>
    <button id="voiceMuteBtn" type="button" class="vbtn" aria-pressed="false" disabled>静音</button>
    <button id="voiceInterruptBtn" type="button" class="vbtn" disabled>打断</button>
@@ -142,11 +144,11 @@
 <noscript>请在支持 WebGL 的桌面浏览器中启用 JavaScript。</noscript>
 <script src="src/entry-voice.js"></script>
 <script src="src/entry.js"></script>
-<script src="content/rotation.js"></script><script src="src/cinema-files.js"></script>
-<script src="src/reels.js"></script><script>entryGate.prepare()</script>
+<script src="content/rotation-scripts.js"></script><script src="content/rotation.js"></script>
+<script src="src/cinema-files.js"></script><script src="src/reels.js"></script><script>entryGate.prepare()</script>
 <script src="src/orbi-art.js"></script>
-<script src="vendor/three.min.js"></script><script src="content/rotation-scripts.js"></script>
-<script src="src/rotation-core.js"></script><script src="src/rotation-save.js"></script><script src="content/rotation-props.js"></script>
+<script src="vendor/three.min.js"></script>
+<script src="content/rotation-rules.js"></script><script src="src/rotation-core.js"></script><script src="src/rotation-save.js"></script><script src="content/rotation-props.js"></script>
 <script src="src/character.js"></script>
 <script src="src/orbi-skin.js"></script><script src="src/actors.js"></script>
 <script src="src/sound.js"></script><script src="src/bridge.js"></script>

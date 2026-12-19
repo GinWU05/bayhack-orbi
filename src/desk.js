@@ -25,7 +25,7 @@ window.dressDesk=function(J){
    const write=(s,x,y,sz,c='#233d39',weight=500)=>text(p,s,x,y,sz,c,weight);
    p.fillStyle=color;p.fillRect(0,0,w,n===0?155:25);
    if(n===0){
-    write(trim(paper.source,15),29,51,24,'#f9eabd');
+    write(trim(paper.source,6),26,51,22,'#f9eabd');
     write(trim(paper.title,10),31,119,42,'#fffdf1',600);
     if(rows.length)p.fillStyle='#fffcf1',p.beginPath(),p.roundRect(29,192,454,72+rows.length*53,21),p.fill();
     rows.forEach((v,j)=>write(v,55,259+j*53,32));
@@ -38,8 +38,9 @@ window.dressDesk=function(J){
    p.fillStyle='#d7d2b9';p.fillRect(62,384,774,3);
    rows.forEach((line,j)=>{
     const y=462+j*54;
-    if(/^第[58]\./.test(line)||/^[0-9]{2}:[0-9]{2}/.test(line)){
-     p.fillStyle='#e3efdf';p.fillRect(57,y-36,771,48)
+    const marked=paper.marked?.some(s=>s.includes(line));
+    if(marked||/^第[58]\./.test(line)||/^[0-9]{2}:[0-9]{2}/.test(line)){
+     p.fillStyle=marked?'#ffe073':'#e3efdf';p.fillRect(57,y-36,771,48)
     }
     write(line,65,y,34)
    });

@@ -24,9 +24,60 @@ window.footfall=(left,material)=>{
  g.gain.value=material==='wood'?.074:.047;
  a.connect(g).connect(ac.destination);a.start()
 };
+function audible(){
+ if(!ac)return;
+ const on=unlocked&&!document.hidden&&!voice;
+ (on?ac.resume():ac.suspend()).catch(()=>{})
+}
 window.muteGame=muted=>{
- voice=muted;
- if(ac){(muted?ac.suspend():ac.resume()).catch(()=>{})}
+ voice=muted;if(!voice)unlocked=true;audible()
+};
+document.addEventListener('visibilitychange',audible);
+// One shared, seamless bed of air for the quay and road. The noise also
+// provides the fibres in a page turn. Never uses a stream or a microphone.
+let air,bed,ambience='';
+function breeze(){
+ if(air)return air;
+ air=ac.createBuffer(1,ac.sampleRate*4,ac.sampleRate);
+ const v=air.getChannelData(0);
+ for(let j=0;j<v.length;j++)v[j]=Math.random()*2-1;
+ return air
+}
+function noise(kind,hz){
+ const source=ac.createBufferSource(),band=ac.createBiquadFilter(),level=ac.createGain();
+ source.buffer=breeze();band.type=kind;band.frequency.value=hz;band.Q.value=.64;
+ level.gain.value=0;source.connect(band).connect(level).connect(ac.destination);
+ return {source,band,volume:level.gain}
+}
+window.roomSound=place=>{
+ const kind=place==='street'||place==='car'?place:'';
+ if(!ac||kind===ambience)return;
+ ambience=kind;
+ const t=ac.currentTime;
+ if(bed){
+  const prior=bed;bed=null;
+  prior.volume.cancelScheduledValues(t);prior.volume.setTargetAtTime(0,t,.068);
+  prior.swell.stop(t+.42);prior.source.stop(t+.42)
+ }
+ if(!kind||!unlocked)return;
+ const car=kind==='car',o=bed=noise('lowpass',car?185:495);
+ o.source.loop=true;o.swell=ac.createOscillator();o.swell.frequency.value=car?.31:.17;
+ const range=ac.createGain();range.gain.value=car?34:226;
+ o.swell.connect(range).connect(o.band.frequency);o.swell.start();
+ o.volume.setTargetAtTime(car?.114:.063,t,.19);o.source.start()
+};
+window.foley=kind=>{
+ if(voice||!unlocked||!ac||ac.state!=='running'||document.hidden)return;
+ if(kind==='keys'){
+  tone(1691,.13,0,.007);tone(2121,.2,.032,.005);tone(1479,.31,.114,.009);tone(2827,.26,.134,.003);
+  return
+ }
+ const t=ac.currentTime,o=noise('bandpass',kind==='paper'?1310:355);
+ o.volume.setValueAtTime(0,t);o.volume.linearRampToValueAtTime(.028,t+.036);
+ o.volume.linearRampToValueAtTime(.007,t+.08);o.volume.linearRampToValueAtTime(.044,t+.133);
+ o.volume.exponentialRampToValueAtTime(.0001,t+.31);
+ o.band.frequency.exponentialRampToValueAtTime(kind==='paper'?3050:140,t+.23);
+ o.source.start(t,Math.random()*2);o.source.stop(t+.37)
 };
 window.chime=(f=660)=>tone(f,.19,0,.022);
 window.bayTone=bell=>{

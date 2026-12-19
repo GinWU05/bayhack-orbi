@@ -24,13 +24,16 @@ python -B qa/entry_smoke.py chrome
 python -B qa/entry_smoke.py msedge
 python -B qa/launch.py chrome
 python -B qa/launch.py msedge
+python -B qa/agent_journey.py chrome
+python -B qa/rotation_interaction.py --name restored
 python -B qa/both_tracks.py
 python -B qa/rotation_play.py --name desk --paths E3 M --extra
 python -B qa/rotation_play.py --name allRoutes --paths E1 E2 E3 E4 E5 E6 M M+
 ```
 
 - `entry_smoke.py` 只复制 index.html 到空目录，断网进入两个组，检查首页视频、对话框、手机、报到、首页和续玩。其中一轮模拟只接受默认图形参数的显卡。
-- `launch.py` 在独立目录实际启动 `start.py`，浏览器用测试音频设备，MOSS 上游为本机 WebSocket 模拟端。检查缺密钥、关闭语音、权限拒绝、取消授权、开场问候、上行音频、下行播放回执、关麦和挂断。不会使用本机真实密钥或真实麦克风。
+- `agent_journey.py` 在隔离目录用真实 Python 后端和临时 SQLite，覆盖选组、授权、双线记录、刷新续玩、前后引导、档案和导出，不使用云端密钥。
+- `launch.py` 在独立目录实际启动 `start.py`，浏览器用测试音频设备，MOSS 上游为本机 WebSocket 模拟端。检查首页步行和大巴镜头、循环、开场对话、档案、拒绝授权不传记录、缺密钥、关闭语音、权限拒绝、取消授权、开场问候、上行音频、下行播放回执、关麦和挂断。不会使用本机真实密钥或真实麦克风。
 - `rotation_play.py` 验证点击与材料操作、业务分支、手记下载；`both_tracks.py` 用两条默认路径走到下班复盘。截图、临时数据库和导出留在本机，不是运行依赖。
 - 实网另测：在根目录配置自己的 MOSS 密钥，运行 `python start.py`。确认点击开始前无录音；允许麦克风后出现接听状态，Orbi 主动问候；说话、关麦、挂断，确认设备停止采集。没有密钥或拒绝权限时可继续两条剧情。
 - 早期原型的首页、旧案例、序章量测和专用回归脚本保留作历史对照，不是这两条轮岗路线的验收指令。

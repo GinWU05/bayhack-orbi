@@ -185,9 +185,11 @@ const mark=k=>{if(inkBands[k]){inkBands[k].visible=true;window.studio.wake()}};
 const anchors={clientSeat:[-.05,.51,-.99],clientEye:[-.05,1.215,-.93],clientHands:[-.085,.784,-.5],mentorStand:[1.66,0,-.89],mentorEye:[1.66,1.57,-.89],listener:[.002,1.592,1.135]};
 for(const [name,posn] of Object.entries(anchors))group('Anchor_'+name,room,...posn);
 const presets={
+ postcard:[[0,1.88,10.35],[0,2.654,.35],68,0],
  interview:[[.142,1.31,1.08],[.325,1.042,-.825],42],
+ corridor:[[.036,1.596,1.104],[.026,1.335,-.934],43.4],
  faceToFace:[[.012,1.306,.914],[-.05,1.075,-.906],41],
- project:[[-.092,1.32,1.47],[.018,1.145,-.812],48.8],
+ project:[[-.092,1.32,1.47],[-.058,1.118,-.812],48.8],
  conference:[[.172,1.306,1.411],[.172,1.074,-.449],44.5],
  lunch:[[.307,1.708,1.64],[.297,.942,-.574],47.5],
  ride:[[.466,1.305,1.108],[-.032,1.076,-.814],43.5],

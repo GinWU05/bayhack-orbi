@@ -55,9 +55,22 @@ def table(part):
 def mergers(md):
     acts = {}
     bodies = re.split(r'(?m)^#### (M\d\d)：([^\n]+)\n', md)
+    # A chapter's establishing paragraphs belong to its first interactive
+    # node. Collect dialogue only up to choices, never the answer or rubric.
+    openings = {}
+    for chapter in re.split(r'(?m)^### 第[一二三四五六七八九十]+幕｜[^\n]+\n',md)[1:]:
+        first = re.search(r'(?m)^#### (M\d\d)：',chapter)
+        if first:
+            openings[first[1]]=[v.strip() for v in chapter[:first.start()].splitlines() if v.strip()]
     for k, title, raw in zip(bodies[1::3],bodies[2::3],bodies[3::3]):
         part = raw.split('### ')[0].strip()
         act = acts[k] = dict(title=title.split('（')[0],options=[])
+        before = re.split(r'(?m)^(?:[-|*]|参考答案：|主要观察：|后台：|审核规则：|反馈：)',part)[0]
+        dialogue = openings.get(k,[]) + [v.strip() for v in before.splitlines() if v.strip() and
+                                         not v.startswith(('界面读取','允许','玩家提交','问题：'))]
+        act['lines'] = [['',v] for v in dialogue]
+        if k=='M02':
+            act['review'] = re.search(r'参考答案：.*?\n+黄律师：“(.+?)”',part)[1]
         if k in ['M09','M13','M15']:
             act['rows'] = table(part)
         elif k == 'M11':
@@ -83,6 +96,8 @@ def mergers(md):
     assert {k:v['correct'] for k,v in acts.items() if 'correct' in v}==dict(M02='ABCF',M03='ABCDEH',M05='B',M12='C',M18='ABD')
     assert [len(acts[k]['rows']) for k in ['M09','M11','M13','M15']]==[8,6,4,4]
     assert len(acts['M18']['versions'])==4
+    assert len(openings)==12 and any('现场' in r[1] for r in acts['M01']['lines'])
+    assert all('参考答案' not in v and '主要观察' not in v for a in acts.values() for _,v in a['lines'])
     return acts
 
 

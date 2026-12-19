@@ -56,6 +56,11 @@ def backend(work, key, ws):
     print("launcher", cmd, "local stub" if key else "no key", flush=True)
     proc = subprocess.Popen(cmd, cwd=work, env=env, stdout=subprocess.PIPE,
                             stderr=subprocess.STDOUT, encoding="utf8")
+    # Drain Uvicorn output while playing. A full Windows pipe otherwise
+    # blocks the server during multi-scene runs, especially on reload.
+    output = []
+    pump = threading.Thread(target=lambda: output.extend(proc.stdout),daemon=True)
+    pump.start()
     try:
         def ready():
             assert proc.poll() is None, "Launcher exited before serving HTTP"
@@ -74,8 +79,10 @@ def backend(work, key, ws):
     finally:
         if proc.poll() is None:
             proc.terminate()
-        out = proc.communicate(timeout=9)[0]
-        print("test server stopped", proc.returncode, out[-1200:])
+        proc.wait(timeout=9)
+        pump.join(timeout=3)
+        proc.stdout.close()
+        print("test server stopped", proc.returncode, "".join(output)[-1200:])
 
 
 def run(channel):
@@ -154,15 +161,53 @@ def run(channel):
                 if case == "cancel":
                     page.evaluate("window.hold=true")
                 if case == "call":
+                    page.wait_for_function("document.querySelector('video.standby')?.currentTime>0.25")
+                    assert not page.is_visible("#pet")
                     page.screenshot(path=str(SHOTS/"title.png")); digest(SHOTS/"title.png")
+                    page.wait_for_function("()=>{const v=document.querySelector('video.standby');return v.currentTime>8.45 && v.currentTime<9.25}")
+                    page.screenshot(path=str(SHOTS/"bus.png")); digest(SHOTS/"bus.png")
+                    page.wait_for_function("document.querySelector('video.standby').currentTime<1.5")
+                    assert page.evaluate("!calls && !document.querySelector('video.standby').paused")
+                    print("PASS original walking / bus / loop; no microphone in lobby")
                 page.click("#playNow")
+                page.wait_for_function("document.body.dataset.stage==='morning'")
+                if case=="off":
+                    assert not page.is_visible("#conversation")
+                else:
+                    page.wait_for_selector("#conversation:visible")
                 return page
 
             with backend(work, "", ws_port) as url:
                 p = game(url, "empty")
                 p.wait_for_function("document.getElementById('liveStatus').innerText.includes('未配置')")
                 assert p.evaluate("!calls")
-                print("PASS no key: no mic, local game")
+                p.wait_for_function("document.querySelector('#profileLabel').innerText === '我的档案'")
+                assert p.is_visible("#voiceCallBtn") and p.is_visible("#consentBar")
+                p.screenshot(path=str(SHOTS/"no-key.png")); digest(SHOTS/"no-key.png")
+                p.click("#profile")
+                p.wait_for_selector(".pdim")
+                assert p.locator(".pdim").count() >= 8
+                p.screenshot(path=str(SHOTS/"profile.png")); digest(SHOTS/"profile.png")
+                p.click("[data-ptab=privacy]")
+                assert not p.is_checked("#chkConsentGame")
+                p.click("#profileBackBtn")
+                p.click("#consentDeclineBtn")
+                p.wait_for_selector("#consentBar", state="hidden")
+                p.click("#closeChat")
+                assert not p.is_visible("#conversation")
+                events=[]
+                p.on("request",lambda r:events.append(r.post_data_json) if r.url.endswith("/game-events") else None)
+                p.click("[data-action=phone]")
+                p.click("[data-action=depart]")
+                p.click("[data-action=jump]")
+                p.click("[data-action='team:L']")
+                p.wait_for_selector("[data-node=L01]")
+                p.keyboard.press("c")
+                p.click("#profile")
+                p.click("[data-ptab=memories]")
+                p.wait_for_timeout(250)
+                assert not events and "加急费" not in p.locator("#profileBody").inner_text()
+                print("PASS no key: no mic, eight dimensions, consent declined, no game event")
                 p.close()
 
             with backend(work, "local-test-only", ws_port) as url:
@@ -177,19 +222,27 @@ def run(channel):
                             assert p.evaluate("calls===1") and not actions
                         elif case == "cancel":
                             p.wait_for_function("!!window.releaseMic")
-                            p.click("#liveEnd")
+                            p.click("#voiceCallBtn")
                             p.evaluate("releaseMic()")
                             p.wait_for_function("receivedStreams.length===1 && !receivedStreams[0].active")
                             assert not actions
                         else:
-                            p.wait_for_selector("#liveMic:visible")
+                            p.wait_for_selector("#minimizeCall:visible")
                             until(lambda: "playback.chunk.completed" in actions and audio)
-                            p.click("#liveMic")
+                            p.click("#voiceMuteBtn")
                             assert p.evaluate("!receivedStreams[0].getAudioTracks()[0].enabled")
-                            p.click("#liveMic")
+                            p.click("#voiceMuteBtn")
                             assert p.evaluate("receivedStreams[0].getAudioTracks()[0].enabled")
                             p.screenshot(path=str(SHOTS/"voice.png")); digest(SHOTS/"voice.png")
-                            p.click("#liveEnd")
+                            p.click("#minimizeCall")
+                            p.wait_for_selector("#liveMic")
+                            assert p.evaluate("receivedStreams[0].active")
+                            p.screenshot(path=str(SHOTS/"dock.png")); digest(SHOTS/"dock.png")
+                            p.keyboard.press("c")
+                            p.click("#voiceCfgBtn")
+                            assert all(p.is_visible("#"+name) for name in ("speedSelect","voiceSelect","scenarioSelect"))
+                            p.click("#voiceCfgBtn")
+                            p.click("#voiceCallBtn")
                             until(lambda: "session.close" in actions)
                             p.wait_for_function("!receivedStreams[0].active")
                             assert actions.count("response.create") == actions.count("attach_session") == 1
