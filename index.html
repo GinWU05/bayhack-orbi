@@ -571,12 +571,16 @@ body[data-phase=launch] #pet{display:none}
 .ji-badge.is-page{background:#f2ece0;color:#6b5732}
 .ji-badge.is-emp{background:#e7eff8;color:#244d78}
 .ji-badge.is-hit{background:#fff0d4;color:#845109}
-.ji-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:4px 12px;margin:0 0 8px;font-size:12.5px}
-.ji-meta dt{display:inline;color:#687b75;margin-right:4px}
+.ji-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 18px;margin:0 0 10px;font-size:12.5px}
+.ji-meta>div{min-width:0}
+.ji-meta dt{display:block;margin:0 0 2px;color:#687b75;font-size:11.5px}
 .ji-meta dt::after{content:"："}
-.ji-meta dd{display:inline;margin:0;color:#263e38}
-.ji-excerpt{margin:0 0 8px;font-size:12.5px;line-height:1.55;color:#4a5f59}
-.ji-card-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12.5px}
+.ji-meta dd{display:block;margin:0;color:#263e38;overflow-wrap:anywhere}
+.ji-meta .ji-dates{display:grid;gap:2px}
+.ji-meta .ji-dates span{display:block}
+.ji-excerpt,.ji-page-note{margin:0 0 8px;font-size:12.5px;line-height:1.6;color:#4a5f59;white-space:normal;overflow-wrap:anywhere}
+.ji-page-note{padding:8px 10px;border-radius:9px;background:#f7f3e9}
+.ji-card-foot{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;font-size:12.5px}
 .ji-conf{color:#6a7c76}
 .ji-link{border:none;background:none;padding:0;color:#1d6453;font-weight:600;text-decoration:underline;cursor:pointer}
 .ji-empty{padding:16px;border-radius:12px;background:#f7f2e7;border:1px dashed #d3c6ab;text-align:center}
@@ -591,6 +595,11 @@ body[data-phase=launch] #pet{display:none}
 .ji-loading{display:flex;gap:14px;align-items:center;padding:18px 4px}
 .ji-spinner{width:28px;height:28px;border:3px solid #d5e6df;border-top-color:#216756;border-radius:50%;animation:jiSpin .85s linear infinite;flex:none}
 @keyframes jiSpin{to{transform:rotate(360deg)}}
+@media(max-width:600px){
+ #logbook.ji-dialog{padding:18px 16px}
+ .ji-meta{grid-template-columns:minmax(0,1fr)}
+ .ji-card-foot{align-items:flex-start;flex-direction:column}
+}
 
 /* Optional EigenFlux handoff & broadcast modal */
 .ef-status{margin:0 0 10px;padding:8px 12px;border-radius:10px;background:#f3ede0;border:1px solid #dfd3ba;font-size:12.5px;color:#4a5d57}
@@ -806,7 +815,7 @@ body:has(#voiceDock:not([hidden])) #homeMemo{display:none}
 .sense small{font-size:.82em}
 .extraHour summary{font-size:.96em}
 /* Sunset letter: the actual movie frame remains visible through the end of the dissolve. */
-body.watching>:not(#stage,#vignette,#post,#pairVisit){visibility:hidden!important}
+body.watching>:not(#stage,#vignette,#post,#pairVisit,#logbook){visibility:hidden!important}
 #post{max-width:none;max-height:none;width:100vw;height:100vh;border:0;background:transparent;color:var(--ink);padding:0;overflow:hidden}
 #post::backdrop{background:transparent}
 #post[data-flow=paper]{background:radial-gradient(ellipse at 45% 39%,#eec689,#938170 45%,#153e41)}
@@ -11693,6 +11702,7 @@ window.orbiJobIntel = (function () {
   const blockedProbes = probes.filter(p => p.status !== 'pass');
   const dlUrl = `${apiBase()}${data?.markdown_url || ''}`;
   const auditStatus = data?.audit?.status || 'UNKNOWN';
+  const auditScope = data?.audit_scope || '原始产物审计';
 
   const parsedTags = [];
   if (parsed.nationwide) parsedTags.push('范围：全国');
@@ -11706,6 +11716,9 @@ window.orbiJobIntel = (function () {
   const cardsHtml = records.length ? records.map((rec, idx) => {
    const href = safeHref(rec.url);
    const isSummaryPage = rec.record_type === 'recruitment_page';
+   const displayTitle = String(rec.display_title || rec.title || '未命名条目');
+   const displayExcerpt = String(rec.display_excerpt || '').trim();
+   const displayNote = String(rec.display_note || '').trim();
    const kwHits = Array.isArray(rec.matched_keywords) ? rec.matched_keywords : [];
    const indTags = Array.isArray(rec.industries) ? rec.industries : [];
    return `
@@ -11715,14 +11728,15 @@ window.orbiJobIntel = (function () {
       ${rec.employment_type ? `<span class="ji-badge is-emp">${esc(rec.employment_type)}</span>` : ''}
       ${kwHits.map(k => `<span class="ji-badge is-hit">命中：${esc(k)}</span>`).join('')}
      </div>
-     <h3>${idx + 1}. ${esc(rec.title || '未命名条目')}</h3>
+     <h3>${idx + 1}. ${esc(displayTitle)}</h3>
      <dl class="ji-meta">
       <div><dt>来源</dt><dd>${esc(rec.source_name || '未标注')}</dd></div>
       <div><dt>来源归属地</dt><dd>${esc(regionLabel(rec))}</dd></div>
       <div><dt>行业标签</dt><dd>${esc(indTags.join('、') || '综合就业')}</dd></div>
-      <div><dt>发布 / 截止</dt><dd>${esc(rec.published_at || '未识别')} / ${esc(rec.deadline || '未识别')}</dd></div>
+      <div><dt>日期</dt><dd class="ji-dates"><span>发布：${esc(rec.published_at || '未识别')}</span><span>截止：${esc(rec.deadline || '未识别')}</span></dd></div>
      </dl>
-     ${rec.evidence_excerpt ? `<p class="ji-excerpt">${esc(rec.evidence_excerpt.slice(0, 180))}${rec.evidence_excerpt.length > 180 ? '…' : ''}</p>` : ''}
+     ${displayNote ? `<p class="ji-page-note">${esc(displayNote)}</p>` : ''}
+     ${displayExcerpt ? `<p class="ji-excerpt">${esc(displayExcerpt)}</p>` : ''}
      <div class="ji-card-foot">
       <span class="ji-conf">${rec.extraction_confidence === 'medium' ? '已定位详情与日期' : '需人工核对原文'}</span>
       ${href ? `<a class="ji-link" href="${esc(href)}" target="_blank" rel="noopener noreferrer">打开官方原文 ↗</a>` : ''}
@@ -11739,7 +11753,7 @@ window.orbiJobIntel = (function () {
   dialog.innerHTML = `
    <div class="ji-head">
     <div>
-     <small class="ji-kicker">${esc(data?.scope || '公开招聘样本 · 零评分')} · 审计 ${esc(auditStatus)}</small>
+     <small class="ji-kicker">${esc(data?.scope || '公开招聘样本 · 零评分')} · ${esc(auditScope)} ${esc(auditStatus)}</small>
      <h2 id="bookTitle">${esc(data?.title || '求职情报')}</h2>
     </div>
     <button type="button" class="ji-close" data-ji="close" aria-label="关闭">×</button>
@@ -11778,6 +11792,7 @@ window.orbiJobIntel = (function () {
    </div>
   `;
 
+  dialog.scrollTop = 0;
   dialog.querySelectorAll('[data-ji]').forEach(btn => {
    btn.onclick = () => {
     const act = btn.dataset.ji;

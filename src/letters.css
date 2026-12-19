@@ -195,7 +195,7 @@ body:has(#voiceDock:not([hidden])) #homeMemo{display:none}
 .sense small{font-size:.82em}
 .extraHour summary{font-size:.96em}
 /* Sunset letter: the actual movie frame remains visible through the end of the dissolve. */
-body.watching>:not(#stage,#vignette,#post,#pairVisit){visibility:hidden!important}
+body.watching>:not(#stage,#vignette,#post,#pairVisit,#logbook){visibility:hidden!important}
 #post{max-width:none;max-height:none;width:100vw;height:100vh;border:0;background:transparent;color:var(--ink);padding:0;overflow:hidden}
 #post::backdrop{background:transparent}
 #post[data-flow=paper]{background:radial-gradient(ellipse at 45% 39%,#eec689,#938170 45%,#153e41)}
