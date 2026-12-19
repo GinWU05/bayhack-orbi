@@ -275,6 +275,7 @@ details p{margin-top:.65em}
 summary{color:var(--link);cursor:pointer;font-size:.94em;font-weight:bold}
 summary small{margin-left:.7em;font-weight:400}
 .tab,.rate{border:1px solid #cfc5a8;background:#fffbef;border-radius:9px;padding:.42em .73em;font-size:.88em}
+.tab[aria-pressed=true]:hover{background:#0f514c}
 .tabs{gap:.42em;margin:.85em 0}
 .orig{padding:.85em 0;border-block:1px dotted #b6a47f}
 .orig+.orig{border-top:none}

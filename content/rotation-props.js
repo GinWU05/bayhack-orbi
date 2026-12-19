@@ -47,7 +47,8 @@ window.rotationPapers=function(s){
   case 'L05':pair(doc('聊天 PDF','厂老板提供','导出范围：周三上午起。','早于本段的语音不在导出件中。'),price,doc('原机语音','采购 · 周二 21:40','十六我还没批下来，今天能不能先开工？'));break;
   case 'L06':pair(doc('调查申请 V6','旧版本','近四十分钟的批注都留在此版本。'),doc('调查申请 V9','待复核','明早 10:30 交查询草稿。'));break;
   case 'L07':pair(doc('平台回复','留存数据','订单库：交期动作。','旧审批库：费用变更。','迁移后无法直接联查。'),doc('今日安排','厂老板需本人到场',...carry(s),stage.context));break;
-  case 'L08':case 'L09':case 'L15':pair(chat,full,doc('连续记录','裁床主管 · 原机',...full.lines));break;
+  case 'L08':case 'L15':pair(chat,full,doc('连续记录','裁床主管 · 原机',...full.lines));break;
+  case 'L09':pair(chat,full,doc('通话中','厂老板 · 15:00',stage.line));break;
   case 'L10':pair(firstOffer,doc('客户诉求','原料来源',...carry(s)));break;
   case 'L11':pair(firstOffer,terms,doc('会计核算','欠薪 186,000 元','20 万回款，扣工资剩 14,000 元。','19.5 万回款，扣工资剩 9,000 元。','律所尾款 16,000 元，诉讼费另计。'));break;
   case 'L12':pair(f.has('cash')?firstOffer:terms,doc('银行流水','对公账户',...carry(s),'批量转账一笔退回。'));break;

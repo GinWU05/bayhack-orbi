@@ -403,7 +403,8 @@ window.buildHarbor=async function(J,pause){
   list.forEach((o,i)=>{o.updateMatrix();groupLights.setMatrixAt(i,o.matrix);o.removeFromParent()});
   dots.add(groupLights)
  }
- const officeLight=scene.getObjectByName('Lighting')?.children.find(o=>o.isPointLight);
+ // The table lamp has its own switch. Do not turn it into the overhead key light.
+ const officeLight=scene.getObjectByName('Office_softbox');
  const lampPosition=bulb.position.clone(),workPosition=officeLight?.position.clone();
  function lightStep(dt,still){
   const title=document.body.dataset.phase==='launch';
@@ -426,8 +427,8 @@ window.buildHarbor=async function(J,pause){
   bulb.position.copy(lampPosition);bulb.position.x+=.39*n;bulb.position.z-=.36*n;
   bulb.intensity=1.98+n*6.9;
   if(officeLight){
-   officeLight.position.copy(workPosition);officeLight.position.z+=1.52*n;officeLight.position.x+=.14*n;
-   officeLight.intensity=1.12+n*6.88
+   officeLight.position.copy(workPosition);officeLight.position.z+=1.936*n;
+   officeLight.position.y-=.137*n;officeLight.intensity=1.12+n*5.49
   }
   return t!==goal||n!==dark||a!==warm
  }

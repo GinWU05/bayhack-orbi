@@ -63,7 +63,7 @@ window.createWorkStage=function(J){
   });
   route.wrapS=T.RepeatWrapping;route.repeat.x=2;
   surface(g,0,1.247,-1.85,7.5,1.094,route,false,true);
-  const bag=group('Laptop_case',g,.035,.676,.05,-.156);
+  const bag=group('Laptop_case',g,.133,.809,-.131,-.156);
   C.board(bag,0,0,0,.711,.134,.432,.058,.028,coffee);
   C.board(bag,0,.044,0,.714,.023,.434,.047,.007,trim);
   for(const x of [-.25,.25])box(bag,x,.068,0,.051,.009,.434,'#8c4f32');
@@ -80,7 +80,7 @@ window.createWorkStage=function(J){
   letter(g,.105,1.827,-1.769,1.608,.213,'未 来 矩 阵    /    ROBOTICS');
   for(let i=0;i<5;i++)box(g,.255+i*.272,1.225,-1.772,.164,.601,.062,i%2?'#3b6973':'#49918f');
   // The demonstration robot can close its gripper around the sample cube.
-  const demo=group('Handling_demo',g,-.903,.39,-1.472,.23);
+  const demo=group('Handling_demo',g,-.874,.47,-1.472,.23);
   cyl(demo,0,0,0,.392,.456,.12,pine,32);
   cyl(demo,0,.07,0,.372,.372,.023,screen,32);
   cyl(demo,0,.246,0,.086,.176,.312,'#293a4b',18);
@@ -120,8 +120,8 @@ window.createWorkStage=function(J){
     C.block(g,a*.493,1.232,-1.848,.976,2.477,.091,.009,'#a49e91');
     box(g,a*.996,1.24,-1.724,.072,2.5,.147,'#5b4b38')
    }
-   box(g,0,1.803,-1.733,.61,.22,.028,'#2b3838');
-   letter(g,0,1.808,-1.712,.711,.114,'▲    0 1','#ffc966');
+   box(g,.356,1.803,-1.733,.61,.22,.028,'#2b3838');
+   letter(g,.356,1.808,-1.712,.711,.114,'▲    0 1','#ffc966');
    return
   }
   const court=kind==='court';
@@ -130,7 +130,7 @@ window.createWorkStage=function(J){
    box(g,a*1.002,1.57,-1.757,.012,1.39,.016,brass);
    box(g,0,1.57+a*.674,-1.757,1.999,.014,.016,brass)
   }
-  letter(g,0,1.769,-1.75,1.163,.225,court?'审  判  庭':'调  解  室');
+  letter(g,.35,1.749,-1.75,1.035,.199,court?'审  判  庭':'调  解  室');
   if(court){
    for(let i=-1;i<2;i++)C.block(g,i*.732,1.075,-1.592,.558,.668,.137,.044,'#4d2921');
    C.block(g,0,.936,-1.41,3.356,.298,.243,.023,'#563323');
@@ -142,9 +142,10 @@ window.createWorkStage=function(J){
  function meal(g){
   wall(g,'#9cbb9b');box(g,0,1.421,-1.866,3.83,.91,.036,'#efd9a3');
   for(let j=-8;j<=8;j++)box(g,j*.218,1.441,-1.822,.093,1.067,.05,j%2?'#569586':cream);
-  C.block(g,0,1.81,-1.674,1.486,.24,.057,.021,pine);
-  letter(g,0,1.81,-1.629,1.326,.179,'午 间 小 厨    /    12 : 00');
-  const tray=group('Lunch_set',g,-.062,.774,.096,.061);
+  C.block(g,.359,1.687,-1.674,1.326,.226,.057,.021,pine);
+  letter(g,.359,1.687,-1.629,1.202,.175,'午 间 小 厨    /    12 : 00');
+  C.board(g,0,.774,0,2.38,.019,1.24,.031,.002,'#edcb87');
+  const tray=group('Lunch_set',g,.174,.788,-.18,.061);
   C.board(tray,0,.015,0,.66,.04,.404,.039,.009,coffee);
   C.board(tray,0,.03,0,.636,.018,.389,.034,.007,'#e8aa72');
   C.turn(tray,-.134,.04,0,[[0,0],[.051,0],[.068,.021],[.091,.081],[.086,.091],[.08,.076],[.043,.015],[0,.015]],cream,32);
@@ -155,23 +156,39 @@ window.createWorkStage=function(J){
    ball(tray,.073+Math.cos(a)*r,.098-.28*r,Math.sin(a)*r,.023,.019,.021,['#5f863b','#b46133','#ed952e'][k%3])
   }
   for(let i=0;i<2;i++)link(tray,[.215+i*.018,.045,.15],[.218+i*.024,.049,-.156],.005,pine);
-  const cup=group('Soup',g,.423,.769,-.168);
+  const cup=group('Soup',g,.609,.795,-.168);
   cyl(cup,0,.031,0,.071,.046,.06,cream,28);cyl(cup,0,.062,0,.064,.064,.003,'#bb7439',26)
  }
  function video(g){
-  // An open, depth-tested frame: the remote colleague is posed behind the bezel.
-  const rim='#142f39';
-  C.block(g,-.072,.789,-.43,.334,.021,.212,.01,rim);
-  box(g,-.072,.846,-.465,.071,.177,.061,rim);
-  C.block(g,-.072,1.21,-1.18,1.17,.706,.064,.018,'#77a1a5');
-  for(let k=0;k<7;k++)box(g,k*.201-.703,1.229,-1.126,.147,.651,.03,k%2?'#548386':'#608d8e');
-  for(const s of [-1,1]){
-   C.block(g,-.072+s*.578,1.219,-.406,.03,.707,.043,.01,rim);
-   C.block(g,-.072,1.219+s*.349,-.406,1.183,.038,.043,.01,rim)
+  // The bezel, the two callers and the two rooms all live in 3D. The width
+  // of the back wall is the aperture projected out to the farthest plane.
+  const rim='#162d38',mid=.172,front=-.43;
+  C.block(g,mid,.785,front,.424,.021,.21,.01,rim);
+  box(g,mid,.835,front-.043,.087,.122,.062,rim);
+  const feed=group('Video_feeds',g,mid,1.198,front);
+  for(const side of [-1,1]){
+   const back=side<0?'#407376':'#516c88';
+   C.block(feed,side*.445,-.049,-.9,.889,1.026,.038,.008,new T.MeshBasicMaterial({color:back}));
+   for(let j=0;j<5;j++)box(feed,side*(.072+j*.183),-.049,-.866,.035,1,.023,new T.MeshBasicMaterial({color:side<0?'#528688':'#6382a2'}));
+   C.block(feed,side*.602,0,0,.027,.745,.048,.009,rim);
+   C.block(feed,0,side*.361,0,1.228,.035,.048,.01,rim);
   }
-  box(g,-.072,.855,-.412,1.159,.141,.019,rim);
-  letter(g,-.411,.857,-.394,.559,.082,'●    视频会议中','#baf9d8');
-  ball(g,-.072,1.566,-.38,.008,.008,.006,'#4fb0b2')
+  box(feed,0,-.039,.014,.009,.689,.014,rim);
+  box(feed,0,-.298,.007,1.201,.116,.037,rim);
+  const labels=tex(1536,134,()=>{});
+  surface(feed,0,-.298,.028,1.171,.106,labels,false,true);
+  ball(feed,0,.361,.024,.006,.006,.006,led);
+  return Object.assign(()=>{}, {label(a,b){
+   const p=labels.image.getContext('2d');
+   p.fillStyle='#122e35';p.fillRect(0,0,1536,134);
+   const caption=(n,c,x)=>{
+    p.fillStyle=c;p.beginPath();p.arc(x+15,67,14,0,2*PI);p.fill();
+    text(p,n,x+61,85,51,c,600)
+   };
+   caption(ROTATION.cast[a][0]+'  ·  视频通话','#a7f0da',75);
+   caption(ROTATION.cast[b][0]+'  ·  静音','#fff0cd',831);
+   labels.needsUpdate=true
+  }})
  }
  function decor(kind){
   if(!['car','lab','court','mediation','lift','video','lunch'].includes(kind))return null;
@@ -212,8 +229,13 @@ window.createWorkStage=function(J){
   if(['lab','court','mediation','lift','video'].includes(kind))lamp.visible=false;
   const distance=kind==='phone'||stage.speaker==='self';
   const actor=distance?stage.peer:stage.speaker,peer=distance?null:stage.peer;
-  if(remote)seat(actor,-.076,.307,-.826,.035,.77,false);
-  else seat(actor,-.05,0,-.99,.055,1,!!distance);
+  if(remote){
+   seat(actor,-.205,.313,-.921,.133,.76,false);
+   seat(peer,.549,.313,-.921,-.133,.76,true);
+   set.animate.label(actor,peer);
+   return
+  }
+  seat(actor,-.05,0,-.99,.055,1,!!distance);
   if(peer&&!ride){
    pad.visible=true;
    seat(peer,.752,0,-1.015,-.38,1,true)

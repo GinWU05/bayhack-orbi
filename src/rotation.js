@@ -220,8 +220,10 @@
   if(['M11','M18','L08'].includes(s.id)&&s.mode!=='echo')return 'compare';
   if(c.set==='car')return 'ride';
   if(c.set==='lab')return 'project';
-  if(c.set==='video')return 'interview';
-  if(c.set==='phone'||c.speaker==='self')return 'faceToFace';
+  if(c.set==='lunch')return 'lunch';
+  if(c.set==='video')return 'conference';
+  if(c.set==='phone')return s.mode==='echo'?'faceToFace':'chat';
+  if(c.speaker==='self')return 'faceToFace';
   return c.peer?'interview':'faceToFace'
  }
  function sync(){

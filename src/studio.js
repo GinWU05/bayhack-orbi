@@ -172,7 +172,7 @@ for(const g of [memo,doc,bank,phone])batchStatic(T,g);
 for(let k in targets){const a=targets[k];a.g.traverse(o=>{if(o.isMesh&&o.name!=='Contact'){hits.push(o);o.userData.pick=k}})}
 // 灯光只用于美术层。法务业务由独立的 host 消息驱动。
 lights.position.set(6.84,0,-2.5);
-const spot=new T.PointLight(0xffda9f,1.12,3.14,2);spot.position.set(.252,2.216,-1.732);lights.add(spot);
+const spot=new T.PointLight(0xffdfb6,1.12,3.35,2);spot.name='Office_softbox';spot.position.set(.252,2.216,-1.732);lights.add(spot);
 if(pause)await pause();
 const {home,phone:futurePhone,offer,badge,journal}=window.makeDawn({T,C,scene,group,box,ink,brass,oak,walnut,cream,slab,shadow,tex,text,mat,mesh,link,cyl,surface,ball,plane,PI,rand,tag});
 const inkBands={};
@@ -187,8 +187,10 @@ for(const [name,posn] of Object.entries(anchors))group('Anchor_'+name,room,...po
 const presets={
  interview:[[.142,1.31,1.08],[.325,1.042,-.825],42],
  faceToFace:[[.012,1.306,.914],[-.05,1.075,-.906],41],
- project:[[.021,1.24,1.34],[.012,1.157,-.812],42],
- ride:[[.418,1.275,.707],[-.119,1.148,-.928],38],
+ project:[[-.092,1.32,1.47],[.018,1.145,-.812],48.8],
+ conference:[[.172,1.306,1.411],[.172,1.074,-.449],44.5],
+ lunch:[[.307,1.708,1.64],[.297,.942,-.574],47.5],
+ ride:[[.466,1.305,1.108],[-.032,1.076,-.814],43.5],
  paperWork:[[.053,1.752,1.012],[.006,.793,-.031],40],
  dawn:[[.042,1.31,1.012],[0,.831,-.09],48],
  evening:[[.398,1.263,.961],[.301,.968,-.423],48,.159],

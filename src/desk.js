@@ -51,9 +51,11 @@ window.dressDesk=function(J){
  function sync(data,meta={}){
   papers=data;
   for(const [i,k] of ids.entries()){
-   const a=targets[k];a.page=0;a.pages=sheets(data[k],i);
+   const a=targets[k],signature=JSON.stringify([meta.code,data[k]]);
    inkBands[k].visible=meta.seen?.includes(k)||false;
-   paint(k)
+   if(a.signature!==signature){
+    a.signature=signature;a.page=0;a.pages=sheets(data[k],i);paint(k)
+   }
   }
   updateMap(J.titlePlate,(p,w,h)=>{
    p.fillStyle='#ffe0af';p.fillRect(0,0,w,h);

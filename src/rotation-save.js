@@ -102,7 +102,7 @@ window.RotationSave=(()=>{
   function keep(on){
    if(on){
     flush();
-    if(!cache||!put(disk,key+'.keep','1')||!put(disk,key,cache)){
+    if(!put(disk,key+'.keep','1')||(cache&&!put(disk,key,cache))){
      put(disk,key+'.keep',null);flag=false;warn('这台电脑无法保存，请在当前页继续。');return false
     }
     flag=true;failed=false
