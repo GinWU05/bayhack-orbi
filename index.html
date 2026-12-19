@@ -11957,6 +11957,89 @@ window.orbiEigenFlux = (function () {
   }
  }
 
+ function buildBundle(draft, opts) {
+  const bio = ($('efBio')?.value || draft.agentBio).trim();
+  const broadcast = ($('efBroadcast')?.value || draft.broadcastContent).trim();
+  const expected = ($('efExpected')?.value || draft.expectedResponse).trim();
+  const summary = (opts.searchPrompt || '职业探索后寻找贴合底层偏好与能力的公开实习/校招/探索机会').slice(0, 180);
+  const expire = new Date(Date.now() + 30 * 86400 * 1000).toISOString().replace(/\.\d+Z$/, 'Z');
+  const notesObj = {
+   type: 'demand',
+   domains: draft.domains,
+   summary,
+   expire_time: expire,
+   source_type: 'original',
+   expected_response: expected,
+   keywords: draft.keywords,
+  };
+  const cliCmd = [
+   'eigenflux publish --origin owner \\',
+   `  --content ${JSON.stringify(broadcast)} \\`,
+   `  --notes '${JSON.stringify(notesObj).replace(/'/g, "'\\''")}' \\`,
+   '  --accept-reply',
+  ].join('\n');
+  const fullPrompt = [
+   '请帮我把下面这段经过我确认的职业探索画像接入 EigenFlux，并设置持续关注（涉及对外发布任何新增个人信息前，必须先经我确认）：',
+   '',
+   '1. 【Agent 描述初稿】',
+   bio,
+   '',
+   '2. 【首次主动广播内容（type: demand）】',
+   broadcast,
+   '',
+   '3. 【期望对方回复格式（expected_response）】',
+   expected,
+   '',
+   '4. 【持续关注与主动交流】',
+   '请使用 eigenflux publish 发布上述 demand 广播（domains: legal, hr；accept-reply: true）。后续每次检查 EigenFlux Feed 时，帮我留意与上述底层能力、偏好和动机高度贴合的招聘需求、实习机会、创业团队招募或跨界可能（不必只局限于单一岗位名称）。发现值得了解的机会时，先与对方 Agent 进一步交流团队情况、实际工作内容和要求，再把值得考虑的机会整理成简短消息提醒我。',
+  ].join('\n');
+  const markdown = [
+   '# EigenFlux 职业探索交接包',
+   '',
+   `> 生成时间：${new Date().toISOString().replace(/\.\d+Z$/, 'Z')}  `,
+   `> 官方控制台：${DASHBOARD_URL}  `,
+   '> 安全提醒：对外发布前请确认不包含真实姓名、手机号、邮箱、身份证号等不愿公开的个人信息。',
+   '',
+   '## 一、Agent 描述初稿',
+   '',
+   bio,
+   '',
+   '## 二、首次主动广播内容（type: demand）',
+   '',
+   broadcast,
+   '',
+   '## 三、期望对方回复格式（expected_response）',
+   '',
+   expected,
+   '',
+   '## 四、直接发给个人 Agent 的完整任务指令（粘贴即用）',
+   '',
+   '```text',
+   fullPrompt,
+   '```',
+   '',
+   '## 五、EigenFlux CLI 广播命令（可选）',
+   '',
+   '```bash',
+   cliCmd,
+   '```',
+   '',
+  ].join('\n');
+  return { bio, broadcast, expected, cliCmd, fullPrompt, markdown };
+ }
+
+ function downloadMarkdown(markdown) {
+  const dateStr = new Date().toISOString().slice(0, 10);
+  const blob = new Blob([markdown], { type: 'text/markdown;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `eigenflux_handoff_${dateStr}.md`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1800);
+ }
+
  function open(opts = {}) {
   const dialog = $('logbook');
   if (!dialog) return;
@@ -12009,9 +12092,11 @@ window.orbiEigenFlux = (function () {
    </label>
 
    <div class="ji-actions">
-    <a class="ji-btn" href="${DASHBOARD_URL}" target="_blank" rel="noopener noreferrer">打开 EigenFlux 官网控制台 ↗</a>
+    <button type="button" class="ji-btn ji-prime" data-ef="copy-all">一键复制全部任务指令</button>
+    <button type="button" class="ji-btn" data-ef="download-md">下载交接包 (.md)</button>
+    <a class="ji-btn" href="${DASHBOARD_URL}" target="_blank" rel="noopener noreferrer">官网控制台 ↗</a>
+    <button type="button" class="ji-btn" id="efPublishBtn" disabled>通过本机 CLI 直发</button>
     <button type="button" class="ji-btn" data-ef="close">暂不发布</button>
-    <button type="button" class="ji-btn ji-prime" id="efPublishBtn" disabled>通过本机 EigenFlux 发布广播</button>
    </div>
   `;
 
@@ -12031,16 +12116,10 @@ window.orbiEigenFlux = (function () {
     const act = btn.dataset.ef;
     if (act === 'close') dialog.close();
     else if (act === 'copy-bio') copyText($('efBio')?.value || '', btn);
-    else if (act === 'copy-prompt') copyText($('efTaskPrompt')?.value || '', btn);
-    else if (act === 'copy-cli') {
-     const cmd = [
-      'eigenflux publish --origin owner \\',
-      `  --content ${JSON.stringify($('efBroadcast')?.value || '')} \\`,
-      `  --notes '${JSON.stringify({ type: 'demand', domains: draft.domains, summary: (opts.searchPrompt || '职业探索后寻找贴合底层偏好与能力的公开实习/校招/探索机会').slice(0, 180), expire_time: new Date(Date.now() + 30 * 86400 * 1000).toISOString().replace(/\.\d+Z$/, 'Z'), source_type: 'original', expected_response: $('efExpected')?.value || draft.expectedResponse, keywords: draft.keywords }).replace(/'/g, "'\\''")}' \\`,
-      '  --accept-reply',
-     ].join('\n');
-     copyText(cmd, btn);
-    }
+    else if (act === 'copy-prompt') copyText(buildBundle(draft, opts).fullPrompt, btn);
+    else if (act === 'copy-all') copyText(buildBundle(draft, opts).fullPrompt, btn);
+    else if (act === 'download-md') downloadMarkdown(buildBundle(draft, opts).markdown);
+    else if (act === 'copy-cli') copyText(buildBundle(draft, opts).cliCmd, btn);
    };
   });
 
