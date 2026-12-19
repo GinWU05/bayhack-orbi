@@ -57,7 +57,7 @@ window.createMossVoiceClient = function (callbacks = {}) {
   apiBaseOverride: normalizeApiBase(readSaved(STORAGE_API_KEY, '')),
   voiceId: readSaved(STORAGE_VOICE_KEY, '6c3152b1-1d4f-4e49-ade3-09f447712fec'),
   scenario: readSaved(STORAGE_SCENARIO_KEY, 'normal'),
-  speed: readSaved(STORAGE_SPEED_KEY, '1.0'),
+  speed: readSaved(STORAGE_SPEED_KEY, '1.25'),
   callActive: false,
   closing: false,
   bridgeReady: false,
@@ -1097,7 +1097,7 @@ window.createMossVoiceClient = function (callbacks = {}) {
    player.stopAllLocal();
   }
   setVoiceState('interrupted');
-  return true;
+  return runId || true;
  }
 
  function sendText(text,interview=false) {

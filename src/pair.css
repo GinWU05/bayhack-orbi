@@ -25,7 +25,14 @@
 .atlas .pairEntry{margin-right:auto;display:flex;align-items:center;gap:.38em}
 .atlas .visitLink{background:#ffcf74;border:1px solid #efb050;color:#663711;font-weight:750;padding:.69em 1.05em;line-height:1.5;border-radius:1.55em;box-shadow:0 3px 0 #ce893f}
 .atlas .visitLink:hover{background:#ffdd93;translate:0 -1px}
-.atlas .holdReport{color:#216057;background:none;line-height:1.5;font-size:.86em;text-decoration:underline;text-underline-offset:4px;padding:.46em}
+.atlas .letterMore{position:relative;margin:0;padding:0;border:0}
+.atlas .letterMore summary{list-style:none;cursor:pointer;padding:.58em 1em;border-radius:14px;border:1px solid #d5c7a7;background:#fff8e8;color:#21574e;font-weight:650;font-size:.94em;white-space:nowrap}
+.atlas .letterMore summary::-webkit-details-marker{display:none}
+.atlas .letterMore summary:hover,.atlas .letterMore[open] summary{background:#efe5ca;border-color:#bfa879}
+.atlas .letterMoreMenu{position:absolute;right:0;bottom:calc(100% + 8px);z-index:9;min-width:12.5em;padding:.4em;border-radius:14px;background:#fffdf6;border:1px solid #d9cbb0;box-shadow:0 12px 32px #132d282e;display:grid;gap:2px}
+.atlas .moreItem{text-align:left;width:100%;padding:.56em .85em;border-radius:9px;background:none;color:#1d4a43;font-size:.92em;font-weight:600;text-decoration:none}
+.atlas .moreItem:hover{background:#eaf3ec;color:#10473d}
+.atlas .sheetPager{display:flex;align-items:center;gap:.65em}
 .atlas footer button{flex-shrink:0;white-space:nowrap}
 .atlas footer>button:first-of-type{margin:0}
 #reportNote{position:absolute;z-index:6;pointer-events:none;top:.4vh;left:50%;transform:translateX(-50%);background:#155047;color:white;box-shadow:0 4px 18px #12373036;border-radius:2em;padding:.5em 1.25em;font-size:clamp(12px,1.6vh,18px)}

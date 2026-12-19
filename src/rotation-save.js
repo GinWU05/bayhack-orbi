@@ -130,10 +130,14 @@ window.RotationSave=(()=>{
    }
    return flag
   }
+  function wipe(){
+   clearTimeout(task);task=0;current=null;cache=null;flag=false;failed=false;
+   put(mem,key,null);put(disk,key,null);put(disk,key+'.keep',null)
+  }
   addEventListener('storage',e=>{if(e.key===null||e.key===key+'.keep'&&e.newValue!=='1')flag=false});
   addEventListener('pagehide',()=>{if(task)flush()});
   document.addEventListener('visibilitychange',()=>{if(document.hidden&&task)flush()});
-  return {mark,flush,keep,get retained(){return flag},get current(){return current}}
+  return {mark,flush,keep,wipe,get retained(){return flag},get current(){return current}}
  }
  return {restore,open,key}
 })();

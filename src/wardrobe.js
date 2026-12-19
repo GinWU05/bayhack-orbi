@@ -110,6 +110,11 @@ window.OrbiLooks=(()=>{
  for(const img of document.querySelectorAll('img[data-envelope]'))img.src=art.envelope;
  for(const img of document.querySelectorAll('img[data-mic]'))img.src=art.mic;
  apply();
- return {open,art,get chosen(){return selected>=0},get id(){return current()[0]},get src(){return current()[3]},
+ function reset(){
+  selected=-1;
+  try{localStorage.removeItem(storageKey)}catch{}
+  apply()
+ }
+ return {open,art,reset,get chosen(){return selected>=0},get id(){return current()[0]},get src(){return current()[3]},
   get active(){return room.open},apply}
 })();

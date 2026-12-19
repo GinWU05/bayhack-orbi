@@ -356,6 +356,11 @@ window.orbiJobIntel = (function () {
   };
   if (options.showLast && lastResult) renderResults(dialog, lastResult);
   else renderSearchForm(dialog);
+  const cleanup = () => {
+   dialog.classList.remove('ji-dialog');
+   dialog.removeEventListener('close', cleanup);
+  };
+  dialog.addEventListener('close', cleanup);
   if (!dialog.open) dialog.showModal();
   dialog.scrollTop = 0;
  }

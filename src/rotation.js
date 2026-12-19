@@ -32,6 +32,10 @@
   agent:()=>agent,profile:intro,atTitle:()=>menu,
   home(){if(!menu)presentTitle()},
   wake(){if(menu)entryGate.cover(recorder.active);api?.wake()},
+  prepareLive(data){
+   if(menu)begin(false,true);
+   if(data)intro.commit(data)
+  },
   play(data){
    if(!walker){deferredStart={data};$('sceneWarm').hidden=false;return}
    startAfterIntro(data)
@@ -49,7 +53,8 @@
   closeClock();entryVoice.cancel();
   if(menu){
    recorder.clear();
-   if(entryVoice.enabled){begin(false,true);recorder.open(true);return}
+   recorder.open(entryVoice.enabled,true);
+   return
   }
   recorder.open()
  }
@@ -642,6 +647,33 @@
   if(ending.dispatch(a))return;
   if(!menu&&intro.dispatch(a,b)){if(a==='forget-intro')$('homeMemo').textContent='开场录音';return}
   if(a==='help'){overlay(U.help(menu?null:s,save.retained));return}
+  if(a==='clear-all'){
+   overlay('<h2 id="bookTitle">删除数据</h2>'+
+    U.para('这会删除所有数据，确定吗？')+
+    U.para('将清除本机保存的游戏进度、个人档案、小饼形象、历史报告与本地记忆。','fine')+
+    U.bar(U.btn('close','取消'),U.btn('confirm-clear-all','确定删除','dangerBtn')));
+   return
+  }
+  if(a==='confirm-clear-all'){
+   save.wipe();
+   s=null;undoPoint=null;
+   recorder.clear();intro.reset(false);
+   OrbiLooks.reset?.();
+   for(const st of [localStorage,sessionStorage]){
+    try{
+     for(const k of Object.keys(st)){
+      if(/^(orbi|orbit)[._]/i.test(k))st.removeItem(k)
+     }
+    }catch{}
+   }
+   agent?.wipeAll?.();
+   body.classList.remove('noCoach');
+   PairVisit.refresh();
+   updateContinue();
+   if(dialog.open)dialog.close();
+   toast('已删除所有数据。');
+   return
+  }
   if(a==='close'){dialog.close();return}
   if(a==='new'&&api){recorder.clear();begin(false,true);return}
   if(a==='save'){download();return}
@@ -705,6 +737,9 @@
     if(!R.advance(s))return;
     futurePort.notify('scene.handoff',{packId:LESSON.id,count:s.path.length,refs:d.clips.length});
     break;
+   case 'prev':
+    if(!R.back(s))return;
+    break;
    case 'return':if(s.stage!=='leave')return;s.stage='homebound';foley('pack');roam(true);return;
    case 'journal':
     if(s.stage!=='reflect')return;
@@ -737,7 +772,7 @@
    case 'unclip':d.clips.splice(+b,1);sync();view(true);remember();return;
    default:return
   }
-  if(['back','next'].includes(a))foley('paper');else if(!['phone','journal'].includes(a))chime(607);
+  if(['back','next','prev'].includes(a))foley('paper');else if(!['phone','journal'].includes(a))chime(607);
   const departing=a==='journal'&&!api.reduced();
   draw(false,departing);
   if(a==='journal')ending.request('movie',s,intro.confirmed,departing)

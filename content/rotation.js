@@ -17,7 +17,7 @@ window.ROTATION=(()=>{
  const {cases,maIntro,loanIntro}=ROTATION_TEXT;
  const tracks={
   L:{id:'ORBIT-L',script:'LAW-LIT-LOAN-v1',title:'那笔十万块',group:'诉讼',role:'入职九个月的诉讼律师助理',
-     brief:'发小不肯还钱，面包店月底就要续租。翻一部旧手机，陪周明走到调解桌前。',duration:'跨周案件 · 8 幕 · 3 种结局',
+     brief:'发小不肯还钱，面包店月底就要续租。翻一部旧手机，陪周明走到调解桌前。',duration:'跨周案件 · 8 幕',
      scope:'你查记录、理时间线、提建议。陈律师出庭把关，是否调解由周明本人拍板。'},
   M:{id:'ORBIT-M',script:'LAW-MA-v2',title:'今天，我是一名并购律师',group:'非诉讼',role:'刚加入非诉团队的律师助理',
      brief:'走进机器人实验室，为收购「未来矩阵」60% 股权做尽调。晚上，卖方律师等着你的回应。',duration:'项目当日 · 8 次决定',

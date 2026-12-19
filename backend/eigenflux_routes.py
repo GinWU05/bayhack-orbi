@@ -33,11 +33,11 @@ ID_RE = re.compile(r"(?<!\d)\d{17}[\dXx](?!\d)")
 
 
 def _find_eigenflux_bin() -> str | None:
+    from pathlib import Path
     found = shutil.which("eigenflux")
     if found:
         return found
-    for fallback in ("/Users/jujun/.local/bin/eigenflux", "/usr/local/bin/eigenflux"):
-        from pathlib import Path
+    for fallback in (str(Path.home() / ".local/bin/eigenflux"), "/usr/local/bin/eigenflux"):
         if Path(fallback).is_file():
             return fallback
     return None

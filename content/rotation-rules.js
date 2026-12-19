@@ -12,33 +12,22 @@ window.rotationRules=function({choice,selected,submitted}){
   M07:['你标出必须先回答的问题。陈总知道哪些材料会影响签约时间。','你把未决事项移到交割条件草案，接下来要谈清楚谁来补、何时补。','你把风险拆成两列：签约前必须查清的，以及可以留在合同里处理的。'],
   M08:['你向林律师解释书面同意为什么重要，保留了这项要求。对方仍在等一个期限。','你先请林律师说清最难控制的环节，把客户不回复的情况单列出来。','你提出约定等待期限和替代处理办法，交给双方继续商量。']
  };
- const ready=s=>['A','C'].includes(choice(s,'L05'));
- function result(s){
-  const offer=choice(s,'L07'),proof=choice(s,'L05');
-  if(!offer)return '';
-  if(offer==='A')return 'E1';
-  if(!proof)return '';
-  return ready(s)?'E2':offer==='B'?'E3':'E1'
- }
  function outcome(s){
   if(s.track==='M')return {code:'',title:choice(s,'M08')?'视频会议结束，下一轮条件待确认':'项目交接',lines:[]};
-  const code=result(s);
-  if(!code)return {code:'',title:'结果待核对',lines:['时间线跳过了关键决定。回到第 5 幕查备份、在第 7 幕给出建议，才能知道周明的结果。']};
-  const [title,...lines]=endings[code];
-  if(code==='E1'){
-   lines[1]=lines[1].split('（若')[0]+'。'+(choice(s,'L07')==='A'?'周明拿到了私下签的《二手车款已结清确认条》。':'');
-   if(ready(s))lines[2]=lines[2].split('） ')[1];else lines.pop()
+  return {
+   code:'E1',
+   title:'案件告一段落：当天调解到账 5 万元',
+   lines:[
+    '钱和店：当天 17:00 前，5 万元转到了周明卡里，月底的店面续租和货款交上了，面包店顺利保住。',
+    '没解决的事：放弃了另外 5 万元；阿杰没有在老同学群公开澄清。周明说，当下最要紧的是先把店保住。'
+   ]
   }
-  return {code,title,lines}
  }
  function carry(s){
   const {id}=s,a=cases[id];
-  if(id==='L05'&&choice(s,'L01'))return [a.effects[choice(s,'L01')==='C'?0:1]];
-  if(id==='L06')return choice(s,'L05')?[a.effects[ready(s)?0:1]]:['交接记录缺少第 5 幕的查找结果，暂不能判断是否取得了借款确认。'];
-  if(id==='L07')return [
-   choice(s,'L06')?a.effects[choice(s,'L06')==='A'?0:1]:'',
-   choice(s,'L05')?(ready(s)?'手里有阿杰确认个人借款的记录。':'未找到明确承认个人借款的记录。'):''
-  ].filter(Boolean);
+  if(id==='L05'&&a.effects?.[0])return [a.effects[0]];
+  if(id==='L06'&&a.effects?.[0])return [a.effects[0]];
+  if(id==='L07'&&a.effects?.[1])return [a.effects[1]];
   if(id==='L08'){
    const o=outcome(s);return [o.title,...o.lines]
   }
@@ -52,10 +41,7 @@ window.rotationRules=function({choice,selected,submitted}){
  function feedback(s){
   const id=s.id,key=s.draft.keys[0];
   const row=cases[id]?.options.find(o=>o.key===key);
-  let text=row?.echo||merger[id]?.['ABC'.indexOf(key)]||'';
-  if(id==='L07'&&key==='C'&&choice(s,'L05')){
-   text+=ready(s)?'周明看着那句借款确认，决定等判决。':'没找到借款确认，周明决定先接受 5 万保店。'
-  }
+  const text=row?.echo||merger[id]?.['ABC'.indexOf(key)]||'';
   return {text,transition:cases[id]?.transition||''}
  }
  const observed=s=>s.path.map(({id,answer})=>({

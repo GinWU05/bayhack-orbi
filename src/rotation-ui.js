@@ -54,7 +54,7 @@ window.RotationUI=(()=>{
   const a=R.feedback(s),last=s.id.endsWith('08');
   return head(s.id+'　/　'+scenes[s.id].short,last?'收工之前':'接下来')+
    para(a.text,'response')+para(a.transition,'carry')+
-   bar(primary('next',last?'收好文件':s.track==='M'?'继续':'下一幕'))
+   bar(btn('prev','← 重选本题'),primary('next',last?'收好文件':s.track==='M'?'继续':'下一幕'))
  }
  function clipTray(s){
   return s.draft.clips.map((v,i)=>'<p class="clip">'+e(v)+btn('unclip:'+i,'移除','under')+'</p>').join('')
@@ -102,7 +102,8 @@ window.RotationUI=(()=>{
   }
   h+='<h3 class="question">'+e(scene.ask)+'</h3>';
   h+='<div class="choices">'+a.options.map(({key,label})=>'<button class="pick" data-action="pick:'+key+'"><i>'+key+'</i><span>'+e(label)+'</span></button>').join('')+'</div>';
-  return h+btn('open:compare','并排看材料　›','under readPair')
+  const hasPrev=R.order(s).indexOf(id)>0;
+  return h+btn('open:compare','并排看材料　›','under readPair')+(hasPrev?bar(btn('prev','← 上一题')):'')
  }
  function team(k){
   const t=tracks[k],src=OrbiLooks.art[k==='L'?'litigation':'merger'];
@@ -114,7 +115,7 @@ window.RotationUI=(()=>{
   return survey.map(([,name,q,left,right,key])=>'<fieldset class="selfRate"><legend>'+e(q)+'</legend><div>'+
    [1,2,3,4,5].map(n=>btn('survey:'+key+':'+n,n,'pulseBtn','aria-pressed="'+(s.survey[key]===n)+'"')).join('')+'</div><small>'+e(left)+'<span>'+e(right)+'</span></small></fieldset>').join('')+
    '<div class="sense">'+[['anchor_favorite','想再试一次'],['anchor_drain','最耗神']].map(anchors).join('')+'</div>'+
-   field('self_note','一句话感受（选填）',s.survey.self_note,'我发现自己…',2)+dictate('self_note')
+   field('self_note','一句话感受（选填）',s.survey.self_note,'我发现自己…',2)
  }
  function dictate(k){
   return '<div class="reviewVoice"><button type="button" data-dictate="'+k+'"><img src="'+OrbiLooks.art.mic+'" alt="">语音输入</button><small role="status"></small></div>'
@@ -140,8 +141,8 @@ window.RotationUI=(()=>{
     bar(primary('journal','看片尾，收来信'));
    case 'journal':return head('湾畔律所　/　见习手记',t.title)+para(R.outcome(s).title,'carry')+
     para('你做了 '+s.path.length+' 次决定。可以回看工作底稿，也可以打开小饼写给你的信。')+
-    '<div class="ji-entry">'+para('看完这份手记后，你可以主动输入城市、方向或实习/校招偏好，由小饼启动公开岗位检索并生成可下载的 .md 报告；也可选择让 EigenFlux 帮你拆出 Agent 持续广播与关注机会。','fine')+
-    bar(primary('job-intel','查找心仪岗位'),btn('eigenflux','让 EigenFlux 继续找'))+'</div>'+
+    '<div class="ji-entry">'+para('看完这份手记后，你可以主动输入城市、方向或实习/校招偏好，由小饼启动公开岗位检索并生成可下载的 .md 报告。','fine')+
+    bar(primary('job-intel','查找心仪岗位'))+'</div>'+
     '<div class="revisit">'+btn('history','回看决定与原件','under')+btn('save','下载手记 TXT','under')+
     btn('restart','重新体验','under')+'</div>'+bar(btn('movie','重播短片'),primary('letter','打开来信'))
   }

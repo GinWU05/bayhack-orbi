@@ -1653,10 +1653,16 @@ window.createCompanion = function ({ context, freeze, resume, guide, opening, ro
    userTurnBubbles.clear();assistantRunBubbles.clear();log.replaceChildren();
    box.value='';autoScroll=true;mode='first';greetTriggered=false
   },
+  async wipeAll(){
+   try{await agentApi.wipeAllData()}catch{}
+   disconnect();
+   this.startFresh()
+  },
   askPrompt(index){
    const q=window.Internship?.questions[index];
    if(!q||!voice.ready)return;
-   voice.triggerResponse('你是小饼。只朗读这一道工作偏好题和三个选项，不评价，等玩家选择。'+q[0]+' A，'+q[1]+'；B，'+q[2]+'；C，'+q[3]+'。',{interrupt:true})
+   voice.interrupt();
+   voice.triggerResponse('你是小饼。只朗读第 '+(index+1)+' 题题干和三个选项，不评价，等玩家选择。Q'+(index+1)+'：'+q[0]+' A：'+q[1]+'；B：'+q[2]+'；C：'+q[3]+'。',{interrupt:true})
   },
   atPlace(){open();if(voice.active&&voice.ready)return liveMenu();message(context().greet);idleMenu()},
   toggle,
@@ -1665,6 +1671,15 @@ window.createCompanion = function ({ context, freeze, resume, guide, opening, ro
   openWithMode,
   get inCall(){return voice.active},
   get liveReady(){return Boolean(voice.active&&voice.ready)},
+  setSpeed(rate){
+   voice.setSpeed(rate);
+   if(speedSelect)speedSelect.value=String(voice.getSettings().speed);
+  },
+  getSpeed(){return Number(voice.getSettings().speed)||1.25},
+  interruptVoice(){
+   const rid=voice.interrupt();
+   return typeof rid==='string'?rid:''
+  },
   sendLiveText(text){
    const clean=String(text||'').trim();
    if(!clean||!voice.active||!voice.ready)return false;

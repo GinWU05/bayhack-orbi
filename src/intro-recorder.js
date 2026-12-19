@@ -1,6 +1,6 @@
 // Voice room. The team's existing connection and local voice notes never
 // capture at the same time. Recordings and provisional turns live in RAM only.
-window.createIntroRecorder=function({home,play,agent,profile,atTitle,wake}){
+window.createIntroRecorder=function({home,play,agent,profile,atTitle,wake,prepareLive}){
  const $=id=>document.getElementById(id),room=$('openingRoom'),body=$('roomBody'),speaker=$('memoVoice');
  const U=RotationUI,lines=OpeningLines,questions=['hobby','plan','people','value','future'];
  const key=()=>questions[step],active=()=>room.open;
@@ -12,7 +12,52 @@ window.createIntroRecorder=function({home,play,agent,profile,atTitle,wake}){
  const status=text=>'<div class="roomStatus" role="status" id="memoStatus">'+U.e(text)+'</div>';
  let version=0,speech=0,media,stream,recognizer,meter,frame,limit,player,started;
  let hosted=false,live=false,muted=false,step=0,replies=[],saved=null,method='',taking=false,duration=0;
- const liveTurns=new Map();
+ let wantLive=false,preInterview=false,playbackRate=1.25,currentQ=0,quizIndex=0,quizAnswers=Array(10).fill('');
+ const SPEEDS=[1.0,1.25,1.5];
+ const liveTurns=new Map(),liveAnsweredTurns=new Set(),lockedRuns=new Set();
+ function syncSpeedBtn(){
+  const b=$('roomSpeed');if(b)b.textContent='语速 '+playbackRate+'x'
+ }
+ function applySpeed(rate){
+  playbackRate=rate;speaker.playbackRate=rate;agent()?.setSpeed?.(rate);syncSpeedBtn()
+ }
+ function formatQ(i){
+  const q=window.Internship?.questions?.[i];
+  return q?'Q'+(i+1)+'：'+q[0]+'\nA：'+q[1]+'\nB：'+q[2]+'\nC：'+q[3]:''
+ }
+ function revealFull(){
+  if(!active())return;
+  if(room.dataset.screen==='live'){
+   const interruptedId=agent()?.interruptVoice?.();
+   if(interruptedId)lockedRuns.add('a_'+interruptedId);
+   const entries=[...liveTurns.entries()];
+   const lastEntry=entries.at(-1);
+   const lastIsAi=Boolean(lastEntry&&lastEntry[0].startsWith('a_'));
+   if(lastIsAi){
+    const detected=OpeningCard.question(lastEntry[1].text.textContent||'');
+    if(detected>=0)currentQ=detected
+   }
+   const full=formatQ(Math.min(9,currentQ));
+   if(full){
+    if(lastIsAi){
+     lockedRuns.add(lastEntry[0]);
+     lastEntry[1].text.textContent=full;
+     lastEntry[1].tag.textContent='完整题面';lastEntry[1].tag.hidden=false
+    }else{
+     const fk='full_'+currentQ+'_'+Date.now();
+     caption({runId:fk,text:full,statusTag:'完整题面'},false);
+     lockedRuns.add('a_'+fk)
+    }
+    const log=$('roomLine');if(log)log.scrollTop=log.scrollHeight
+   }
+   return
+  }
+  if(room.dataset.screen==='question'){
+   quiet();
+   const hint=$('memoStatus');
+   if(hint)hint.textContent=hint.textContent.replace('小饼在说话','轮到你了')
+  }
+ }
  function release(){
   cancelAnimationFrame(frame);clearTimeout(limit);
   if(meter){meter.close().catch(()=>{});meter=null}
@@ -35,7 +80,9 @@ window.createIntroRecorder=function({home,play,agent,profile,atTitle,wake}){
   delete replies[i]
  }
  function clear(){
-  cancel();replies.forEach((_,i)=>discard(i));replies=[];saved=null;step=0;method='';hosted=false
+  cancel();replies.forEach((_,i)=>discard(i));replies=[];saved=null;step=0;method='';hosted=false;
+  wantLive=false;preInterview=false;currentQ=0;quizIndex=0;quizAnswers=Array(10).fill('');
+  liveAnsweredTurns.clear();lockedRuns.clear()
  }
  function leave(){
   cancel();room.close();body.replaceChildren();wake()
@@ -44,8 +91,9 @@ window.createIntroRecorder=function({home,play,agent,profile,atTitle,wake}){
  function game(data){leave();play(data)}
  function screen(name,html){
   room.dataset.screen=name;room.scrollTop=0;
-  $('roomSkip').hidden=['review','profile'].includes(name);
-  $('roomSound').hidden=live;
+  $('roomSkip').hidden=['review'].includes(name);
+  $('roomSound').hidden=live||['profile','quiz'].includes(name);
+  if($('roomSpeed'))$('roomSpeed').hidden=['profile','review','quiz'].includes(name);
   body.innerHTML=html
  }
  function say(keys,done){
@@ -57,6 +105,7 @@ window.createIntroRecorder=function({home,play,agent,profile,atTitle,wake}){
    room.dataset.talk='yes';
    const line=keys.shift();
    speaker.src=lines[line][0];
+   speaker.playbackRate=playbackRate;
    let finished=false;
    speaker.onended=speaker.onerror=()=>{if(!finished){finished=true;next()}};
    speaker.play().catch(()=>{if(speech===id)speaker.onerror?.()})
@@ -197,24 +246,63 @@ window.createIntroRecorder=function({home,play,agent,profile,atTitle,wake}){
   };
   audio.src=row.url
  }
+ function mergedSaved(){
+  const base=OpeningCard.clean(saved||{});
+  if(quizAnswers.some(Boolean))base.answers=quizAnswers.slice();
+  return base
+ }
+ function quizScreen(i=0){
+  cancel();quizIndex=Math.max(0,Math.min(9,i));
+  const qs=window.Internship?.questions||[];
+  const item=qs[quizIndex];
+  if(!item){review(false);return}
+  const [q,...opts]=item,chosen=quizAnswers[quizIndex];
+  screen('quiz',status('工作偏好问答　·　第 '+(quizIndex+1)+' / 10 题')+
+   '<progress class="roomProgress" max="10" value="'+(quizIndex+1)+'"></progress>'+
+   title(q)+
+   '<div class="roomQuizChoices">'+opts.map((txt,k)=>{
+    const letter='ABC'[k];
+    return '<button type="button" class="roomPick" data-quiz-pick="'+letter+'" aria-pressed="'+(chosen===letter)+'"><i>'+letter+'</i><span>'+U.e(txt)+'</span></button>'
+   }).join('')+'</div>'+
+   actions(quizIndex?button('roomQuizPrev','← 上一题'):'',button('memoEnd','结束对话','plain'))+
+   '<p class="roomFine">凭直觉选就好，随时可以修改或直接进入游戏。</p>');
+ }
+ function startInterview(){
+  preInterview=false;
+  const data=mergedSaved();
+  if(wantLive&&entryVoice.enabled){
+   prepareLive?.(data);
+   call();
+   return
+  }
+  quizScreen(quizIndex)
+ }
  function review(voice=true){
   cancel();
   const row=replies[step],tabs=replies.map((r,i)=>r?'<button data-turn="'+i+'" aria-pressed="'+(step===i)+'">'+
    ['兴趣','规划','相处方式','成就感','新技能'][i]+'</button>':'').join('');
-  screen('review',status('对话已结束 · 麦克风已关闭')+title('接下来，想怎么开始？')+
+  const liveCount=profile?.proposal?.()?.answers?.filter(Boolean).length||0;
+  const doneCount=Math.max(quizAnswers.filter(Boolean).length,liveCount);
+  const hasProfile=saved&&['name','background','interest','goal'].some(k=>saved[k]);
+  const summaryParts=[hasProfile?'已记录个人档案':'',doneCount?'已完成 '+doneCount+' / 10 题偏好问答':''].filter(Boolean).join('　·　');
+  screen('review',status('对话已结束 · 麦克风已关闭')+title(doneCount>=10?'都记好啦，准备出发吧':'接下来，想怎么开始？')+
+   (summaryParts?'<p class="roomWhy">'+U.e(summaryParts)+'</p>':'')+
    (tabs?'<div class="roomTabs">'+tabs+button('memoAgain',row?.url?'重录':'重答','plain')+button('memoClear','清除','plain')+'</div>':'')+
    (row?.url?'<div class="memoReview"><audio id="memoPlayback" hidden preload="auto"></audio>'+
     button('memoListen','回听')+'<progress id="memoProgress" aria-label="播放进度" value="0"></progress>'+
     '<time id="memoCounter">00:00 / '+clock(row.duration)+'</time></div>':'')+
    (row?'<input id="memoEdit" aria-label="核对回答" maxlength="500" placeholder="把想写进档案的内容补在这里（可选）" value="'+U.e(row.text)+'">':'')+
-   actions(button('roomPlay','开始游戏','main'),button('roomBuild','建立个人档案再开始'),button('roomMore','继续深入聊'))+
-   '<p class="roomFine">建档后，片尾来信会结合你的兴趣和选择。</p>');
+   actions(button('roomPlay','开始体验　→','main'),
+    doneCount<10?button('roomResumeInterview','继续刚才的问答'):'',
+    button('roomBuild','修改个人档案','plain'))+
+   '<p class="roomFine">档案与问答记录会用于本局片尾来信，随时可在局内修改。</p>');
   if(row?.url)playback(row);
   if(row)$('memoEdit').oninput=e=>{row.text=e.target.value;row.edited=true;saved=null};
   if(voice)say(['ready'])
  }
- function build(){
+ function build(initial=false){
   quiet();
+  preInterview=initial;
   const suggested=atTitle()?OpeningCard.clean():profile.proposal();
   replies.forEach((r,i)=>{
    if(!r?.text)return;
@@ -224,24 +312,27 @@ window.createIntroRecorder=function({home,play,agent,profile,atTitle,wake}){
    Object.assign(suggested,info)
   });
   saved=OpeningCard.clean(saved||suggested);
-  const fields=[['name','称呼','怎么称呼你？',16],['background','学习或工作','例如：大三，学设计',48],
-   ['interest','兴趣','你喜欢做什么？',56],['goal','职业规划','例如：试试法律科技',64]];
-  screen('profile',status('本局个人档案')+title('看看小饼记对了吗？')+
+  const fields=[['name','称呼','怎么称呼你？',16],['background','学习或工作','例如：大三，学法学',48],
+   ['interest','兴趣','你喜欢做什么？',56],['goal','职业规划','例如：试试律师或法务',64]];
+  screen('profile',status(initial?'个人档案　·　第 1 / 2 步':'本局个人档案')+
+   title(initial?'先认识一下你吧':'看看小饼记对了吗？')+
    '<div class="roomFields">'+fields.map(([k,label,hint,n])=>'<label>'+label+'<input autocomplete="off" data-room-field="'+k+'" value="'+
     U.e(saved[k])+'" placeholder="'+hint+'" maxlength="'+n+'"></label>').join('')+'</div>'+
-   '<p class="roomFine">可直接修改。确认后用于本局的片尾来信。</p>'+
-   actions(button('roomBack','返回'),button('roomSave','保存档案并开始游戏','main')));
+   '<p class="roomFine">'+(initial?'全部选填。填完后进入 10 道语音偏好问答，结果用于本局片尾来信。':'可直接修改。确认后用于本局的片尾来信。')+'</p>'+
+   (initial
+    ?actions(button('roomSkipProfile','跳过，直接问答'),button('roomToInterview','保存档案，开始 10 题问答　→','main'))
+    :actions(button('roomBack','返回'),button('roomSave','保存并开始体验　→','main'))));
   for(const el of body.querySelectorAll('[data-room-field]'))el.oninput=()=>{saved[el.dataset.roomField]=el.value}
  }
  function call(){
-  cancel();live=true;hosted=true;liveTurns.clear();
+  cancel();live=true;hosted=true;currentQ=0;liveTurns.clear();liveAnsweredTurns.clear();lockedRuns.clear();
   screen('live',status('正在连接小饼')+
-   '<div id="roomLine" class="roomLog" role="log" aria-live="polite"><p class="roomLogHint">聊聊兴趣和职业规划，找到你想试的工作。对话记录会完整保留在这里。</p></div>'+
-   '<p id="roomMicGuide" class="roomMicGuide" role="status">当前默认关麦 · 接通后点下方「开麦」开始说话，或直接在输入框打字</p>'+
+   '<div id="roomLine" class="roomLog" role="log" aria-live="polite" title="轻点立即显示当前完整题目"><p class="roomLogHint">聊聊工作偏好（共 10 题），对话记录会保留在这里。轻点文字区或下方按钮可跳过朗读、直接显示完整题目。</p></div>'+
+   '<p id="roomMicGuide" class="roomMicGuide" role="status">当前默认关麦 · 接通后点下方「开麦」说话，或直接打字</p>'+
    '<div class="memoInput roomLiveInput"><input type="text" autocomplete="off" id="roomWords" maxlength="500" aria-label="打字回复小饼" placeholder="连接后可在这里打字回复小饼…" disabled>'+
    button('roomSend','发送','main')+'</div>'+
-   actions(button('roomMic','开麦','micPrompt'),button('roomChat','查看对话'),button('memoEnd','结束对话','plain'))+
-   '<p class="roomFine">结束后可以直接开玩、建立档案或继续聊。</p>');
+   actions(button('roomMic','开麦','micPrompt'),button('roomReveal','完整显示题目'),button('roomChat','查看对话'),button('memoEnd','结束对话','plain'))+
+   '<p class="roomFine">右上角可切语速，结束后可直接进入体验。</p>');
   $('roomMic').disabled=true;$('roomMic').setAttribute('aria-pressed','true');
   $('roomSend').disabled=true;
   agent().enter()
@@ -277,6 +368,7 @@ window.createIntroRecorder=function({home,play,agent,profile,atTitle,wake}){
   if(!live||!active())return;
   const log=$('roomLine');if(!log)return;
   const key=mine?('u_'+String(data.turn||'live')):('a_'+String(data.runId||'live'));
+  if(!mine&&lockedRuns.has(key))return;
   if(data.remove){
    const old=liveTurns.get(key);
    if(old){old.el.remove();liveTurns.delete(key)}
@@ -284,6 +376,17 @@ window.createIntroRecorder=function({home,play,agent,profile,atTitle,wake}){
   }
   const clean=String(data.text||'').replace(/\b(Orbi|MOSS)\b/gi,'小饼').trim();
   if(!clean)return;
+  if(!mine){
+   const q=OpeningCard.question(clean);
+   if(q>=0)currentQ=q
+  }else if(data.statusTag!=='识别中'&&!liveAnsweredTurns.has(key)&&currentQ<10){
+   const pick=OpeningCard.option(clean,currentQ);
+   if(pick){
+    liveAnsweredTurns.add(key);
+    quizAnswers[currentQ]=pick;
+    if(currentQ<9)currentQ++
+   }
+  }
   const hint=log.querySelector('.roomLogHint');if(hint)hint.remove();
   const nearBottom=log.scrollHeight-log.scrollTop-log.clientHeight<80;
   let rec=liveTurns.get(key);
@@ -313,29 +416,50 @@ window.createIntroRecorder=function({home,play,agent,profile,atTitle,wake}){
   if($('roomSend'))$('roomSend').disabled=true;
   if($('roomLine'))$('roomLine').textContent=lines.hobby[1];
   $('roomMic').classList.remove('micPrompt');
-  $('roomMic').disabled=false;$('roomMic').textContent='本机录音';$('roomMic').id='roomLocal'
+  $('roomMic').disabled=false;$('roomMic').textContent='改用点选 10 题';$('roomMic').id='roomQuiz'
  }
- function open(useLive=false){
+ function open(useLive=false,startWithProfile=false){
   if(active())return;
   muted=$('mute').getAttribute('aria-pressed')==='true';
+  playbackRate=agent()?.getSpeed?.()||1.25;syncSpeedBtn();
   $('roomSound').textContent=muted?'开声音':'静音';$('roomSound').setAttribute('aria-pressed',String(muted));
   room.showModal();wake();
-  if(useLive)call();else if(replies.some(Boolean))review(false);else prompt(true)
+  if(startWithProfile){wantLive=useLive;build(true);return}
+  if(useLive){wantLive=true;call()}
+  else if(replies.some(Boolean)||quizAnswers.some(Boolean))review(false);
+  else quizScreen(0)
  }
  room.addEventListener('click',e=>{
+  if(e.target.closest('#roomLine')&&!e.target.closest('button')){revealFull();return}
+  const quizBtn=e.target.closest('[data-quiz-pick]');
+  if(quizBtn){
+   quizAnswers[quizIndex]=quizBtn.dataset.quizPick;
+   if(quizIndex<9)quizScreen(quizIndex+1);else review(false);
+   return
+  }
   const el=e.target.closest('button');if(!el||el.disabled)return;
   if(el.hasAttribute('data-turn')){step=Number(el.dataset.turn);review(false);return}
   switch(el.id){
    case 'roomHome':exit();break;
+   case 'roomSpeed':{
+    const idx=SPEEDS.indexOf(playbackRate);
+    applySpeed(SPEEDS[(idx+1)%SPEEDS.length]);break
+   }
    case 'roomSound':
     muted=!muted;el.textContent=muted?'开声音':'静音';el.setAttribute('aria-pressed',String(muted));
     if(muted){
      quiet();
      if(room.dataset.screen==='question')$('memoStatus').textContent=$('memoStatus').textContent.replace('小饼在说话','轮到你了')
     }else if(room.dataset.screen==='question')say([key()]);break;
-   case 'roomSkip':case 'roomPlay':game();break;
-   case 'roomSave':game(saved);break;
-   case 'roomBuild':build();break;
+   case 'roomSkip':case 'roomPlay':game(mergedSaved());break;
+   case 'roomSave':game(mergedSaved());break;
+   case 'roomSkipProfile':case 'roomToInterview':startInterview();break;
+   case 'roomResumeInterview':
+    if(hosted&&entryVoice.enabled)call();else quizScreen(quizAnswers.findIndex(v=>!v)<0?0:quizAnswers.findIndex(v=>!v));break;
+   case 'roomQuiz':hosted=false;wantLive=false;quizScreen(Math.min(9,currentQ));break;
+   case 'roomQuizPrev':if(quizIndex>0)quizScreen(quizIndex-1);break;
+   case 'roomReveal':revealFull();break;
+   case 'roomBuild':build(false);break;
    case 'roomBack':review(false);break;
    case 'roomMore':
     step=step<2||step===4?2:step+1;
@@ -351,7 +475,7 @@ window.createIntroRecorder=function({home,play,agent,profile,atTitle,wake}){
    case 'memoEnd':
     if(media?.state==='recording')stop(true);
     else if($('memoWords'))send(true);
-    else if(!media)review();
+    else if(!media)review(room.dataset.screen==='question');
     break;
    case 'memoType':prompt(false,true);quiet();break;
    case 'memoAgain':saved=null;if(replies[step]?.url)start();else prompt(false,true);break;
@@ -374,5 +498,5 @@ window.createIntroRecorder=function({home,play,agent,profile,atTitle,wake}){
   else if(taking||live)review(false)
  });
  return {open,clear,cancel,caption,state,connected,get active(){return active()},get deeper(){return live&&step>=2},
-  get hasAudio(){return replies.some(r=>r?.url)}}
+  get currentQuestion(){return currentQ},get hasAudio(){return replies.some(r=>r?.url)}}
 };

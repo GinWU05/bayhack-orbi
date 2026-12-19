@@ -57,9 +57,18 @@
 .memoMeter i{display:block;width:.27em;height:.38em;border-radius:1em;background:#17766d}
 #memoHeard{margin:1.8vh auto 2.85vh;max-height:9vh;overflow:auto;overflow-wrap:anywhere}
 #openingRoom[data-screen=live] #roomLine{font-size:clamp(15px,2.05vh,20px);line-height:1.58;font-weight:500;letter-spacing:.01em;
- text-align:left;max-height:30vh;min-height:14vh;width:min(42em,100%);overflow-y:auto;overflow-wrap:anywhere;
+ text-align:left;max-height:30vh;min-height:14vh;width:min(42em,100%);overflow-y:auto;overflow-wrap:anywhere;cursor:pointer;
  display:flex;flex-direction:column;gap:.65em;padding:.95em 1.15em;margin:1vh auto 1.4vh;
  background:#fffef7b8;border:1px solid #5798953d;border-radius:1em;box-shadow:0 .3em 1.2em #1646530f;animation:none}
+#openingRoom[data-screen=quiz] .voiceStar{--size:14vh;margin-top:0;margin-bottom:2.8vh}
+.roomProgress{display:block;width:min(28em,88%);height:.55em;margin:0 auto 1.4vh;accent-color:#155965}
+.roomQuizChoices{display:grid;gap:.7em;width:min(34em,100%);margin:0 auto 2.2vh;text-align:left}
+#openingRoom .roomPick{display:flex;align-items:center;gap:.8em;width:100%;padding:.72em 1.1em;border-radius:1em;
+ text-align:left;background:#fffef7d9;border:1.5px solid #57989545;color:#123e47;font-weight:550;box-shadow:0 .2em .7em #1646530d}
+#openingRoom .roomPick i{display:grid;place-content:center;flex:none;width:1.7em;height:1.7em;border-radius:50%;
+ font:700 .92em 'Segoe UI',sans-serif;background:#e4f0ec;color:#155965}
+#openingRoom .roomPick:hover,#openingRoom .roomPick[aria-pressed=true]{background:#155965;color:#fffef6;border-color:#155965}
+#openingRoom .roomPick:hover i,#openingRoom .roomPick[aria-pressed=true] i{background:#fff4d2;color:#155965}
 .roomLogHint{margin:auto;color:#3f6669;text-align:center;font-size:.96em}
 .roomTurn{margin:0;padding:.58em .88em;border-radius:.85em;max-width:88%;display:flex;flex-wrap:wrap;align-items:baseline;gap:.35em .55em;line-height:1.52}
 .roomTurnAi{align-self:flex-start;background:#ffffffd6;color:#123e47;border:1px solid #5798952e}

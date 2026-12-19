@@ -325,6 +325,12 @@ window.orbiEigenFlux = (function () {
     if (statusEl) statusEl.textContent = '离线或未连接后端：可一键复制上方描述与指令，交给个人 Agent 或前往官网控制台使用。';
    });
 
+  const cleanup = () => {
+   dialog.classList.remove('ji-dialog');
+   dialog.removeEventListener('close', cleanup);
+  };
+  dialog.addEventListener('close', cleanup);
+
   if (!dialog.open) dialog.showModal();
   dialog.scrollTop = 0;
  }

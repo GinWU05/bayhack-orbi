@@ -59,6 +59,23 @@ window.RotationCore=(()=>{
   if(id==='END')s.stage='leave';
   return true
  }
+ function back(s){
+  if(s.stage!=='play'||s.view)return false;
+  if(s.mode==='echo'){
+   s.mode='task';s.draft={...s.draft,keys:[]};s.first=null;return true
+  }
+  if(s.mode!=='task')return false;
+  const sequence=order(s),idx=sequence.indexOf(s.id);
+  if(idx<=0)return false;
+  const prevId=sequence[idx-1];
+  const prev=s.path.at(-1)?.id===prevId?s.path.pop():null;
+  to(s,prevId);
+  if(prev){
+   s.draft=structuredClone(prev.answer);
+   s.draft.keys=[]
+  }
+  return true
+ }
  function archive(s,i){
   const r=s.path[i];if(!r)return null;
   const past={...s,stage:'play',mode:'task',id:r.id,path:s.path.slice(0,i),draft:r.answer};
@@ -101,6 +118,6 @@ window.RotationCore=(()=>{
   for(const v of s.visits)out.push('',v.date+' · 回访',v.text,v.advice,'下一步：'+v.action);
   return out.join('\r\n')+'\r\n'
  }
- return {fresh,blank,start,to,choice,selected,option,complete,answer,submit,advance,report,archive,surveyLines,
+ return {fresh,blank,start,to,choice,selected,option,complete,answer,submit,advance,back,report,archive,surveyLines,
   route:s=>s.track,scene,order,skipped,submitted,seek,...rules}
 })();

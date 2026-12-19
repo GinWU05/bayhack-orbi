@@ -2,11 +2,11 @@
 .reportPage.atlas{
  --tide:#165c54;--rust:#a04e24;--cream:#fffaf0;--rule:#dfd7be;
  width:min(1080px,81vw);height:min(90vh,890px);
- padding:1.25em 2.3em 0;font-size:clamp(15px,min(1.24vw,2.02vh),22px);
+ padding:1.25em 0 0;font-size:clamp(15px,min(1.24vw,2.02vh),22px);
  border-radius:22px;border-top:5px solid var(--tide);color:#193f3e;
  background:radial-gradient(ellipse at 84% 20%,#ecf7ec 0%,transparent 41%),linear-gradient(118deg,#fffffa,#fff7e6)
 }
-.atlas header{gap:.68em}
+.atlas header{gap:.68em;padding:0 2.3em}
 .atlas .letterHead{gap:.45em;flex-shrink:0}
 .atlas .letterHead .crest{width:2.65em}
 .atlas .letterHead b{font:700 1.02em/1.3 'Microsoft YaHei',sans-serif;letter-spacing:.06em}
@@ -20,8 +20,12 @@
 .atlasNav button[aria-pressed=true]{color:white}
 .atlasNav button[aria-pressed=false]:hover{color:var(--rust)}
 .atlas .backNote{font-size:.81em;white-space:nowrap;padding:.4em}
-.atlas .sheetScroll{padding:.1em .58em .1em .28em;margin-top:1em;scrollbar-gutter:stable;line-height:1.6}
-.atlasPanel{display:flex;flex-direction:column;justify-content:center;min-height:100%;padding:1.1em 0 .86em;animation:turnSheet .38s ease-out both;overflow-wrap:anywhere}
+.atlas .sheetScroll{padding:.3em 2.3em .7em;margin-top:1em;scrollbar-gutter:stable;line-height:1.6}
+.sheetScroll::-webkit-scrollbar{width:9px;height:9px}
+.sheetScroll::-webkit-scrollbar-track{background:transparent;margin:6px 0}
+.sheetScroll::-webkit-scrollbar-thumb{background:#c5b797;border-radius:99px;border:2px solid transparent;background-clip:content-box}
+.sheetScroll::-webkit-scrollbar-thumb:hover{background:#9b8963;border:2px solid transparent;background-clip:content-box}
+.atlasPanel{display:flex;flex-direction:column;justify-content:flex-start;min-height:100%;padding:.9em 0 .9em;animation:turnSheet .38s ease-out both;overflow-wrap:anywhere}
 .atlasPanel p{margin:.44em 0}
 .atlasPanel h2{margin:.3em 0 .25em;letter-spacing:.015em;font:bold 1.85em/1.28 'Microsoft YaHei UI',sans-serif}
 .atlasPanel .atlasLead{font-size:1.05em;color:#38534d;line-height:1.65;text-wrap:pretty}
@@ -103,7 +107,7 @@
  outline:2px solid #ba6a46;outline-offset:5px;background:#fff3d8;rotate:9deg;animation:landStamp .55s ease-out both}
 .stampPet img{width:66%}
 .stampPet span{letter-spacing:.28em;font-weight:bold;font-size:.8em}
-.atlas footer{padding:1em 0 1.1em;gap:1.14em;font-size:.91em}
+.atlas footer{padding:.95em 2.3em 1.05em;gap:1em;font-size:.91em}
 .atlas .prevSheet:disabled{visibility:hidden}
 @keyframes growRadar{from{transform:scale(0)}to{transform:scale(1)}}
 @keyframes growBars{from{transform:scaleX(0)}to{transform:scaleX(1)}}
@@ -115,17 +119,18 @@
  #post[data-view=letter] #travelTools button:before{font-size:16px;margin:0}
 }
 @media(max-width:1230px){
- .reportPage.atlas{width:85vw;padding-inline:1.45em}
+ .reportPage.atlas{width:85vw;padding-inline:0}
+ .atlas header,.atlas .sheetScroll,.atlas footer{padding-inline:1.45em}
  .atlasNav button span{display:none}
  .atlas .letterHead .crest{width:2.2em}
 }
 @media(max-height:760px){
  .reportPage.atlas{height:93vh;font-size:14px;padding-top:.72em}
  .atlas .sheetScroll{margin-top:.7em}
- .atlas .atlasPanel{padding-top:.85em}
+ .atlas .atlasPanel{padding-top:.75em}
  .identity h2{font-size:2.05em}
  .quickRead{margin:.85em 0 .35em;gap:.4em .8em}
- .atlas footer{padding:.62em 0 .82em}
+ .atlas footer{padding:.62em 2.3em .82em}
  .atlas .pathGrid{margin:.85em 0}
  .atlas .pathGrid article{padding:1em;min-height:12em}
  .growthGrid{margin:1em 0 1.2em}

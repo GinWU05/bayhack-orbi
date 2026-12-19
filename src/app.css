@@ -29,8 +29,8 @@ body[data-phase=launch]{background:#397dbc;--ocean:#052954;--rim:clamp(2px,.35vh
 body[data-phase=launch] #vignette{background:radial-gradient(ellipse at 50% 38%,transparent 57%,#06284d26 115%)}
 #launch{color:var(--ocean);font-family:"Microsoft YaHei","PingFang SC",sans-serif}
 #launch img{display:block;width:100%;height:auto;pointer-events:none}
-#mast{width:min(48vw,82vh);position:absolute;top:2.1vh;left:50%;translate:-50% 0;pointer-events:none}
-@media(min-aspect-ratio:2/1){#mast{width:77vh;top:.4vh}}
+#mast{width:min(46vw,76dvh,720px);position:absolute;top:max(12px,2dvh);left:50%;translate:-50% 0;pointer-events:none}
+@media(min-aspect-ratio:2/1){#mast{width:min(68dvh,42vw);top:max(6px,.8dvh)}}
 #mast h1{line-height:1;margin:0;transform-origin:50% 75%;animation:arriveTitle .7s cubic-bezier(.2,.75,.22,1.18) both}
 #mast img{filter:drop-shadow(0 .68vh .48vh #00345a47);animation:floatTitle 5.6s .7s ease-in-out infinite}
 @keyframes arriveTitle{from{transform:translateY(8%) scale(.94)}to{transform:none}}
@@ -50,8 +50,8 @@ body[data-phase=launch] #vignette{background:radial-gradient(ellipse at 50% 38%,
 #launch button{font-weight:800}
 #launch button:active{transform:translateY(2px)}
 .shortcuts,.enterBay{position:absolute;display:flex;align-items:center}
-.shortcuts{left:2.35vw;top:3.6vh;gap:clamp(14px,1.5vw,44px)}
-#launch .shortcuts button{padding:0;background:none;flex-direction:column;gap:.38em;font-size:clamp(14px,1.8vh,26px);letter-spacing:.035em}
+.shortcuts{left:max(14px,2vw);top:max(14px,3dvh);gap:clamp(8px,1.15vw,26px);max-width:36vw}
+#launch .shortcuts button{padding:0;background:none;flex-direction:column;gap:.34em;font-size:clamp(13px,1.7dvh,24px);letter-spacing:.035em}
 body[data-phase=launch] #utilities button{
  box-sizing:border-box;border:var(--rim) solid var(--ocean);border-radius:50%;
  background:linear-gradient(165deg,#fffefa 19%,#fff3d4 70%,#fed68c);
@@ -59,8 +59,8 @@ body[data-phase=launch] #utilities button{
  transition:transform .19s cubic-bezier(.24,.83,.37,1.35),background .18s}
 #launch .shortcuts span{color:#fff8e8;line-height:1.36;-webkit-text-stroke:.32em var(--ocean);paint-order:stroke fill;
  text-shadow:0 .17em .1em #07254c}
-.enterBay{bottom:5vh;right:3.75vw;flex-direction:column;align-items:flex-end;gap:.72vh}
-#playNow{width:clamp(220px,min(24vw,43.5vh),680px);aspect-ratio:3;padding:0;background:none;position:relative;border-radius:14%/42%;outline-offset:2px}
+.enterBay{bottom:max(16px,4dvh);right:max(18px,3.2vw);flex-direction:column;align-items:flex-end;gap:clamp(6px,.75dvh,12px);max-width:calc(100vw - 36px)}
+#playNow{width:clamp(185px,min(23vw,39dvh),580px);aspect-ratio:3;padding:0;background:none;position:relative;border-radius:14%/42%;outline-offset:2px}
 #playNow:not(:disabled){transform:none}
 .playArt{display:block;width:100%;pointer-events:none;position:relative;transition:transform .21s cubic-bezier(.24,.76,.36,1.36);filter:drop-shadow(0 .75vh .49vh #4f23074d)}
 #playNow:is(:hover,:focus-visible) .playArt{transform:translateY(-3.5%) scale(1.048)}
@@ -139,7 +139,6 @@ body:not([data-phase=launch]) #utilities button:hover,#petBack:hover{background:
 #clockBand div{border-left:1px solid #fff7cd65;padding-left:.86em;line-height:1.45}
 #clockBand small{display:block;color:#ffdf96}
 #clockBand b{font-size:.96em}
- padding:.7em 1.45em;border-radius:40px;box-shadow:0 4px 22px #0d497231;font-weight:700;letter-spacing:.08em}
 #launch{pointer-events:none}
 #launch button{pointer-events:auto}
 body[data-phase=launch] #pet{filter:drop-shadow(0 .6em .65em #7b400d26)}
@@ -160,6 +159,8 @@ body[data-phase=shift]:is([data-stage=play],[data-stage=desk]) #nextAction{left:
 #nextAction button,.primary,.quiet,.tool{border-radius:14px;padding:.72em 1.35em;font-weight:700;line-height:1.55}
 .primary,#nextAction .fast{color:#fffaf0;background:linear-gradient(#16786e,#11665d);box-shadow:inset 0 1px #ffffff40,0 3px #13443f,0 5px 10px #002d2621}
 .primary:hover,#nextAction .fast:hover{background:#1a8374;filter:brightness(1.08)}
+.dangerBtn{border-radius:14px;padding:.72em 1.35em;font-weight:700;line-height:1.55;color:#fffaf5;background:linear-gradient(#d15241,#b83a2b);box-shadow:inset 0 1px #ffffff40,0 3px #83271c,0 5px 10px #2d0b0024}
+.dangerBtn:hover{background:#dc5a49;filter:brightness(1.06)}
 .quiet,.tool{border:1px solid #dbcba9;background:#fff8e6;color:#195951}
 .quiet:hover,.tool:hover{background:#fce7b5}
 #nextAction button{box-shadow:0 4px 15px #3e260445;border:1px solid #fff4daac;font-size:1.075em;border-radius:2em}
@@ -332,6 +333,27 @@ summary small{margin-left:.7em;font-weight:400}
 /* Focus on the walking character, especially on 21:9 displays. Match the
    poster, the movie and the refracted image for the entire title gesture. */
 #entryPoster,#reels video.standby{object-position:44% 88%}
+@media(max-aspect-ratio:4/3){#entryPoster,#reels video.standby{object-position:50% 82%}}
+@media(max-width:1180px){
+ #mast{width:min(42vw,66dvh)}
+ #launch .shortcuts{gap:10px}
+ #launch .shortcuts button img,#launch .shortcuts button svg.shortcutIcon{width:clamp(42px,5.8dvh,72px);height:clamp(42px,5.8dvh,72px)}
+ #playNow{width:clamp(175px,24vw,300px)}
+ #launch #continueStart{font-size:clamp(13px,1.8dvh,20px);padding:.38em 1em .38em .75em}
+}
+@media(max-height:760px){
+ #mast{width:min(42vw,66dvh);top:1.2dvh}
+ .enterBay{bottom:max(12px,2.6dvh);gap:5px}
+ #playNow{width:clamp(175px,min(22vw,34dvh),420px)}
+ #launch #continueStart{font-size:clamp(13px,1.8dvh,20px);padding:.36em 1em .36em .75em}
+ #launch #quickStart{font-size:clamp(12px,1.65dvh,18px);padding:.42em .88em}
+ #voiceChoice{top:calc(3.6dvh + clamp(42px,5.8dvh,76px));font-size:13px;padding:5px 11px}
+}
+@media(max-height:620px){
+ #mast{width:min(38vw,56dvh);top:8px}
+ .enterBay{bottom:10px;gap:4px}
+ #playNow{width:clamp(155px,30dvh,260px)}
+}
 /* The same 7:4 cover crop as the native film. Its final step returns to frame
    one; let the compositor finish that step while the MP4 decoder starts. */
 #entryPreview{position:fixed;left:44%;top:88%;width:max(100vw,175vh);height:max(100vh,57.142857vw);

@@ -1,9 +1,10 @@
 /* One carousel on a 60 percent theatre scrim, no opaque settings panel. */
-#launch .shortcuts button img{
+#launch .shortcuts button img,#launch .shortcuts button svg.shortcutIcon{
  width:clamp(50px,7vh,102px);height:clamp(50px,7vh,102px);object-fit:contain;
  filter:drop-shadow(0 .21em .17em #08294f64);transition:transform .22s
 }
-#launch .shortcuts button:is(:hover,:focus-visible) img{transform:rotate(-6deg) scale(1.11)}
+#launch .shortcuts button svg.shortcutIcon{stroke:none;fill:initial}
+#launch .shortcuts button:is(:hover,:focus-visible) img,#launch .shortcuts button:is(:hover,:focus-visible) svg.shortcutIcon{transform:rotate(-6deg) scale(1.11)}
 #launch .shortcuts{gap:clamp(16px,1.7vw,36px)}
 #launch .shortcuts button{font-size:clamp(13px,1.68vh,23px)}
 #launch:has(~ #wardrobe[open]),body:has(#wardrobe[open]) :is(#utilities,#voiceChoice){visibility:hidden}

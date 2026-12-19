@@ -86,8 +86,8 @@ window.Stationery=(()=>{
    [...m.outcome.lines,...m.survey].map(v=>para(v)).join('')+
    m.decisions.map(v=>para(v.id+'　'+v.scene+' · '+v.choice+(v.tags?'　 /　'+v.tags:''),'fine')).join('')+
    para(a.traits.map(t=>t.name+'：'+t.lean).join('　'),'fine')+'</details>'+
-   '<div class="ji-entry">'+para('看完这份手记后，你可以主动输入城市、方向或实习/校招偏好，由小饼启动公开岗位检索并生成可下载的 .md 报告；也可选择让 EigenFlux 帮你拆出 Agent 持续广播与关注机会。','fine')+
-   bar(primary('post-job-intel','查找心仪岗位'),btn('post-eigenflux','让 EigenFlux 继续找'))+'</div>';
+   '<div class="ji-entry">'+para('看完这份手记后，你可以主动输入城市、方向或实习/校招偏好，由小饼启动公开岗位检索并生成可下载的 .md 报告。','fine')+
+   bar(primary('post-job-intel','查找心仪岗位'))+'</div>';
   const policy=p?resource('延伸阅读','<strong>'+e(p.title)+' · '+e(Pathways.jobs[p.route].short)+'</strong>'+
    para('建议学习：'+p.learn)+'<span>'+e(p.need.map(s=>s.learn).join('、'))+'</span> '+source(p)):'';
   const directions='<div class="folio">02　/　职业地图</div><h2>三条路，不分先后</h2>'+
@@ -103,15 +103,19 @@ window.Stationery=(()=>{
    m.visits.slice().reverse().map((v,i)=>'<article><b>第 '+(m.version-i)+' 版　·　'+e(v.date)+'</b>'+para(v.text)+para('小饼：'+v.advice)+para('下一步：'+v.action)+'</article>').join('')+'</details>':'';
   const wish='<div class="postscript"><div><h2>还有无限种可能</h2>'+
    para(m.salut+'：')+m.note.map(x=>para(x)).join('')+
-   para('小饼　于湾畔','signature')+'</div><div class="stampPet"><img alt="" data-avatar><span>湾 畔　·　来 信</span></div></div>'+previous;
+   para('小饼　于湾畔','signature')+'</div><div class="stampPet"><img alt="" data-avatar><span>湾 畔　·　来 信</span></div></div>'+
+   '<div class="ji-entry ef-entry">'+para('关掉页面后，也可以让 EigenFlux 帮你生成 Agent 描述与机会广播，持续寻找贴合你偏好的实习、校招与探索机会。','fine')+
+   bar(primary('post-eigenflux','让 EigenFlux 继续找'))+'</div>'+previous;
   return '<article class="reportPage atlas"><header><div class="letterHead">'+crest+'<div><b>小饼的来信</b><small>职业探索手记</small></div></div>'+
    '<nav class="atlasNav" aria-label="职业报告章节"><i></i>'+pageNames.map((n,i)=>'<button type="button" data-sheet="'+i+'" aria-pressed="'+(i===0)+'"><span>'+index(i)+'</span>'+n+'</button>').join('')+'</nav>'+
    btn('post-close',m.archive?'回到首页　×':'回到手记　×','backNote')+'</header>'+
    '<div class="sheetScroll" tabindex="0">'+[first,directions,potential,wish].map((p,i)=>'<section class="atlasPanel" aria-label="'+pageNames[i]+'"'+(i?' hidden':'')+'>'+p+'</section>').join('')+'</div>'+
-   '<footer><div class="pairEntry">'+btn('post-visit','和小饼聊聊 · 更新报告','visitLink')+
-   '<button type="button" class="holdReport" data-store-letter>保存到本机，日后继续</button></div>'+
-   (m.archive?'':btn('post-replay','重播短片','under')+btn('post-talk','解读报告','under'))+btn('post-download','下载 TXT','quiet')+
-   '<button type="button" class="prevSheet" data-flip="-1" disabled>上一页</button><button type="button" class="primary" data-flip="1">下一页　→</button></footer></article>'
+   '<footer><div class="pairEntry">'+btn('post-visit','和小饼聊聊 · 更新报告','visitLink')+'</div>'+
+   '<details class="letterMore"><summary>更多 ▾</summary><div class="letterMoreMenu">'+
+   '<button type="button" class="moreItem holdReport" data-store-letter>保存到本机，日后继续</button>'+
+   (m.archive?'':btn('post-talk','解读报告','moreItem')+btn('post-replay','重播短片','moreItem'))+
+   btn('post-download','下载 TXT','moreItem')+'</div></details>'+
+   '<div class="sheetPager"><button type="button" class="prevSheet" data-flip="-1" disabled>上一页</button><button type="button" class="primary" data-flip="1">下一页　→</button></div></footer></article>'
  }
  return {envelope,offer,timeline,report}
 })();
