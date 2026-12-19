@@ -4,9 +4,9 @@ window.OrbiLooks=(()=>{
  const looks=[
   ['idle','原味小饼','一颗芝麻，一声早安。','art/orbi/pair/idle.webp'],
   ['jobseeker','求职小饼','带上简历，陪你敲开第一扇门。','art/orbi/pair/jobseeker.webp'],
-  ['lawyer','律师小饼','戴好礼帽，和你一起去开庭。','art/orbi/pair/lawyer.webp'],
-  ['legal','法务小饼','戴上眼镜，陪你细读每一行。','art/orbi/pair/legal.webp'],
-  ['compliance','合规小饼','别好小盾牌，帮你留意细节。','art/orbi/pair/compliance.webp'],
+  ['lawyer','有谱小饼','戴好礼帽，和你一起去开庭。','art/orbi/pair/lawyer.webp'],
+  ['legal','识货小饼','戴上眼镜，陪你细读每一行。','art/orbi/pair/legal.webp'],
+  ['compliance','锦鲤小饼','别好小盾牌，帮你留意细节。','art/orbi/pair/compliance.webp'],
   ['listening','倾听小饼','不急着回答，先听你说完。','art/orbi/pair/listening.webp'],
   ['speaking','话痨小饼','想法卡住时，陪你聊两句。','art/orbi/pair/speaking.webp'],
   ['sleeping','瞌睡小饼','忙完这一阵，记得歇一会儿。','art/orbi/pair/sleeping.webp']
