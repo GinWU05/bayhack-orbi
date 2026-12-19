@@ -45,6 +45,8 @@ if str(BACKEND_DIR) not in sys.path:
 
 from agent_core import build_agent_system_prompt, detect_emotion
 from agent_routes import create_agent_router, schedule_background_extraction
+from eigenflux_routes import create_eigenflux_router
+from job_intel_routes import create_job_intel_router
 from llm_client import DeepSeekClient
 from skill_loader import inspect_skill_dir, load_socratic_skill
 from store import OrbiStore
@@ -342,6 +344,12 @@ async def get_public_config() -> dict[str, Any]:
 
 # Mount unified AI Pet Agent API router (chat, profile, consent, memories, game events)
 app.include_router(create_agent_router(store, deepseek_client, _resolve_skill_dir))
+
+# Mount user-triggered job intelligence search router (backed by job-intelligence-cn skill)
+app.include_router(create_job_intel_router(REPO_ROOT))
+
+# Mount optional EigenFlux broadcast integration router (explicit user confirmation required)
+app.include_router(create_eigenflux_router())
 
 # Mount only explicit public frontend asset directories (never exposing backend/, .env, or skill files)
 for _public_dir in ("src", "content", "art", "vendor"):

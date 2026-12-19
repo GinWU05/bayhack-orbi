@@ -529,3 +529,82 @@ body[data-phase=launch]:has(#entryPoster:not([hidden])) #pet{display:none}
 #conversation #voiceAlert{border-radius:12px}
 #voiceBar .vmeter{min-width:70px}
 #voiceBar #minimizeCall{padding:.48em .9em}
+
+/* User-triggered job intelligence panel (post-journal action step) */
+.ji-entry{margin:14px 0 10px;padding:12px 14px;border-radius:14px;background:#eef6f3;border:1px solid #c5dfd6}
+.ji-entry p{margin:0 0 8px}
+#logbook.ji-dialog{width:min(780px,92vw);max-height:86vh;overflow:auto;padding:22px 24px;border-radius:20px;border:1px solid #d7cbb2;background:#fffaf1;color:#223834;box-shadow:0 24px 64px #14322e3d}
+.ji-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:10px}
+.ji-head h2{margin:2px 0 0;font-size:21px;color:#173d36}
+.ji-kicker{display:block;font-size:12px;color:#4f6c66;letter-spacing:.02em}
+.ji-close{border:1px solid #d5cab2;background:#fffdf8;color:#304a44;width:32px;height:32px;border-radius:50%;font-size:19px;line-height:1;cursor:pointer;flex:none}
+.ji-lead{margin:0 0 10px;font-size:14px;line-height:1.6;color:#324a44}
+.ji-context,.ji-prompt-echo{margin:0 0 10px;padding:9px 12px;border-radius:10px;background:#f3ede0;font-size:13px;color:#354c46}
+.ji-error{margin:0 0 12px;padding:10px 12px;border-radius:10px;background:#fdeeea;border:1px solid #ebc0b6;color:#8a2c17;font-size:13px}
+.ji-form{display:grid;gap:10px}
+.ji-label{font-weight:700;font-size:14px;color:#1e433c}
+.ji-form textarea{width:100%;box-sizing:border-box;border-radius:12px;border:1px solid #cabd9f;background:#fffefb;padding:10px 12px;font:inherit;font-size:14px;color:#1f332e;resize:vertical}
+.ji-chips{display:flex;flex-wrap:wrap;gap:6px}
+.ji-chip{border:1px solid #cde0d9;background:#f4faf7;color:#23574b;border-radius:999px;padding:5px 10px;font-size:12px;cursor:pointer}
+.ji-chip:hover{background:#e5f3ee}
+.ji-options{display:flex;flex-wrap:wrap;gap:12px;align-items:center;font-size:13px;color:#354d47}
+.ji-options label{display:flex;align-items:center;gap:6px}
+.ji-options select{border:1px solid #cabe9c;border-radius:8px;padding:4px 8px;background:#fffefb;color:#203631}
+.ji-check input{accent-color:#216756}
+.ji-note,.ji-disclaimer{margin:0;font-size:12px;line-height:1.55;color:#556b65}
+.ji-disclaimer{margin:8px 0 12px}
+.ji-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:14px}
+.ji-btn{display:inline-flex;align-items:center;justify-content:center;border-radius:12px;padding:8px 14px;border:1px solid #cabe9c;background:#fffdf8;color:#21423a;font-size:14px;font-weight:600;text-decoration:none;cursor:pointer}
+.ji-btn.ji-prime{background:#216756;border-color:#216756;color:#fffdf6}
+.ji-btn.ji-prime:hover{background:#185244}
+.ji-summary-bar{display:grid;grid-template-columns:repeat(auto-fit,minmax(108px,1fr));gap:8px;margin:10px 0}
+.ji-summary-bar div{padding:10px;border-radius:12px;background:#fffdf8;border:1px solid #e1d7c2;text-align:center}
+.ji-summary-bar b{display:block;font-size:18px;color:#1b5748}
+.ji-summary-bar span{font-size:12px;color:#586e68}
+.ji-tags{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
+.ji-tag{font-size:12px;padding:3px 9px;border-radius:999px;background:#e8f2ee;color:#245a4e}
+.ji-list{display:grid;gap:10px;margin:10px 0}
+.ji-card{padding:12px 14px;border-radius:14px;background:#fffefb;border:1px solid #ddd2bc}
+.ji-card h3{margin:6px 0 8px;font-size:15px;line-height:1.45;color:#163932}
+.ji-card-top{display:flex;flex-wrap:wrap;gap:6px}
+.ji-badge{font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px}
+.ji-badge.is-notice{background:#e4f2ed;color:#1e5b4c}
+.ji-badge.is-page{background:#f2ece0;color:#6b5732}
+.ji-badge.is-emp{background:#e7eff8;color:#244d78}
+.ji-badge.is-hit{background:#fff0d4;color:#845109}
+.ji-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:4px 12px;margin:0 0 8px;font-size:12.5px}
+.ji-meta dt{display:inline;color:#687b75;margin-right:4px}
+.ji-meta dt::after{content:"："}
+.ji-meta dd{display:inline;margin:0;color:#263e38}
+.ji-excerpt{margin:0 0 8px;font-size:12.5px;line-height:1.55;color:#4a5f59}
+.ji-card-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12.5px}
+.ji-conf{color:#6a7c76}
+.ji-link{border:none;background:none;padding:0;color:#1d6453;font-weight:600;text-decoration:underline;cursor:pointer}
+.ji-empty{padding:16px;border-radius:12px;background:#f7f2e7;border:1px dashed #d3c6ab;text-align:center}
+.ji-gates,.ji-raw-md,.ji-recent{margin-top:10px;border:1px solid #e1d7c2;border-radius:12px;padding:8px 12px;background:#fffdf8}
+.ji-gates summary,.ji-raw-md summary,.ji-recent summary{cursor:pointer;font-size:13px;font-weight:600;color:#2b4b43}
+.ji-probe-list,.ji-recent ul{margin:8px 0 0;padding-left:18px;font-size:12.5px;line-height:1.6}
+.ji-recent li{display:flex;justify-content:space-between;gap:10px;margin:4px 0}
+.ji-mini-dl{font-size:12px;color:#1d6453;white-space:nowrap}
+.ji-status.is-review{color:#9a5b0c;font-weight:700}
+.ji-status.is-fail{color:#993224;font-weight:700}
+.ji-raw-md pre{margin:8px 0 0;max-height:260px;overflow:auto;padding:10px;border-radius:8px;background:#f5efe2;font-size:12px;line-height:1.55;white-space:pre-wrap;word-break:break-word}
+.ji-loading{display:flex;gap:14px;align-items:center;padding:18px 4px}
+.ji-spinner{width:28px;height:28px;border:3px solid #d5e6df;border-top-color:#216756;border-radius:50%;animation:jiSpin .85s linear infinite;flex:none}
+@keyframes jiSpin{to{transform:rotate(360deg)}}
+
+/* Optional EigenFlux handoff & broadcast modal */
+.ef-status{margin:0 0 10px;padding:8px 12px;border-radius:10px;background:#f3ede0;border:1px solid #dfd3ba;font-size:12.5px;color:#4a5d57}
+.ef-status.is-ready{background:#e7f4ef;border-color:#b8dbce;color:#1b5748}
+.ef-ok{margin:0 0 10px;padding:10px 12px;border-radius:10px;background:#e4f5ed;border:1px solid #add8c4;color:#165242;font-size:13px}
+.ef-ok a{color:#114b3c;font-weight:700}
+.ef-section{margin:12px 0;display:grid;gap:6px}
+.ef-sec-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.ef-sec-head label{font-weight:700;font-size:13.5px;color:#1e433c}
+.ef-section textarea,.ef-sub-ta{width:100%;box-sizing:border-box;border-radius:12px;border:1px solid #cabd9f;background:#fffefb;padding:9px 11px;font:inherit;font-size:13px;line-height:1.55;color:#1f332e;resize:vertical}
+.ef-section textarea[readonly]{background:#f9f4e9;color:#334a44}
+.ef-mini{margin-top:4px}
+.ef-sub-ta{margin-top:8px}
+.ef-consent{display:flex;align-items:flex-start;gap:8px;margin-top:12px;padding:10px 12px;border-radius:12px;background:#fdf6e7;border:1px solid #e6cfa0;font-size:12.5px;line-height:1.5;color:#4a3f28;cursor:pointer}
+.ef-consent input{margin-top:3px;accent-color:#216756;flex:none}
+#efPublishBtn:disabled{opacity:.5;cursor:not-allowed}

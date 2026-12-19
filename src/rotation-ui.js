@@ -253,7 +253,9 @@ window.RotationUI=(()=>{
   h+=para(s.path.length+' 条工作记录 · '+(asked.length?asked.length+' 幕有自评':'自评留空')+'。','fine');
   h+='<details><summary>工作表现、感受与下一步</summary>'+para(recap.skills)+para('再做意愿 · '+recap.will)+
     para('消耗 · '+recap.cost)+para(s.support||recap.support)+para('下一步 · '+recap.next,'carry')+'</details>';
-  return h+bar(btn('orbi-debrief','和 Orbi 复盘'),btn('save','下载手记 TXT'),primary('restart','换一组体验'))
+  h+='<div class="ji-entry">'+para('看完这份手记后，你可以主动输入城市、方向或实习/校招偏好，由小饼启动公开岗位检索并生成可下载的 .md 报告；也可选择让 EigenFlux 帮你拆出 Agent 持续广播与关注机会。','fine')+
+    bar(primary('job-intel','查找心仪岗位'),btn('eigenflux','让 EigenFlux 继续找'))+'</div>';
+  return h+bar(btn('orbi-debrief','和 Orbi 复盘'),btn('save','下载手记 TXT'),btn('restart','换一组体验'))
  }
  function history(s,active){
   const rows=s.path.map((a,i)=>{

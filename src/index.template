@@ -157,6 +157,6 @@
 <script src="src/desk.js"></script><script src="src/colleagues.js"></script><script src="src/rotation-sets.js"></script><script src="src/gestures.js"></script><script src="src/craft.js"></script><script src="src/office.js"></script>
 <script src="src/studio.js"></script>
 <script src="src/paths.js"></script><script src="src/walk.js"></script>
-<script src="src/moss-voice.js"></script><script src="src/orbi-agent.js"></script><script src="src/companion.js"></script>
+<script src="src/moss-voice.js"></script><script src="src/orbi-agent.js"></script><script src="src/job-intel.js"></script><script src="src/eigenflux.js"></script><script src="src/companion.js"></script>
 <script src="src/rotation-ui.js"></script><script src="src/rotation.js"></script>
 <script src="vendor/GLTFExporter.js"></script><script src="tools/export.js"></script></body></html>
