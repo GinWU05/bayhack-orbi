@@ -2,7 +2,7 @@
 window.makeCraft=function({T,tex,mesh,group,link,surface,box,PI}){
  const {min,max,abs,cos,sin,sqrt,round}=Math;
  function seeded(seed){let s=seed>>>0;return ()=>((s=Math.imul(s,1664525)+1013904223>>>0)/4294967296)}
- const rand=seeded(31078),geos=new Map(),mats=new Map(),dusk={value:0};
+ const rand=seeded(31078),geos=new Map(),mats=new Map(),dusk={value:0},night={value:0},dawn={value:0};
  function repeat(t){t.wrapS=t.wrapT=T.RepeatWrapping;return t}
  function pixels(ctx,w,h,fn){
   const image=ctx.createImageData(w,h),d=image.data;
@@ -95,7 +95,7 @@ window.makeCraft=function({T,tex,mesh,group,link,surface,box,PI}){
   outgoingLight+=diffuseColor.rgb*(vec3(.48,.301,.121)*warmSpot+vec3(.175,.103,.081)*sideWall+
      vec3(.068,.031,.015)*(1.-smoothstep(.02,.906,abs(localP.x))));
 
-  outgoingLight+=diffuseColor.rgb*(mix(vec3(1.18,.92,.56),vec3(1.35,.596,.27),bayDusk)*sunlit*(1.-floorOcclusion)+mix(vec3(2.76,2.13,1.16),vec3(3.71,1.67,.84),bayDusk)*daylight+vec3(.134,.103,.072)*(1.-smoothstep(.0,3.,sillX))+vec3(.095,.063,.034)*smoothstep(.84,2.65,sillX));
+  outgoingLight+=diffuseColor.rgb*(1.-bayNight)*(mix(vec3(1.18,.92,.56),vec3(1.35,.596,.27),bayDusk)*sunlit*(1.-floorOcclusion)+mix(vec3(2.76,2.13,1.16),vec3(3.71,1.67,.84),bayDusk)*daylight+vec3(.134,.103,.072)*(1.-smoothstep(.0,3.,sillX))+vec3(.095,.063,.034)*smoothstep(.84,2.65,sillX));
  `;
  // Recesses under sills, projecting panels and cornices retain a cool reflected sky.
  // Diffuse morning light at home. Two sources: the open bay window and
@@ -122,7 +122,7 @@ window.makeCraft=function({T,tex,mesh,group,link,surface,box,PI}){
   float porch=smoothstep(2.,3.24,hPos.z)*.196;
   float shadeGlow=1.-smoothstep(.05,.894,distance(hPos,vec3(-2.518,1.657,3.118)));
   outgoingLight*=corner*(1.-.31*edges)*(1.-.327*under);
-  outgoingLight+=diffuseColor.rgb*(mix(vec3(1.95,1.34,.78),vec3(2.205,1.06,.53),bayDusk)*stream+vec3(1.,.73,.45)*(wallGlow+porch+.566*shadeGlow)+vec3(.063,.051,.038));
+  outgoingLight+=diffuseColor.rgb*(mix(vec3(1.95,1.34,.78),vec3(2.205,1.06,.53),bayDusk)*stream*(1.-bayNight)+mix(vec3(1.,.73,.45),vec3(.21,.31,.73),bayNight)*(wallGlow+porch)+vec3(.59,.34,.13)*shadeGlow*(1.+bayNight)+vec3(.063,.051,.038));
  `;
  const arcadeLight=`
   vec3 streetPos=cameraPosition-vViewPosition*mat3(viewMatrix);
@@ -169,8 +169,8 @@ window.makeCraft=function({T,tex,mesh,group,link,surface,box,PI}){
   m.onBeforeCompile=s=>{
    const pin='#include <opaque_fragment>';
    if(recipe.includes('i')||recipe.includes('h')){
-    s.uniforms.bayDusk=dusk;
-    s.fragmentShader='uniform float bayDusk;\n'+s.fragmentShader
+    s.uniforms.bayDusk=dusk;s.uniforms.bayNight=night;
+    s.fragmentShader='uniform float bayDusk,bayNight;\n'+s.fragmentShader
    }
    s.fragmentShader=s.fragmentShader.replace(pin,(recipe.includes('i')?roomLight:recipe.includes('a')?arcadeLight:recipe.includes('h')?homeLight:'')+
     (recipe.includes('p')?enamel:'')+`
@@ -372,6 +372,6 @@ window.makeCraft=function({T,tex,mesh,group,link,surface,box,PI}){
   geo.setAttribute('color',new T.Float32BufferAttribute(c,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
   geo.setIndex(ix);geo.computeVertexNormals();geos.set(key,geo);return geo
  }
- return {seeded,dusk,repeat,grain,pore,flax,speckle,paint,wood,glaze,bronze,fabric,plaster,finish,bevel,
+ return {seeded,dusk,night,dawn,repeat,grain,pore,flax,speckle,paint,wood,glaze,bronze,fabric,plaster,finish,bevel,
          block,board,turn,tube,ring,smudge,ao,blade}
 };

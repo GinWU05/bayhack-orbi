@@ -1,34 +1,6 @@
 // A single persistent character; camera projection and screen docking are independent of the rig.
 (()=>{
- const $=id=>document.getElementById(id),pet=$('pet'),guest=$('guest'),panel=$('petPanel');
- // Authoring paths only. The renderer binds the visitor at her seat in 3D.
- guest.innerHTML=`<svg viewBox="0 0 380 660" aria-hidden="true">
- <defs>
- <linearGradient id="hair" x2="0.5" y2="1"><stop stop-color="#b96537"/><stop offset=".55" stop-color="#844629"/><stop offset="1" stop-color="#552f28"/></linearGradient>
- <radialGradient id="skin" cx=".42" cy=".65" r=".63"><stop stop-color="#ffddb2"/><stop offset=".77" stop-color="#ffc997"/><stop offset="1" stop-color="#eb9266"/></radialGradient>
- <linearGradient id="knit" x1=".1" x2="1" y2=".5"><stop stop-color="#b7dcda"/><stop offset=".28" stop-color="#78a7bb"/><stop offset=".9" stop-color="#58809a"/></linearGradient>
- </defs>
- <g stroke-linejoin="round" stroke-linecap="round">
- <path d="M54 550 L60 396 Q64 284 151 275 H229 Q316 284 320 396 L326 550Q190 568 54 550Z" fill="url(#knit)" stroke="#594740" stroke-width="4"/>
- <path d="M140 278L190 358 240 278Q185 267 140 278" fill="#fff6db" stroke="#637788" stroke-width="3"/>
- <path d="M162 248V287Q187 315 218 287V248" fill="#ec986e"/>
- <path d="M118 339L108 550M258 339L266 550M190 357V556" fill="none" stroke="#54748a" stroke-width="4"/>
- <circle cx="190" cy="378" r="8" fill="#ffe0a0" stroke="#7f6246" stroke-width="2"/>
- <circle cx="190" cy="447" r="8" fill="#ffe0a0" stroke="#7f6246" stroke-width="2"/>
- <g class="nod">
- <path d="M190 26Q73 24 51 140C43 201 4 219 43 255Q55 271 78 269Q113 300 190 274Q262 301 298 268Q339 274 348 231C348 205 336 187 329 145Q315 28 190 26" fill="url(#hair)" stroke="#593127" stroke-width="5"/>
- <ellipse cx="189" cy="169" rx="116" ry="109" fill="url(#skin)" stroke="#733e26" stroke-width="4"/>
- <path d="M64 179C42 73 147 -4 231 35Q321 50 327 192Q302 163 275 135L282 153Q249 132 226 93Q189 141 115 147L132 136Q106 148 77 148Z" fill="url(#hair)" stroke="#673522" stroke-width="4"/>
- <path d="M71 104Q114 14 222 36Q109 42 79 175Q76 227 103 248Q58 230 71 104" fill="#ffb85c" opacity=".39"/>
- <path d="M102 104 Q142 54 209 55 Q151 69 120 105L124 91Z" fill="#ffbb74" opacity=".55"/>
- <path d="M243 60Q286 72 304 120Q279 83 243 60" fill="#e89654"/>
- <ellipse cx="111" cy="212" rx="22" ry="11" fill="#ef805e" opacity=".76"/>
- <ellipse cx="270" cy="212" rx="22" ry="11" fill="#ef805e" opacity=".76"/>
- <path d="M122 161Q136 162 146 154M232 153Q242 160 258 161" fill="none" stroke="#8b4e35" stroke-width="5"/>
- <g class="eyes"><ellipse cx="137" cy="187" rx="11" ry="16" fill="#482b23"/><ellipse cx="244" cy="187" rx="11" ry="16" fill="#482b23"/>
- <circle cx="141" cy="181" r="4" fill="#fffceb"/><circle cx="248" cy="181" r="4" fill="#fffceb"/></g>
- <path d="M173 221Q190 237 207 221" stroke="#7b402e" stroke-width="5" fill="none"/>
- </g></g></svg>`;
+ const $=id=>document.getElementById(id),pet=$('pet'),panel=$('petPanel');
  const rig=new CharacterAnimationController(),canvas=document.createElement('canvas');
  canvas.setAttribute('aria-hidden','true');pet.appendChild(canvas);
  const draw=createOrbiSkin(canvas,rig,ORBI_ART),prefers=matchMedia('(prefers-reduced-motion:reduce)');
@@ -110,7 +82,7 @@
   mode=next;moving=isMoving;
   const W=innerWidth,H=innerHeight;
   const home=mode==='dawn'||mode==='jobs'||mode==='calling';
-  const meeting=mode==='overview'||mode==='work'||mode==='review'||mode==='client'||mode==='evening';
+  const meeting=false;
   const roam=mode==='harbor'||mode==='lobby'||mode==='study';
   const launch=document.body.dataset.phase==='launch'||!document.body.dataset.phase;
   if(arrival!==null){pet.style.pointerEvents='none';pet.tabIndex=-1;return}
@@ -119,7 +91,7 @@
   if(focus){
    // Use actual space beside the conversation, including its wider profile.
    // The panel stays on the right when the desktop window is resized.
-   const free=$('conversation').offsetLeft||W*.45;
+   const free=$('drawer').offsetLeft||W*.45;
    w=Math.min(H*.46,W*.287,free*.81);
    x=Math.min(W*.309,free-w*.53-14);
    y=H*.524+w*.396
@@ -152,7 +124,7 @@
    }
    show=probe.z<1&&w>30&&w<.75*H&&x-w*.35>0&&x+w*.35<W&&y-w*.70>0&&y<H;
   }else show=false;
-  show=show&&!away&&!launch;
+  show=show&&!away&&!launch&&mode!=='jobs';
   if(show){px.target=x;py.target=y;size.target=w}
   opacity.target=show?1:0;
   const active=show&&(!moving||focus)?'auto':'none',tab=show?0:-1,back=!away||launch||focus;

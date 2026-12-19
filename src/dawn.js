@@ -60,7 +60,7 @@ function turnTo(id){
   lid.rotation.z=2.557*smoothstep(opening,.32,1)
  }
 }
-function journalPage({title,arrived,name,edition,count,questions,requests}){
+function journalPage({title,name,entries}){
  const sea='#254d46',red='#a34d2f';
  if(!page){
   const paper=tex(1280,960,()=>{});
@@ -101,18 +101,16 @@ function journalPage({title,arrived,name,edition,count,questions,requests}){
  p.fillStyle='#25725a46';
  for(let y=357;y<=842;y+=120)p.fillRect(148,y,1053,2);
  p.textAlign='left';text(p,'W O R K B O O K       /       0 1',161,107,33,red,600,true);
- text(p,'第一天实习',156,232,99,sea,700,true);
+ text(p,'湾畔轮岗',156,232,99,sea,700,true);
  p.fillStyle=sea;p.font='500 48px "Microsoft YaHei",sans-serif';
  p.fillText(title+'　/　'+name,163,316,840);
  p.save();p.translate(1076,187);p.rotate(.157);p.textAlign='center';
  p.strokeStyle=red;
  for(const r of [111,124]){p.beginPath();p.arc(0,0,r,0,PI*2);p.lineWidth=r===111?3:6;p.stroke()}
- text(p,'见 习',0,-13,57,red,600,true);text(p,'D A Y   1',0,50,36,red,700,true);p.restore();
- const entries=[['08:50','到律所，接下初访任务'],[arrived,'接待来访者，追问 '+questions+' 次'],
-  ['17:30','提交第 '+edition+' 稿，摘录 '+count+' 份材料'],['18:00','记下 '+requests+' 项待补材料，回家']];
+ text(p,'见 习',0,-13,57,red,600,true);text(p,'O R B I T',0,50,36,red,700,true);p.restore();
  entries.forEach(([hour,s],i)=>{
   text(p,hour,166,443+i*120,55,red,600,true);
-  text(p,s,369,443+i*120,49,sea,500,true)
+  p.fillStyle=sea;p.font='bold 47px KaiTi, SimSun, serif';p.fillText(s,369,443+i*120,820)
  });
  text(p,'O R B I T       /       见 习 手 记',165,921,30,sea,600,true);
  t.needsUpdate=true

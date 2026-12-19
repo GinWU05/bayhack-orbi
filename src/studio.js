@@ -148,9 +148,9 @@ const fol=target('report',.588,.77,.14,-.132,.812);
 contact(fol,.26,.36,-.003,.49);C.board(fol,0,.004,0,.26,.014,.36,.012,.003,C.paint('#88311a',.61,0,C.pore));slab(fol,.004,.013,.004,.247,.009,.342,.007,paper);const interior=surface(fol,.004,.018,0,.244,.332,pageTexture(),true,true);
 const cover=group('Cover_hinge',fol,-.130,.021,0);
 C.board(cover,.131,.002,0,.263,.005,.36,.008,.0019,C.paint('#b24926',.49,.015,C.pore,'ip'));
-surface(cover,.124,.005,-.059,.196,.089,tex(700,306,p=>{
+const titlePlate=surface(cover,.124,.005,-.059,.196,.089,tex(700,306,p=>{
  p.fillStyle='#f7dab0';p.fillRect(0,0,700,306);
- text(p,D.group+'    /    01',45,88,40);text(p,'初访工作底稿',43,200,74,'#273b31',700,true);p.fillRect(44,252,604,3)
+ text(p,D.group+'    /    01',45,88,40);text(p,'工作底稿',43,200,74,'#273b31',700,true);p.fillRect(44,252,604,3)
 }),true,true);
 box(cover,.241,.006,0,.007,.002,.356,'#702d19');
 const liningCard=surface(cover,.132,-.001,0,.241,.334,tex(384,540,p=>{
@@ -179,12 +179,17 @@ const inkBands={};
 for(const [n,k] of ['chat','contract','bank'].entries()){
  const tab=group('Excerpt_'+k,cover,.052+n*.071,.008,.081,.032*n);
  slab(tab,0,.0005,0,.066,.002,.082,.002,['#eed8a4','#f8e5c2','#cadecd'][n]);
- surface(tab,0,.002,0,.061,.069,tex(224,252,(p)=>{p.fillStyle=['#eed8a4','#f8e5c2','#cadecd'][n];p.fillRect(0,0,224,252);text(p,'# 0'+(n+1),11,55,33);text(p,D.evidence[n].title.slice(0,4),11,128,42);for(let j=0;j<3;j++){p.fillStyle='#816849';p.fillRect(11,170+17*j,j===2?116:187,3)}}));tab.visible=false;inkBands[k]=tab;
+ surface(tab,0,.002,0,.061,.069,tex(224,252,(p)=>{p.fillStyle=['#eed8a4','#f8e5c2','#cadecd'][n];p.fillRect(0,0,224,252);text(p,'# 0'+(n+1),11,55,33);text(p,['消息','文件','凭证'][n],11,128,42);for(let j=0;j<3;j++){p.fillStyle='#816849';p.fillRect(11,170+17*j,j===2?116:187,3)}}));tab.visible=false;inkBands[k]=tab;
 }
 const mark=k=>{if(inkBands[k]){inkBands[k].visible=true;window.studio.wake()}};
 const anchors={clientSeat:[-.05,.51,-.99],clientEye:[-.05,1.215,-.93],clientHands:[-.085,.784,-.5],mentorStand:[1.66,0,-.89],mentorEye:[1.66,1.57,-.89],listener:[.002,1.592,1.135]};
 for(const [name,posn] of Object.entries(anchors))group('Anchor_'+name,room,...posn);
 const presets={
+ interview:[[.142,1.31,1.08],[.325,1.042,-.825],42],
+ faceToFace:[[.012,1.306,.914],[-.05,1.075,-.906],41],
+ project:[[.021,1.24,1.34],[.012,1.157,-.812],42],
+ ride:[[.418,1.275,.707],[-.119,1.148,-.928],38],
+ paperWork:[[.053,1.752,1.012],[.006,.793,-.031],40],
  dawn:[[.042,1.31,1.012],[0,.831,-.09],48],
  evening:[[.398,1.263,.961],[.301,.968,-.423],48,.159],
  jobs:[[-.274,1.247,.653],[-.231,.991,.253],43,.196],
@@ -199,16 +204,16 @@ const presets={
  bank:[[.29,1.366,.421],[.29,.891,.12],39],
  report:[[.455,1.551,.56],[.455,.918,.14],44],
  review:[[.083,1.502,1.524],[.04,.91,-.215],44,.168],
- compare:[[0,1.707,.516],[0,.774,.347],54,0]
+ compare:[[0,1.64,.246],[0,.774,.111],43]
 };
 if(pause)await pause();
 const harbor=await buildHarbor({T,C,scene,room,home,props,group,mesh,box,cyl,slab,tex,surface,link,rand,PI},pause);
 if(pause)await pause();
-const visitor=bindVisitor({T,room,group,tex,mesh,plane,link,ball,cyl});
+const visitor=createWorkStage({...J0,C});
 const J={journal,visitor,harbor,T,camera,renderer,scene,room,home,lights,outside,futurePhone,offer,targets,hits,anchors,presets,mark};
 for(const a of Object.values(targets))a.g.traverse(o=>{o.castShadow=false});
 badge.traverse(o=>{o.castShadow=false});
-for(const x of [wall,shelf,outside,...props.children.filter(x=>x.isGroup&&!x.name.startsWith('Interact_')),...room.children.filter(o=>o.name==='Visitor_chair'),...home.getObjectByName('South_Window').children.filter(o=>o.isGroup&&o!==badge&&o!==futurePhone)])batchStatic(T,x);
+for(const x of [wall,shelf,outside,...props.children.filter(x=>x.isGroup&&!x.name.startsWith('Interact_')),...room.children.filter(o=>o.name==='Visitor_chair'),...home.getObjectByName('South_Window').children.filter(o=>o.isGroup&&o!==badge&&o!==futurePhone&&o.name!=='House_keys')])batchStatic(T,x);
 // Let the table, prints and chairs write depth before the broad surfaces
 // behind them. Keep glass, decals and the sun's static shadow pass separate.
 for(const g of [wall,home.getObjectByName('Living_room_and_study')])g.traverse(o=>{
@@ -216,17 +221,20 @@ for(const g of [wall,home.getObjectByName('Living_room_and_study')])g.traverse(o
 });
 J.gestures=createBayGestures({T,group,mesh,box,ball,cyl,link,harbor,home,lamp,shade,lighttube,bulb,brass,halo,pool});
 J.hotspot=(ray,mode)=>{
- if(mode==='work'&&ray.intersectObject(lamp,true).some(a=>a.object.name!=='Contact'))return 'lamp';
+ if(lamp.visible&&props.visible&&ray.intersectObject(lamp,true).some(a=>a.object.name!=='Contact'))return 'lamp';
  return ''
 };
-const handoff=dressDesk(Object.assign(J,{D,inkBands,props,tex,text,cover,interior,transcript}));
+const handoff=dressDesk(Object.assign(J,{D,inkBands,props,tex,text,cover,interior,transcript,titlePlate}));
 const bind=J.bind;J.bind=api=>{
  bind(api);api.badge=badge;api.offer=offer;api.journal=journal;
- api.lateDesk=cfg=>createLateDesk({T,C,scene,home,harbor:harbor.root,futurePhone,badge,group,mesh,cyl,tex,PI},cfg);
- if(initial&&!api.reduced()&&entryGate.wantsStory){
-  api.firstTide=createTide(api,ORBI_CINEMA);
-  api.firstTide.prepare()
- }
+ api.cast=visitor;api.keys=home.getObjectByName('House_keys');
+ api.packKeys=taken=>{
+  const keys=api.keys;if(!keys)return;
+  const y=keys.position.y;keys.visible=true;
+  api.animate('keys',taken?360:0,(s,t)=>{
+   keys.position.y=y+(.74-y)*s+.105*Math.sin(PI*t);keys.scale.setScalar(taken?1-s**3:1)
+  },ok=>{if(ok){keys.visible=!taken;keys.position.y=.74;keys.scale.setScalar(1)}})
+ };
 };
 J.stage=(id,prev,opt)=>{
  const move=handoff(id,prev,opt),handset=offer.stage(id),diary=journal.turnTo(id);

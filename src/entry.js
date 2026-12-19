@@ -78,12 +78,9 @@ window.entryGate=(()=>{
   get wantsStory(){return !pending||pending.kind==='play'},
   bind(fn){
    document.querySelector('#launch [data-chosen]')?.removeAttribute('data-chosen');
-   dispatch=input=>{
-    fn(input);
-    if(input.kind==='play'||input.kind==='resume')window.entryVoice.begin()
-   };
+   dispatch=fn;
    const p=pending;pending=null;
-   if(p)dispatch(p)
+   if(p)fn(p)
   },
   unavailable(){
    window.entryVoice.cancel();

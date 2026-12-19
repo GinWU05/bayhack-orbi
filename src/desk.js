@@ -3,106 +3,84 @@ window.dressDesk=function(J){
  const {targets,T,D,inkBands,props,tex,text,cover,interior,transcript}=J;
  const ids=['chat','contract','bank'],lerp=T.MathUtils.lerp;
  const clamp=x=>Math.min(1,Math.max(0,x)),ease=x=>clamp(x)**2*(3-2*clamp(x));
- let api,book;
- function cut(s,n){s=String(s);return s.length>n?s.slice(0,n-1)+'…':s}
- function layout(e,phone,bank){
-  const pages=[[]],limit=phone?13:bank?6:10;
-  let y=0;
-  e.lines.forEach((line,i)=>{
-   // Separate the opening section of a bound file from the additional clauses.
-   if(i===Math.min(2,e.lines.length-1)&&i>0&&!phone&&!bank){pages.push([]);y=0}
-   let from=0;
-   for(const value of line.match(phone?/.{1,12}/gu:/.{1,22}[。？！、，；]?/gu)){
-    if(y>=limit){pages.push([]);y=0}
-    pages.at(-1).push({i,y,from,value});from+=value.length;y++
-   }
-   y+=phone?1.6:.53
-  });
-  return pages
+ let api,papers;
+ const trim=(s,n)=>s.length>n?s.slice(0,n-1)+'…':s;
+ const pageWidth=(str,n)=>String(str).match(new RegExp('.{1,'+n+'}','gu'))||[];
+ function sheets(paper,n){
+  const rows=paper.lines.flatMap(s=>s.split('\n')).flatMap(t=>pageWidth(t,n===0?12:21));
+  if(!rows.length)rows.push('还没有写下记录。');
+  const limit=n===0?13:12,list=[];
+  while(rows.length)list.push(rows.splice(0,limit));
+  return list
+ }
+ function updateMap(face,fn){
+  const map=face.material.map,c=map.image,p=c.getContext('2d');
+  p.save();fn(p,c.width,c.height);p.restore();map.needsUpdate=true
  }
  function paint(k){
-  const n=ids.indexOf(k),a=targets[k],e=D.evidence[n],t=a.print.material.map;
-  const c=t.image,p=c.getContext('2d'),phone=n===0,bank=n===2;
-  const rows=a.pages[a.page],r=book?.refs[k],offset=phone?211:bank?755:536;
-  const ink='#32483e';
-  const write=(s,x,y,sz,color=ink,weight=500)=>text(p,s,x,y,sz,color,weight);
-  p.fillStyle=phone?'#f3f0e5':'#fffbed';p.fillRect(0,0,c.width,c.height);
-  if(phone){
-   p.fillStyle='#30574f';p.fillRect(0,0,512,146);
-   write(cut(e.date||e.no,11),26,47,22,'#fff8e1');
-   write(cut(e.sender||e.title,13),36,113,33,'#fff8e1',600);
-   p.fillStyle='#314942';p.fillRect(168,981,176,7)
-  }else{
-   p.fillStyle=bank?'#507d90':'#2c655d';p.fillRect(0,0,900,22);
-   write('ORBIT    /    '+e.no,59,125,32,ink,700);write(cut(e.dateLong,22),499,125,22);
-   p.fillRect(60,158,780,2);write(e.title,61,267,69,ink,700);
-   write(cut(e.kind,25),64,337,28);
-   p.fillStyle='#e0dac7';p.fillRect(62,388,774,3);
-   write(cut(e.source,31),64,447,24,'#6f6c5b');
-   if(bank){write(cut(e.hero||e.title,11),62,582,61,'#245958',700);write(cut(e.caption||'',22),65,652,29)}
+  const a=targets[k],n=ids.indexOf(k),paper=papers[k],rows=a.pages[a.page];
+  updateMap(a.print,(p,w,h)=>{
+   p.fillStyle=n===0?'#ecf1e8':'#fffbee';p.fillRect(0,0,w,h);
+   const color=['#1f564f','#1e5f58','#3f627b'][n];
+   const write=(s,x,y,sz,c='#233d39',weight=500)=>text(p,s,x,y,sz,c,weight);
+   p.fillStyle=color;p.fillRect(0,0,w,n===0?155:25);
+   if(n===0){
+    write(trim(paper.source,15),29,51,24,'#f9eabd');
+    write(trim(paper.title,10),31,119,42,'#fffdf1',600);
+    if(rows.length)p.fillStyle='#fffcf1',p.beginPath(),p.roundRect(29,192,454,72+rows.length*53,21),p.fill();
+    rows.forEach((v,j)=>write(v,55,259+j*53,32));
+    p.fillStyle=color;p.fillRect(172,979,168,7);
+    return
+   }
+   write('ORBIT     /     0'+(n+1),62,109,32,color,700);write('湾 畔 律 所',666,109,28,color,600);
+   p.fillRect(60,153,780,2);write(trim(paper.title,11),61,257,65,color,700);
+   write(trim(paper.source,26),62,339,28,'#836944');
+   p.fillStyle='#d7d2b9';p.fillRect(62,384,774,3);
+   rows.forEach((line,j)=>{
+    const y=462+j*54;
+    if(/^第[58]\./.test(line)||/^[0-9]{2}:[0-9]{2}/.test(line)){
+     p.fillStyle='#e3efdf';p.fillRect(57,y-36,771,48)
+    }
+    write(line,65,y,34)
+   });
    p.fillStyle='#bfb5a4';p.fillRect(62,1110,777,2);
-   write('实训节选     /     '+(a.page+1)+' · '+a.pages.length,61,1175,24,'#7d7059');
-   write('仅按节选分页',683,1175,23,'#7d7059')
-  }
-  for(const row of rows){
-   const {value,from,i}=row,x=phone?(i%2?43:89):63,y=offset+row.y*(phone?56:54);
-   if(phone){
-    const top=rows.find(v=>v.i===i)===row;
-    if(top){
-     p.fillStyle=i%2?'#fff':'#cce0bf';p.beginPath();
-     p.roundRect(x-17,y-41,415,rows.filter(v=>v.i===i).length*56+11,18);p.fill()
-    }
-   }
-   const size=phone?31:33;
-   if(r&&r.start<=i&&i<=r.end){
-    const l=i===r.start?Math.max(0,r.from-from):0;
-    const h=i===r.end?Math.min(value.length,r.to-from):value.length;
-    if(h>l){
-     write('',0,0,size);
-     const xx=p.measureText(value.slice(0,l)).width,ww=p.measureText(value.slice(l,h)).width;
-     p.fillStyle='#ffdc79';p.fillRect(x+xx,y-size+1,ww,size+8)
-    }
-   }
-   write(value,x,y,size)
-  }
-  t.needsUpdate=true
+   write('模 拟 节 选    /    '+(a.page+1)+' · '+a.pages.length,61,1171,26,'#75674b');
+   write('工 作 副 本',667,1171,25,'#75674b')
+  })
  }
- function summary(){
-  const t=interior.material.map,p=t.image.getContext('2d');
-  const write=(s,y,n=32,color='#284842',x=65)=>text(p,s,x,y,n,color,500);
-  p.fillStyle='#fff9e7';p.fillRect(0,0,900,1230);
-  write('初访工作底稿',120,66);write(D.id+'  /  '+D.client,192,30);
-  write('已追问 '+(book?.asked.size||0)+' 项',192,30,'#95683c',598);
-  p.fillRect(64,229,768,3);
-  ids.forEach((k,i)=>{
-   const a=D.evidence[i],r=book?.refs[k],y=308+i*144;
-   write(a.no+'    '+a.title,y,35,'#955337');
-   write(r?cut(r.text,22):'—  未摘录',y+53,31);
-   p.fillStyle='#ded4b8';p.fillRect(62,y+89,770,2)
+ function sync(data,meta={}){
+  papers=data;
+  for(const [i,k] of ids.entries()){
+   const a=targets[k];a.page=0;a.pages=sheets(data[k],i);
+   inkBands[k].visible=meta.seen?.includes(k)||false;
+   paint(k)
+  }
+  updateMap(J.titlePlate,(p,w,h)=>{
+   p.fillStyle='#ffe0af';p.fillRect(0,0,w,h);
+   text(p,(meta.group||'湾畔律所')+'    /    '+(meta.code||'轮岗'),43,77,38);
+   text(p,meta.group==='非诉讼'?'项目工作底稿':meta.group==='诉讼'?'案件工作底稿':'我的工作底稿',40,191,76,'#283e37',700,true);
+   p.fillRect(40,242,w-80,4)
   });
-  write('待补材料　'+(book?.requests.size||0)+' 项',779,35);
-  write('给 '+D.mentor+' 的留言',866,34,'#955337');
-  const note=book?.note.trim()||'—  待填写';
-  (note.match(/.{1,22}/gu)||[]).slice(0,4).forEach((line,i)=>write(line,934+i*49,31));
-  write('教 学 模 拟     /     未 对 外 发 送',1176,23,'#997657');
-  t.needsUpdate=true;
-  const m=transcript.material.map,ctx=m.image.getContext('2d');
-  ctx.fillStyle='#fff0cd';ctx.fillRect(0,0,800,467);
-  text(ctx,'初访记录   /   '+D.client,45,107,50,'#284841',600,true);
-  for(let y=141;y<461;y+=74){ctx.fillStyle='#dbcaa5';ctx.fillRect(45,y,704,2)}
-  text(ctx,D.headline,45,199,41);
-  const list=Array.from(book?.asked||[]);
-  text(ctx,list.length?cut(D.ask[list.at(-1)][0],18):D.note,45,272,37);
-  if(list.length)text(ctx,cut(D.ask[list.at(-1)][1],20),45,346,34);
-  text(ctx,'追问 '+list.length+' 项      /      '+D.meeting.slice(-5),382,423,29);
-  m.needsUpdate=true
- }
- function sync(model,k=''){
-  book=model;summary();
-  for(const id of ids){
-   inkBands[id].visible=!!book.refs[id];
-   if(!k||k===id)paint(id)
-  }
+  updateMap(interior,(p,w,h)=>{
+   p.fillStyle='#fff7e2';p.fillRect(0,0,w,h);
+   text(p,trim(data.report.source,12),68,142,59,'#24493f',700,true);
+   text(p,'我的工作底稿     /     已完成 '+(meta.size||0)+' 项',69,228,31,'#a35838');
+   for(let i=0;i<12;i++){
+    p.fillStyle='#dac9a9';p.fillRect(68,310+i*68,752,2)
+   }
+   const rows=data.report.lines.flatMap(x=>x.split('\n')).flatMap(v=>pageWidth(v,21));
+   if(!rows.length)rows.push('等你写下第一条记录。');
+   rows.slice(0,11).forEach((line,i)=>text(p,line,73,363+i*68,34,'#38534d'));
+   text(p,'ORBIT     /     仅供个人复盘',68,1176,24,'#997657')
+  });
+  updateMap(transcript,(p,w,h)=>{
+   p.fillStyle='#fff2d0';p.fillRect(0,0,w,h);
+   text(p,trim(data.client.source,16),47,89,41,'#27564b',600,true);
+   for(let i=0;i<4;i++){p.fillStyle='#d8c899';p.fillRect(48,129+i*76,706,2)}
+   const row=pageWidth(data.client.lines[0]||'',18);
+   row.slice(0,3).forEach((v,i)=>text(p,v,50,186+i*76,37));
+   text(p,'湾 畔 律 所     /     '+(meta.code||'轮岗'),434,428,27,'#906136')
+  });
   api?.wake()
  }
  for(const [k,a] of Object.entries(targets)){
@@ -110,18 +88,10 @@ window.dressDesk=function(J){
   a.home=g.position.clone();a.rot=g.rotation.y;
   a.shade=g.getObjectByName('Contact');
   if(a.shade){props.attach(a.shade);a.shadowHome=a.shade.position.clone();a.opacity=a.shade.material.opacity}
-  if(!ids.includes(k))continue;
-  a.print=g.getObjectByName('Printing');a.page=0;
-  a.pages=layout(D.evidence[ids.indexOf(k)],k==='chat',k==='bank');
-  paint(k)
+  if(ids.includes(k))a.print=g.getObjectByName('Printing')
  }
- summary();
+ sync(rotationPapers(RotationCore.fresh()));
  function page(k){const a=targets[k];return {index:a.page,count:a.pages.length}}
- function reveal(k,r){
-  const a=targets[k];
-  const index=a.pages.findIndex(rows=>rows.some(v=>v.i===r.start&&v.from<=r.from&&v.from+v.value.length>r.from));
-  if(index>=0&&index!==a.page){a.page=index;paint(k);api.wake()}
- }
  function flip(k,delta=1){
   const a=targets[k];if(!a?.pages||api.moving)return;
   const old=a.print,dir=delta>=0?1:-1;
@@ -170,7 +140,7 @@ window.dressDesk=function(J){
    if(held)dest.y+=modeHeight[k];
    if(k==='client'&&held)dest.z=-.263;
    if(spread){
-    if(i!==-1)dest.set(i?.264:-.254,a.home.y,.089);
+    if(i!==-1)dest.set(i?.186:-.168,a.home.y,.089);
     // The rounded back projects 3 mm below the pivot. Park entirely
     // beyond the stitched edge with a 1 mm gap over the wooden desk.
     else if(k==='report')dest.set(.976,.764,.123);
@@ -226,7 +196,7 @@ window.dressDesk=function(J){
    cover.rotation.z=lerp(from,open?3.115:0,open?ease((t-.41)/.59):ease(t/.44));
   }
  }
- J.bind=instance=>{api=instance;Object.assign(api,{sync,page,reveal,flip})};
+ J.bind=instance=>{api=instance;Object.assign(api,{sync,page,flip})};
  J.destroy=()=>api.cancel('page');
  return stage
 };

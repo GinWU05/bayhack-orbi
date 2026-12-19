@@ -4,6 +4,10 @@ import re, sys, base64, hashlib
 from cinema import LIST, catalog
 root=Path(__file__).resolve().parent.parent
 out=Path(sys.argv[1]) if len(sys.argv)>1 else root/'index.html'
+# Redirect the old root output argument so an earlier local shortcut cannot
+# recreate a second public entry. QA may still build into a separate folder.
+if out.parent.resolve() == root and out.suffix.lower() == '.html':
+    out=root/'index.html'
 # Never use the compiled page as a template: two builds must be byte-identical.
 page=(root/'src/index.template').read_text(encoding='utf8')
 if out.resolve() == (root/'src/index.template').resolve():

@@ -13,12 +13,21 @@ window.buildShore=function(J){
  // Only the sky dome mixes to a lower sunset horizon. Do not grade the
  // frame: paper, skin, enamel and UI remain lit by their actual sources.
  dome.material.onBeforeCompile=s=>{
-  s.uniforms.dusk=C.dusk;
-  s.fragmentShader='uniform float dusk;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+  s.uniforms.dusk=C.dusk;s.uniforms.midnight=C.night;s.uniforms.morning=C.dawn;
+  s.fragmentShader='uniform float dusk,midnight,morning;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
    float h=vMapUv.y;
    vec3 apricot=mix(vec3(1.,.529,.187),vec3(.932,.404,.392),smoothstep(.498,.557,h));
    vec3 night=mix(vec3(.164,.234,.469),vec3(.022,.066,.21),smoothstep(.61,.85,h));
    outgoingLight=mix(outgoingLight,mix(apricot,night,smoothstep(.523,.677,h)),dusk);
+   outgoingLight=mix(outgoingLight,vec3(1.,.672,.412),morning*.69*(1.-smoothstep(.49,.623,h)));
+   vec3 darkSky=mix(vec3(.075,.128,.296),vec3(.006,.012,.055),smoothstep(.48,.72,h));
+   vec2 glint=vMapUv*vec2(444.,222.);
+   float seed=fract(sin(dot(floor(glint),vec2(42.195,11.347)))*4375.22);
+   float star=step(.925,seed)*(1.-smoothstep(.01,.095,length(fract(glint)-vec2(.5))))*smoothstep(.5,.57,h);
+   float radius=length((vMapUv-vec2(.776,.582))*vec2(1.94,1.));
+   darkSky+=vec3(.81,.91,1.)*(.79*star+.207*exp(-radius*43.));
+   darkSky=mix(darkSky,vec3(1.,.879,.69),1.-smoothstep(.0127,.0133,radius));
+   outgoingLight=mix(outgoingLight,darkSky,midnight);
    #include <opaque_fragment>
   `)
  };
@@ -173,14 +182,14 @@ window.buildShore=function(J){
  const time={value:0},noise=C.speckle(128,159,218,6);
  noise.colorSpace=T.NoColorSpace;
  const waterMaterial=new T.ShaderMaterial({
-  uniforms:{phase:time,dusk:C.dusk,waves:{value:noise}},
+  uniforms:{phase:time,dusk:C.dusk,midnight:C.night,morning:C.dawn,waves:{value:noise}},
   vertexShader:`varying vec3 shoreP;
    void main(){
     shoreP=(modelMatrix*vec4(position,1.)).xyz;
     gl_Position=projectionMatrix*viewMatrix*vec4(shoreP,1.);
    }`,
   fragmentShader:`varying vec3 shoreP;
-  uniform float phase,dusk;
+  uniform float phase,dusk,midnight,morning;
   uniform sampler2D waves;
   void main(){
     vec2 p=shoreP.xz;
@@ -225,6 +234,12 @@ window.buildShore=function(J){
     vec3 orange=mix(vec3(.078,.162,.287),vec3(1.,.433,.196),
                      clamp((.357*west+.071)+west*glimmer*.78+.09*wave,0.,1.));
     col=mix(col,orange+.272*col,dusk);
+    col=mix(col,vec3(.66,.49,.27),morning*.26*(.8+.3*wave));
+    float silver=1.-smoothstep(.035,.26,abs(eye.x-.16+.11*wave));
+    vec3 city=vec3(.014,.043,.125)+vec3(.013,.045,.055)*wave+vec3(.41,.47,.64)*(glimmer*.61+lace*.42);
+    city+=vec3(.83,.74,.455)*silver*(.043+.41*glimmer+.25*max(.0,wave));
+    city+=vec3(.71,.324,.105)*smoothstep(.86,.99,sin(p.x*2.41+wave*.92))*(.06+glimmer*.65+.16*max(0.,wave));
+    col=mix(col,city,midnight);
     gl_FragColor=vec4(col,1.);
     #include <colorspace_fragment>
    }`});

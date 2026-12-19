@@ -70,9 +70,12 @@ window.buildHarbor=async function(J,pause){
  const hour=group('Hour_hand',clock),minute=group('Minute_hand',clock);
  box(hour,0,.067,.076,.023,.188,.012,ink);
  box(minute,0,.094,.081,.017,.245,.011,ink);
- let late=0;
+ let late=0,night=0,morning=0;
  function shiftTime(h,m){
-  late=T.MathUtils.smoothstep(h+m/60,16.25,18.33);
+  const time=h+m/60;
+  late=T.MathUtils.smoothstep(time,16.25,18.33);
+  night=time<6?1:T.MathUtils.smoothstep(time,18.23,19.78);
+  morning=1-T.MathUtils.smoothstep(time,6.68,10.25);
   tellHome(h,m);
   hour.rotation.z=-((h%12)+m/60)*PI/6;
   minute.rotation.z=-m*PI/30
@@ -353,17 +356,80 @@ window.buildHarbor=async function(J,pause){
   if(o.isMesh&&(o.name.startsWith('Weather_')||o.name.startsWith('Across_the_bay_')||o.name.startsWith('Side_headlands_')))
    eveningMaterials.set(o.material,o.name.startsWith('Weather_')?4:3)
  });
+ // Pools, lantern bloom and skyline windows belong to the world, not to a CSS camera filter.
+ const twilight=group('Lantern_hour',root);twilight.visible=false;
+ const midnight=[0x759ae0,0x7297ed,0x9883ad,0x344677,0x293567].map(c=>new T.Color(c));
+ const sunrise=[0xffcf89,0xfff1df,0xffd5b3,0xe6dada,0xffdbb4].map(c=>new T.Color(c));
+ const glints=tex(128,128,(p)=>{
+  const gr=p.createRadialGradient(64,64,1,64,64,64);
+  for(const [n,c] of [[0,'#ffffe5'],[.14,'#ffdb86a8'],[.43,'#ffad563e'],[1,'#ff9c3900']])gr.addColorStop(n,c);
+  p.fillStyle=gr;p.fillRect(0,0,128,128)
+ });
+ const shine=new T.SpriteMaterial({map:glints,blending:T.AdditiveBlending,transparent:true,depthWrite:false});
+ const spill=new T.MeshBasicMaterial({map:glints,transparent:true,depthWrite:false,blending:T.AdditiveBlending});
+ function luminous(x,y,z,scale,ground=false){
+  const bloom=new T.Sprite(shine);bloom.position.set(x,y,z);bloom.scale.set(scale,scale,1);
+  twilight.add(bloom);
+  if(ground){
+   const pool=mesh(twilight,new T.PlaneGeometry(5.7,5.7),spill,x,.017,z);
+   pool.rotation.x=-PI/2;pool.castShadow=pool.receiveShadow=false
+  }
+ }
+ for(const sign of [-1,1]){
+  luminous(sign*2.576,2.697,3.329,2.38,true);
+  luminous(sign*2.68,2.58,-6.75,2.08,true);
+  luminous(sign*3.41,2.58,9.62,2.05,true);
+  luminous(sign*6.84,2.483,.86,1.416,true)
+ }
+ const glows=[];
+ for(const color of ['#ffd790','#ffe8bf']){
+  const m=new T.MeshBasicMaterial({color,transparent:true,depthWrite:false});
+  glows.push(m)
+ }
+ const dots=group('Lights_across_the_water',twilight),jitter=C.seeded(1941);
+ for(let x=-32;x<=32;x+=.86){
+  const h=1+Math.floor(jitter()*7);
+  for(let y=0;y<h;y++){
+   if(jitter()<.49)continue;
+   const o=box(dots,x,1.9+.58*y,-37.8,.25,.118,.036,glows[jitter()<.3?1:0]);
+   o.castShadow=o.receiveShadow=false
+  }
+ }
+ // One instanced draw per colour instead of a pass for each distant window.
+ for(const m of glows){
+  const list=dots.children.filter(o=>o.material===m);
+  if(!list.length)continue;
+  const groupLights=new T.InstancedMesh(list[0].geometry,m,list.length);
+  list.forEach((o,i)=>{o.updateMatrix();groupLights.setMatrixAt(i,o.matrix);o.removeFromParent()});
+  dots.add(groupLights)
+ }
+ const officeLight=scene.getObjectByName('Lighting')?.children.find(o=>o.isPointLight);
+ const lampPosition=bulb.position.clone(),workPosition=officeLight?.position.clone();
  function lightStep(dt,still){
-  const goal=document.body.dataset.phase==='launch'?0:late;
-  if(C.dusk.value===goal)return false;
-  let t=still||!goal&&document.body.dataset.phase==='launch'?goal:T.MathUtils.lerp(C.dusk.value,goal,1-Math.exp(-4.7*dt));
-  if(Math.abs(goal-t)<.0015)t=goal;
-  C.dusk.value=t;
-  sun.color.lerpColors(noon[0],sunset[0],t);sun.intensity=2.77-.34*t;
-  day.color.lerpColors(noon[1],sunset[1],t);day.groundColor.lerpColors(noon[2],sunset[2],t);
-  day.intensity=2.22-.395*t;
-  for(const [m,i] of eveningMaterials)m.color.lerpColors(noon[i],sunset[i],t);
-  return t!==goal
+  const title=document.body.dataset.phase==='launch';
+  const goal=title?0:late,dark=title?0:night,warm=title?0:morning;
+  if(C.dusk.value===goal&&C.night.value===dark&&C.dawn.value===warm)return false;
+  function advance(u,to){
+   let t=still||title?to:T.MathUtils.lerp(u.value,to,1-Math.exp(-4.7*dt));
+   u.value=Math.abs(to-t)<.0015?to:t;return u.value
+  }
+  const t=advance(C.dusk,goal),n=advance(C.night,dark),a=advance(C.dawn,warm);
+  function tint(color,i){
+   color.lerpColors(noon[i],sunset[i],t).lerp(sunrise[i],a).lerp(midnight[i],n)
+  }
+  tint(sun.color,0);sun.intensity=(2.77-.34*t-.44*a)*(1-.87*n);
+  tint(day.color,1);tint(day.groundColor,2);day.intensity=2.22-.395*t-.12*a-.79*n;
+  for(const [m,i] of eveningMaterials)tint(m.color,i);
+  const on=Math.min(1,t*.29+n*.93);
+  twilight.visible=on>.01;shine.opacity=on*.55;spill.opacity=on*.57;
+  for(const m of glows)m.opacity=on*.91;
+  bulb.position.copy(lampPosition);bulb.position.x+=.39*n;bulb.position.z-=.36*n;
+  bulb.intensity=1.98+n*6.9;
+  if(officeLight){
+   officeLight.position.copy(workPosition);officeLight.position.z+=1.52*n;officeLight.position.x+=.14*n;
+   officeLight.intensity=1.12+n*6.88
+  }
+  return t!==goal||n!==dark||a!==warm
  }
  const path=createWayfinding({T,scene});
  let clockTime=0,last=0;

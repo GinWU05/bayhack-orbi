@@ -647,7 +647,7 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
  let modal = false;
 
  function block(on) {
-  if (on) modal = reading.open;
+  if (on) modal = !!reading?.open;
   if (modal) {
    for (let i = 0; i < hosts.length; i++) {
     if (on) reading.appendChild(hosts[i]);
@@ -998,7 +998,7 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
   block(false);
   resume();
   document.body.classList.remove('chatting');
-  $(modal && reading.open ? 'readingChat' : 'companion').focus({ preventScroll: true });
+  $(modal && reading?.open ? 'readingChat' : 'companion').focus({ preventScroll: true });
   modal = false;
   orbi.expression();
   orbi.clock();
@@ -1147,7 +1147,7 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
 
  function follow(n) {
   skip();
-  if (reading.open) reading.close();
+  if (reading?.open) reading.close();
   guide(n);
  }
 
@@ -1426,13 +1426,13 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
  };
 
  $('chatShade').onclick = skip;
- $('readingChat').onclick = toggle;
- reading.addEventListener('close', () => { if (modal) skip(); });
+ $('readingChat')?.addEventListener('click', toggle);
+ reading?.addEventListener('close', () => { if (modal) skip(); });
  $('companion').onclick = toggle;
  $('closeChat').onclick = skip;
 
  document.addEventListener('keydown', e => {
-  if (document.body.dataset.phase === 'launch' || document.body.dataset.phase === 'transition' || e.isComposing) return;
+  if ($('logbook')?.open || document.body.dataset.phase === 'launch' || document.body.dataset.phase === 'transition' || e.isComposing) return;
   if (e.code === 'Escape' && !panel.hidden) {
    e.preventDefault();
    e.stopImmediatePropagation();

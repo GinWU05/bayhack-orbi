@@ -61,9 +61,9 @@ window.createWalk=function({enter,canMove,onPose}){
   const label=area==='lobby'?'湾畔律所　/　会谈室':area==='study'?'我的家':z< -7.5?'望海栈桥':z< -3?'沿江步道':'湾畔街区';
   if(place.textContent!==label)place.textContent=label;
   let id='',text='';
-  if(area==='study'&&abs(x+6.84)<1.24&&z< -1.676&&z> -3.26){id='home';text=document.body.dataset.diary==='ready'?'窗边 · 见习手记':studio.offer.accepted?'查看手机 · 实习安排':'查看手机 · 实习邮件'}
-  else if(area==='lobby'&&abs(x-6.84)<1.266&&z< -.45&&z> -2.12){id='sit';text='入座 · 初访工作台'}
-  else if(area==='harbor'&&z< -10.33){id='pier';text='在海边和 Orbi 聊聊'}
+  if(area==='study'&&abs(x+6.84)<1.24&&z< -1.676&&z> -3.26){id='home';text='回到窗边书桌'}
+  else if(area==='lobby'&&abs(x-6.84)<1.266&&z< -.45&&z> -2.12){id='sit';text='入座 · 湾畔律所'}
+  else if(area==='harbor'&&z< -10.33){id='pier';text='和 Orbi 看海'}
   if(id!==nearby){nearby=id;near.textContent=id?'E　'+text:''}
   near.hidden=!nearby||!!travel;
   if(travel){

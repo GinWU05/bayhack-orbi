@@ -108,6 +108,10 @@ window.directStudio = async function(J,pause) {
       const free=Math.max(290,innerWidth*.943-width);
       f=Math.max(f,2*Math.atan2(.56*innerHeight,1.422*free)*180/Math.PI)
     }
+    if(id==='compare'){
+      const free=Math.max(290,innerWidth*.936-width);
+      f=Math.max(f,2*Math.atan2(.67*innerHeight,1.626*free)*180/Math.PI)
+    }
     if(id==='journal'){
       const squeeze=clamp((1.56-innerWidth/innerHeight)*2.8);
       l.x+=.028*squeeze;f+=6*squeeze
@@ -126,9 +130,8 @@ window.directStudio = async function(J,pause) {
       // the header and the chat control can project over its rounded ends.
       const depth=p.distanceTo(l)-.022;
       const left=innerWidth*(.5-mailShift)-.084*innerHeight/(2*depth*Math.tan(f*Math.PI/360));
-      const top=document.querySelector('header>span').getBoundingClientRect().bottom;
-      const chat=document.getElementById('companion').getBoundingClientRect();
-      const edge=Math.max(top,left<chat.right+5?innerHeight-chat.top:0)+6;
+      const top=document.getElementById('clockBand').getBoundingClientRect().bottom;
+      const edge=Math.max(top,innerHeight*.079)+9;
       const clear=Math.max(220,innerHeight-2*edge);
       f=Math.max(f,2*Math.atan2(.156*innerHeight,depth*clear)*180/Math.PI)
     }
@@ -182,7 +185,7 @@ window.directStudio = async function(J,pause) {
       if(key)document.getElementById('pin-'+key)?.classList.add('touch');
       J.hover?.(key,mode);
     }
-    const cursor=key?'pointer':enabled?'grab':'default',label=key==='lamp'?J.gestures.label('lobby')+' · F':key==='journal'?'翻开见习手记':key==='offer'?'查看手机邮件':key==='offer:details'?'查看邮件或安排':'';
+    const cursor=key?'pointer':enabled&&mode==='work'?'grab':'default',label=key==='lamp'?J.gestures.label('lobby')+' · F':key==='journal'?'翻开见习手记':key==='offer'?'查看手机消息':key==='offer:details'?'继续':key==='keys'?'带上钥匙去律所':window.paperName?.(key)||'';
     if(el.style.cursor!==cursor)el.style.cursor=cursor;
     if(el.title!==label)el.title=label;
   }
@@ -219,18 +222,19 @@ window.directStudio = async function(J,pause) {
     ray.setFromCamera(cursor.set(x/innerWidth*2-1,1-y/innerHeight*2),camera);
     if(mode==='dawn'||mode==='calling'||mode==='jobs'){
       const hit=ray.intersectObject(futurePhone,true).some(a=>a.object.name!=='Contact'&&a.object.visible);
+      if(!hit&&mode==='dawn'&&document.body.dataset.keys==='ready'&&api.keys?.visible&&ray.intersectObject(api.keys,true).length)return 'keys';
       if(!hit&&mode==='dawn'&&document.body.dataset.diary==='ready'&&
           ray.intersectObject(J.journal.lid,true).length)return 'journal';
       return hit?(mode==='jobs'?'offer:details':'offer'):''
     }
-    if((mode!=='compare'&&(!enabled||mode!=='work'))||active.has('camera'))return '';
+    if(!enabled||active.has('camera'))return '';
     const first=ray.intersectObjects(hits,false).find(a=>{
       let o=a.object;
       while(o){if(!o.visible)return false;o=o.parent}
       return true;
     });
     const k=first?.object.userData.pick;
-    if(mode==='work'&&!k)return J.hotspot?.(ray,mode)||'';
+    if(!k)return J.hotspot?.(ray,mode)||'';
     return mode==='compare'&&!config.keys?.includes(k)?'':k||'';
   }
   function stopDrag() {if(drag&&el.hasPointerCapture(drag.id))el.releasePointerCapture(drag.id);drag=null}
@@ -256,6 +260,7 @@ window.directStudio = async function(J,pause) {
     const key=pick(e.clientX,e.clientY);setHover(key);
     if(d.moved||!key||d.key!==key||Math.hypot(e.clientX-d.x,e.clientY-d.y)>6)return;
     if(key==='lamp')J.gestures.trigger('lobby');
+    else if(key==='keys')window.takeKeys?.();
     else if(key==='journal')window.openJournal?.();
     else if(key==='offer')window.chooseJob?.(0);
     else if(key==='offer:details')window.offerDetails?.();
