@@ -125,19 +125,23 @@ window.createOfferPhone=function({T,C,sill,group,box,tex,mesh,cyl,surface,shadow
  // The mint case, buttons and speaker holes travel together. The notification,
  // transparent contact and cut-out screen still own their original UVs and poses.
  batchStatic(T,phone);
- function message(data,opened=false){
-  if(mail.id!==data.id){
+ function message(data,opened=false,arriving=false){
+  if(mail.id!==data.id||mail.body!==data.body){
    mail=data;signal=0;last='';
    p.clearRect(0,0,W,H);notice();
    const ctx=slip.image.getContext('2d');ctx.clearRect(0,0,W,384);ctx.drawImage(display.image,0,816,W,384,0,0,W,384);
    slip.needsUpdate=true
   }
+  if(!opened&&(read||arriving))signal=0;
   read=opened;paint()
  }
  function locked(){mode='lock';paint()}
  function signalNow(){
   if(read||signal)return;
-  signal=performance.now();window.bayTone?.(false)
+  if(document.body.dataset.phase!=='shift'||document.hidden||
+     document.body.classList.contains('chatting')||document.getElementById('logbook')?.open||document.getElementById('openingRoom')?.open)return;
+  signal=performance.now();
+  if(mail.id==='offer')window.offerDing?.();else window.bayTone?.(false)
  }
  function update(now,view,still){
   const atDesk=view==='dawn'||view==='study'&&window.studio?.camera.position.z< -1.45;
@@ -152,13 +156,19 @@ window.createOfferPhone=function({T,C,sill,group,box,tex,mesh,cyl,surface,shadow
   if(glow.visible){
    const t=Math.max(0,(now-signal)*.001);
    glow.material.opacity=still?.38:.264+.159*Math.cos(t*4.7)+.31*Math.max(0,1-t*1.2)
+   if(!window.studio?.moving&&view==='dawn'){
+    const tremor=still?0:Math.max(0,1-t/.64)*Math.sin(95*t);
+    phone.position.x=-.445+.0036*tremor;
+    phone.rotation.y=.32+.024*tremor
+   }
   }
  }
  function stage(id){
   const on=id==='jobs';
   if(on){mode='mail';read=true;paint()}else locked();
-  const a=phone.position.clone(),b=on?new T.Vector3(-.231,.991,.253):new T.Vector3(-.445,.737,.159);
-  const q=phone.quaternion.clone(),to=new T.Quaternion().setFromEuler(on?new T.Euler(1,-.11,0,'YXZ'):new T.Euler(0,.32,0,'YXZ'));
+  // Lift away from the torso, over the free strip to the left of the diary.
+  const a=phone.position.clone(),b=on?new T.Vector3(-.309,1.085,.076):new T.Vector3(-.445,.737,.159);
+  const q=phone.quaternion.clone(),to=new T.Quaternion().setFromEuler(on?new T.Euler(1.032,-.097,0,'YXZ'):new T.Euler(0,.32,0,'YXZ'));
   const arc=Math.min(.046,a.distanceTo(b)*.162);
   return s=>{
    phone.position.lerpVectors(a,b,s);phone.position.y+=Math.sin(PI*s)*arc;

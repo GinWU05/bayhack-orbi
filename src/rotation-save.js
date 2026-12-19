@@ -2,65 +2,75 @@
 window.RotationSave=(()=>{
  const R=RotationCore,version=ROTATION_TEXT.sources.map(a=>a.slice(0,8)).join('-')+'-1';
  const key='orbit.rotation.'+version;
- const allowed=['morning','mail','outbound','desk','play','leave','homebound','night','call','reflect','journal'];
+ const allowed=['morning','mail','outbound','desk','play','leave','homebound','night','reflect','journal'];
  const slots=['work','chat','client','bank','contract','report','compare'];
  const text=(v,l=600)=>typeof v==='string'?v.slice(0,l):'';
+ const list=a=>Array.isArray(a)?a:[];
  function clean(a,id){
-  const v=R.blank(),n=R.count(id);
-  if(!a||!Array.isArray(a.keys))return v;
-  v.keys=[...R.letters.slice(0,n)].filter(k=>a.keys.includes(k)).slice(0,R.multi.has(id)?n:1);
-  if(R.matrix.has(id)&&Array.isArray(a.rows)){
-   v.rows=a.rows.slice(0,4).map(x=>Number.isInteger(x)&&x>=0&&x<(id==='M13'?2:4)?x:null)
-  }
-  if(id==='M09'&&Array.isArray(a.edits))v.edits=a.edits.slice(0,8).map(x=>typeof x==='string'?text(x,220):null);
-  for(const k of ['will','cost'])if(Number.isInteger(a[k])&&a[k]>=1&&a[k]<=5)v[k]=a[k];
-  for(const k of ['note','extra','memo'])v[k]=text(a[k]);
-  v.hints=Number.isSafeInteger(a.hints)?Math.max(0,Math.min(100,a.hints)):0;
-  v.diff=id==='M18'&&a.diff===true;
-  if(Array.isArray(a.seen))v.seen=[...new Set(a.seen.filter(x=>['client','chat','contract','bank','report'].includes(x)))];
-  if(Array.isArray(a.clips))v.clips=a.clips.map(x=>text(x,320)).filter(Boolean).slice(0,12);
-  return v
+  const d=R.blank();if(!a||typeof a!=='object')return d;
+  if(Array.isArray(a.keys)&&R.complete(id,a))d.keys=a.keys.slice();
+  d.elapsed=Number.isInteger(a.elapsed)?Math.max(0,Math.min(3600000,a.elapsed)):0;
+  d.extra=text(a.extra);d.seen=[...new Set(list(a.seen).filter(k=>slots.includes(k)))];
+  d.clips=list(a.clips).slice(0,12).map(x=>text(x,320)).filter(Boolean);
+  if(id.startsWith('M'))d.feel=d.feel.map((_,i)=>[0,1,2].includes(a.feel?.[i])?a.feel[i]:null);
+  return d
  }
  function restore(q){
-  if(!q||!allowed.includes(q.stage)||!Array.isArray(q.path)||q.path.length>20)return null;
-  const s=R.fresh();
-  if(!q.track){
-   if(!['morning','mail','outbound','desk'].includes(q.stage)||q.path.length||q.id)return null;
-   s.stage=q.stage
-  }else{
-   s.stage='desk';
-   if(!R.start(s,q.track))return null;
-   for(const rec of q.path){
-    if(rec?.id!==s.id||s.id==='END')return null;
-    if(s.stage==='leave'&&s.id==='L18')s.stage='play';
-    s.draft=clean(rec.answer,s.id);s.first=clean(rec.first,s.id);
-    if(!R.complete(s.id,s.first))s.first=structuredClone(s.draft);
-    s.mode='echo';if(!R.advance(s))return null
+  if(!q||!allowed.includes(q.stage))return null;
+  const s=R.fresh();s.stage=q.stage;
+  if(['L','M'].includes(q.clockTrack))s.clockTrack=q.clockTrack;
+  if(!['morning','mail','outbound','desk'].includes(s.stage)){
+   if(!['L','M'].includes(q.track)||!Array.isArray(q.path)||q.path.length>8)return null;
+   s.track=q.track;
+   const ids=R.order(s);
+   if(s.stage==='play'?!ids.includes(q.id):q.id!=='END')return null;
+   s.id=q.id;
+   for(const r of q.path){
+    if(!r||!ids.includes(r.id)||r.id<=(s.path.at(-1)?.id||'')||s.id!=='END'&&r.id>=s.id)return null;
+    const answer=clean(r.answer,r.id);if(!R.complete(r.id,answer))return null;
+    s.path.push({id:r.id,answer,first:structuredClone(answer)})
    }
-   if(q.id!==s.id)return null;
-   if(s.stage==='leave'){
-    if(!['leave','homebound','night',...(s.track==='L'?['play']:['call','reflect','journal'])].includes(q.stage))return null
-   }else if(s.stage==='reflect'){
-    if(!['reflect','journal'].includes(q.stage))return null
-   }else if(q.stage!=='play')return null;
-   s.stage=q.stage;
+   s.gaps=R.skipped(s);
    if(s.stage==='play'){
     s.draft=clean(q.draft,s.id);
-    if(q.first){
-     const proposal=clean(q.first,s.id);
-     if(R.complete(s.id,proposal))s.first=proposal
-    }
-    s.mode=q.mode==='echo'&&R.complete(s.id,s.draft)&&s.first?'echo':
-      q.mode==='write'&&ROTATION_TEXT.cases[s.id].prompt?'write':'task'
+    if(q.mode==='echo'&&R.complete(s.id,s.draft)){
+     s.mode='echo';s.first=structuredClone(s.draft)
+    }else if(q.mode==='brief'&&s.id===ids[0])s.mode='brief';
+    else s.draft.keys=[]
    }
   }
-  for(const k of ['followUp','reply','postscript','reflection','tiring','support'])s[k]=text(q[k]);
-  if(['journal','reflect'].includes(s.stage)&&Number.isInteger(q.again)&&q.again>=0&&q.again<5)s.again=q.again;
-  const roaming=!['journal','reflect','call'].includes(s.stage)&&!(s.stage==='play'&&ROTATION.scenes[s.id]?.set==='home');
-  s.walk=['outbound','homebound'].includes(s.stage)||(q.walk===true&&roaming);
+  if(['journal','reflect'].includes(s.stage)){
+   if(s.track==='L'){
+    for(const [,,,,,key] of ROTATION_TEXT.survey){
+     const n=q.survey?.[key];if([1,2,3,4,5].includes(n))s.survey[key]=n
+    }
+    for(const key of ['anchor_favorite','anchor_drain']){
+     const raw=q.survey?.[key];
+     if(typeof raw==='string'&&/^S[1-8]$/.test(raw)&&R.choice(s,'L0'+raw[1]))s.survey[key]=raw
+    }
+    s.survey.self_note=text(q.survey?.self_note)
+   }else{
+    for(const {id,power} of R.questions(s)){
+     s.replies[id]=text(q.replies?.[id]);
+     if(q.confirm?.[power]===true)s.confirm[power]=true
+    }
+   }
+   s.letterId=typeof q.letterId==='string'&&/^[a-z0-9-]{8,64}$/.test(q.letterId)?q.letterId:'';
+   s.visitOffset=Number.isSafeInteger(q.visitOffset)&&q.visitOffset>0&&q.visitOffset<1000000?q.visitOffset:0;
+   s.visits=list(q.visits).slice(-24).flatMap(v=>{
+    if(!v||!/^\d{4}-\d{2}-\d{2}$/.test(text(v.date,20))||!text(v.text)||!text(v.action)||!text(v.advice))return [];
+    return [{date:v.date,text:text(v.text),action:text(v.action,180),advice:text(v.advice,800)}]
+   })
+   if(s.visits.length!==24)s.visitOffset=0
+  }
+  if(s.stage==='journal'&&['movie','letter'].includes(q.post))s.post=q.post;
+  // Free movement is a pause over any scene, including a draft or a night call.
+  s.walk=['outbound','homebound'].includes(s.stage)||q.walk===true;
+  s.free=s.walk&&(q.free===true||!['outbound','homebound'].includes(s.stage));
+  if(s.walk)s.post='';
   s.pose=q.pose&&['x','z','yaw','pitch'].every(k=>Number.isFinite(q.pose[k]))?
    {x:q.pose.x,z:q.pose.z,yaw:q.pose.yaw,pitch:q.pose.pitch}:null;
-  if(s.stage==='play'&&ROTATION.scenes[s.id].set!=='home'&&slots.includes(q.view))s.view=q.view;
+  if(s.stage==='play'&&s.mode!=='brief'&&slots.includes(q.view))s.view=q.view;
   if(s.stage==='desk'&&q.view==='work')s.view=q.view;
   s.stop=!!q.stop;
   return s
@@ -92,9 +102,10 @@ window.RotationSave=(()=>{
   function flush(){
    clearTimeout(task);task=0;
    if(!current)return;
-   const data=JSON.stringify({version,stamp:Date.now(),s:current});
-   cache=data;
-   const a=put(mem,key,data),b=flag&&put(disk,key,data);
+   const stamp=Date.now(),data=JSON.stringify({version,stamp,s:current});
+   // The report shelf has separate consent; long-lived game saves must not duplicate its conversation.
+   cache=JSON.stringify({version,stamp,s:{...current,visits:[],visitOffset:0}});
+   const a=put(mem,key,data),b=flag&&put(disk,key,cache);
    if((!a&&!b||flag&&!b)&&!failed){failed=true;warn('浏览器无法保存最新进度。请在本页继续并下载手记。')}
    return a||b
   }

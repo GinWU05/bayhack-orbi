@@ -37,10 +37,10 @@ def exercise(p, url, dest):
     p.add_init_script("""window.eventsSeen=[];
       addEventListener('trial:game',e=>eventsSeen.push(e.detail));
       document.addEventListener('DOMContentLoaded',()=>{
-        if(window.name!=='started'&&document.getElementById('playNow')){
+        if(window.name!=='started'&&document.getElementById('quickStart')){
           window.name='started';
           window.early=!window.walker;
-          document.getElementById('playNow').click()
+          document.getElementById('quickStart').click()
         }
       },{once:true})""")
     p.goto(url)
@@ -136,7 +136,7 @@ def exercise(p, url, dest):
     assert abs(start['yaw']-now['yaw'])>.04
     click('#returnBay')
     assert state()['stop'] and state()['walk'] and state()['pose']==now
-    click('#playNow')
+    click('#quickStart')
     assert '重新开始' in action('#logbook').inner_text()
     click('close')
     click('#continueStart')
@@ -163,6 +163,7 @@ def exercise(p, url, dest):
     pick('contract')
     stage('play')
     assert match('[data-node=L01][data-track=L]')
+    click('brief')
     sample('meeting')
     assert p.evaluate('eventsSeen.filter(e=>e.type==="scene.enter").length')==1
     ok('two physical team folders and exactly one entry event')
@@ -191,16 +192,17 @@ def exercise(p, url, dest):
     ok('raycast five real objects, wheel, restore transforms, pin and Escape')
     click('pick:A')
     click('next')
-    assert match('[data-node=L02][data-mode=write]')
-    action('[name=note]').fill('WASD 原话 <span> & 试写。')
+    assert match('[data-node=L02][data-mode=task]')
+    click('open:report')
+    action('[name=extra]').fill('WASD 原话 <span> & 试写。')
     p.keyboard.type(' wasd 123')
     assert match('[data-phase=shift]')
     click('open:compare')
     frame('contractPair')
     selected=p.evaluate("""()=>{
       const node=document.querySelector('[data-line="contract:0"]').firstChild;
-      const start=node.textContent.indexOf('双方');
-      const r=document.createRange();r.setStart(node,start);r.setEnd(node,start+6);
+      const start=Math.min(1,Math.max(0,node.length-6));
+      const r=document.createRange();r.setStart(node,start);r.setEnd(node,Math.min(node.length,start+6));
       getSelection().removeAllRanges();getSelection().addRange(r);
       return getSelection().toString()
     }""")
@@ -209,16 +211,19 @@ def exercise(p, url, dest):
     click('open:report')
     assert selected and state()['draft']['clips'][0].endswith('：'+selected),state()['draft']
     click('unclip:1')
+    assert 'wasd 123' in action('[name=extra]').input_value()
     action('[name=extra]').fill('核对来源，<img src=x> 不执行')
     click('back')
     assert len(state()['draft']['clips'])==1
     p.keyboard.press('s')
     stage('play')
     assert p.evaluate('walker.active&& !walker.guiding')
-    click('jump')
+    assert p.locator('#leave').inner_text()=='回到工作'
+    click('#leave')
     assert not p.evaluate('walker.active')
-    assert 'wasd 123' in action('[name=note]').input_value()
-    click('note')
+    click('open:report')
+    assert '核对来源' in action('[name=extra]').input_value()
+    click('back')
     click('pick:B')
     click('next')
     click('history')
@@ -253,8 +258,8 @@ def exercise(p, url, dest):
     assert p.evaluate('localStorage.getItem(RotationSave.key+".keep")==="1"')
     assert p.evaluate('JSON.parse(localStorage.getItem(RotationSave.key)).s.draft.extra')=='恢复后保留原稿'
     p.reload()
-    p.wait_for_function('!!window.walker',timeout=80000)
     click('#continueStart')
+    stage('play')
     assert state()['id']=='L03' and state()['draft']['extra']=='恢复后保留原稿'
     click('#tips')
     action('#retain').uncheck()
@@ -262,7 +267,7 @@ def exercise(p, url, dest):
     assert p.evaluate('!localStorage.getItem(RotationSave.key)&&!localStorage.getItem(RotationSave.key+".keep")')
     ok('WebGL loss/recovery, opt in/out, reload and resume')
     click('#returnBay')
-    click('#playNow')
+    click('#quickStart')
     click('new')
     stage('morning')
     p.keyboard.down('s')
@@ -278,26 +283,35 @@ def exercise(p, url, dest):
     click('open:work')
     pick('bank')
     assert match('[data-node=M01][data-track=M]')
+    assert action('#homeTime').inner_text()=='09:00'
+    p.keyboard.press('t')
+    assert not p.locator('#dayLine [data-action^="timeline:"]').count()
+    click('seek:M:M04')
+    assert match('[data-node=M04][data-track=M]')
+    assert action('#homeTime').inner_text()=='13:30'
+    p.keyboard.press('t')
+    click('seek:M:M01')
+    assert match('[data-node=M01][data-track=M]')
     for w,h in [(1024,768),(1280,720),(1920,1080),(1440,900)]:
         resize(w,h)
-        layout('car-'+str(w))
-    click('pick:D')
+        layout('lab-'+str(w))
+    click('pick:C')
+    assert match('[data-mode=echo]')
+    click('pulse:2:2')
+    click('pulse:2:2')
+    assert action('pulse:2:2').get_attribute('aria-pressed')=='false'
+    click('pulse:2:1')
     click('next')
-    click('toggle:A')
-    click('submit')
-    click('retry')
-    click('toggle:B')
-    click('submit')
-    click('next')
-    assert match('[data-node=M03]')
+    assert match('[data-node=M02]')
+    assert state()['path'][0]['answer']['feel']==[None,None,1,None,None]
     resize(1280,720)
-    layout('multi')
-    click('#showMore')
-    assert p.evaluate('document.getElementById("drawer").scrollTop>0')
-    click('toggle:H')
-    click('open:report')
+    layout('followup')
+    click('open:compare')
+    tick()
+    if action('#showMore').is_visible():
+        click('#showMore')
+        assert p.evaluate('document.getElementById("drawer").scrollTop>0')
     click('back')
-    assert action('toggle:H').get_attribute('aria-pressed')=='true'
     click('#tips')
     frame('help')
     click('close')
@@ -305,15 +319,14 @@ def exercise(p, url, dest):
     click('#still')
     sample('lab')
     assert p.evaluate('studio.cast.cast').count('许工')==1
-    ok('manual WASD, motion switch, second physical folder, resize, retry, more and multi-select')
+    ok('manual WASD, motion switch, second physical folder, resize, skippable feelings and comparison')
     result['events']=p.evaluate('eventsSeen')
     # A blocked store must warn, but must not block the local workday.
     p.add_init_script("""for(const k of ['localStorage','sessionStorage']){
       Object.defineProperty(window,k,{get(){throw new DOMException('blocked','SecurityError')}})
     }""")
     p.reload()
-    p.wait_for_function('!!window.walker',timeout=80000)
-    click('#playNow')
+    click('#quickStart')
     stage('morning')
     assert '无法保存' in action('#toast').inner_text()
     click('#still')
@@ -332,7 +345,7 @@ def exercise(p, url, dest):
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('--name',default='interactive')
-    parser.add_argument('--entry',default='index.html',choices=['index.html'])
+    parser.add_argument('--entry',default='index.html',choices=['index.html','PLAY.html','../PLAY.html','.qa-local/pair-1219/game.html'])
     parser.add_argument('--channel',default='chrome',choices=['chrome','msedge'])
     opt=parser.parse_args()
     assert opt.name.isidentifier()

@@ -3,7 +3,7 @@
 window.createReels=function(catalog,config,container,wake){
  const declared=new Set(catalog.present),failed=new Set(),causes=new Map(),clips=new Map(),transient=new Map();
  let queue=[],mode='off',slot=null,active=null,visible=null,story=0,previous=0;
- let paused=false,muted=false,wait=0,gettingFrame=false;
+ let paused=false,suspended=false,muted=false,wait=0,gettingFrame=false;
  const cap=(x,a,b)=>Math.max(a,Math.min(x,b));
  const has=id=>(declared.has(id)||transient.has(id))&&!failed.has(id);
  function assemble(){
@@ -18,7 +18,7 @@ window.createReels=function(catalog,config,container,wake){
  }
  function stop(c){
   if(!c)return;
-  c.v.pause();
+  c.v.autoplay=false;c.v.pause();
   if(c.frameId!=null)c.v.cancelVideoFrameCallback(c.frameId);
   c.frameId=null
  }
@@ -51,7 +51,10 @@ window.createReels=function(catalog,config,container,wake){
   v.muted=true;v.defaultMuted=true;v.playsInline=true;v.preload='auto';v.disablePictureInPicture=true;
   v.setAttribute('aria-hidden','true');v.tabIndex=-1;
   const title=shot===config.title;
-  if(title)v.className='standby';
+  if(title){
+   v.className='standby';v.loop=true;
+   v.autoplay=!paused&&!suspended&&!document.hidden;
+  }
   v.onerror=()=>failedClip(c,'decode');
   v.onloadedmetadata=()=>{
    const trim=shot.id==='V04b'&&!shot.in&&!transient.has('V04b')?cap(catalog.seam||0,0,.25):0;
@@ -60,10 +63,11 @@ window.createReels=function(catalog,config,container,wake){
    c.rate=title?1:(c.end-c.start)/(shot.to-shot.from);
    if(c.rate<.25||c.rate>4)return failedClip(c,'duration');
    v.playbackRate=c.rate;c.meta=true;
-   if(title&&c.start===0&&c.end===v.duration)v.loop=true;
+   if(title)v.loop=c.start===0&&c.end===v.duration;
    arm(c);wake()
   };
-  v.onloadeddata=v.onseeked=wake;
+  v.onloadeddata=()=>{if(title&&active===c){show(c);play(c)}wake()};
+  v.onseeked=wake;
   if(title)v.oncanplay=wake;
   clips.set(shot.id,c);container.appendChild(v);
   if(title&&catalog.standby&&!transient.has(shot.id))c.localURL=URL.createObjectURL(catalog.standby);
@@ -81,7 +85,7 @@ window.createReels=function(catalog,config,container,wake){
   })
  }
  function play(c){
-  if(!ready(c)||c.retired||paused||document.hidden)return;
+  if(!ready(c)||c.retired||paused||suspended||document.hidden)return;
   const v=c.v;
   v.muted=mode==='title'||muted||c.forceMuted;
   if(mode!=='title')follow(c);
@@ -133,7 +137,7 @@ window.createReels=function(catalog,config,container,wake){
   change(at(story),story);wake()
  }
  function suspend(on){
-  previous=0;
+  suspended=!!on;previous=0;
   if(on)stop(active);else if(!paused){if(active)play(active);wake()}
  }
  function tick(now){
@@ -163,7 +167,7 @@ window.createReels=function(catalog,config,container,wake){
   if(mode==='story'&&story>=slot.to&&story<config.duration)change(at(story),story)
  }
  function leave(){
-  mode='off';active=slot=null;gettingFrame=paused=false;
+  mode='off';active=slot=null;gettingFrame=paused=suspended=false;
   for(const c of clips.values())release(c)
  }
  function accept(files){

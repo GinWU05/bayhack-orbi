@@ -21,7 +21,10 @@ def main():
     if not required <= names:
         bad.extend(sorted(required - names))
     for file in ROOT.iterdir():
-        if file.suffix.lower() == '.html' and file.name != 'index.html':
+        if file.name=='PLAY.html':
+            if file.read_bytes() != (ROOT/'index.html').read_bytes():
+                bad.append('PLAY.html is stale: run python tools/standalone.py')
+        elif file.suffix.lower() == '.html' and file.name != 'index.html':
             bad.append('unexpected HTML: ' + file.name)
     if bad:
         raise SystemExit('Missing or changed files:\n' + '\n'.join(bad))

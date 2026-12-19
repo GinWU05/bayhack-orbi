@@ -45,7 +45,6 @@ window.createWalk=function({enter,canMove,onPose}){
   const site=z<.42&&z> -5.4&&abs(abs(x)-6.84)<3.06?x<0?'study':'lobby':'harbor';
   if(area!==site){
    area=site;
-   orbi.wear(site==='lobby'?'lawyer':site==='study'?'jobseeker':'');
    chime(site==='harbor'?493:697)
   }
   studio.walk(area,x,1.58+rise,z,yaw,pitch);
@@ -63,7 +62,8 @@ window.createWalk=function({enter,canMove,onPose}){
   let id='',text='';
   if(area==='study'&&abs(x+6.84)<1.24&&z< -1.676&&z> -3.26){id='home';text='回到窗边书桌'}
   else if(area==='lobby'&&abs(x-6.84)<1.266&&z< -.45&&z> -2.12){id='sit';text='入座 · 湾畔律所'}
-  else if(area==='harbor'&&z< -10.33){id='pier';text='和 Orbi 看海'}
+  else if(area==='harbor'&&z< -10.33){id='pier';text='和小饼看海'}
+  if(document.body.classList.contains('exploring')&&id==='home'&&document.body.dataset.stage==='play')id='';
   if(id!==nearby){nearby=id;near.textContent=id?'E　'+text:''}
   near.hidden=!nearby||!!travel;
   if(travel){
@@ -74,7 +74,7 @@ window.createWalk=function({enter,canMove,onPose}){
    }
    if(m!==travel.distance){
     travel.distance=m;
-    route.textContent='跟着 Orbi 去'+g[2]+'　·　'+m+' 米　　取消 ×'
+    route.textContent='跟着小饼去'+g[2]+'　·　'+m+' 米　　取消 ×'
    }
   }
  }
@@ -245,7 +245,7 @@ window.createWalk=function({enter,canMove,onPose}){
   if(e.code==='KeyE'){e.preventDefault();use()}
   if(e.code==='KeyF'&&!travel)gesture();
   if(e.code==='Space'){e.preventDefault();orbi.react(false,false)}
-  if(/^Digit[1-4]$/.test(e.code))guide(+e.code.slice(-1));
+  if(/^Digit[1-4]$/.test(e.code))(document.body.classList.contains('exploring')?teleport:guide)(+e.code.slice(-1));
   if(e.code==='Escape'&&travel){cancel();stop();update()}
  });
  document.addEventListener('keyup',e=>keys.delete(e.code));
@@ -272,15 +272,23 @@ window.createWalk=function({enter,canMove,onPose}){
  });
  $('stage').addEventListener('pointercancel',stop);
  near.onclick=use;
- for(const b of document.querySelectorAll('[data-zone]'))b.onclick=()=>guide(+b.dataset.zone);
+ for(const b of document.querySelectorAll('[data-zone]'))b.onclick=()=>{
+  const n=+b.dataset.zone;
+  if(document.body.classList.contains('exploring'))teleport(n);else guide(n)
+ };
  function valid(q){
   return q&&[q.x,q.z,q.yaw,q.pitch].every(Number.isFinite)&&abs(q.pitch)<=1.242&&abs(q.yaw)<1e6&&field.can(q.x,q.z,false)
+ }
+ function teleport(n){
+  if(!active||!spots[n-1])return;
+  const [x,z,,pitch]=spots[n-1];
+  cancel();stop();relocate({x,z,yaw:0,pitch});update()
  }
  function relocate(q){
   const {x,z,yaw,pitch}=valid(q)?q:{x:0,z:10.35,yaw:0,pitch:.105};
   Object.assign(point,{x,z,yaw,pitch});along=false;freeLook=!!q;
   marked=travelled=0;$('walkHelp').hidden=!!q
  }
- return {show,leave,stop,resume,guide,update,ahead,valid,relocate,rebind:()=>{field=makeFootpaths(studio.barriers,studio.doors)},
+ return {show,leave,stop,resume,place:teleport,guide,update,ahead,valid,relocate,rebind:()=>{field=makeFootpaths(studio.barriers,studio.doors)},
   get pose(){return point},get nearby(){return nearby},get area(){return area},get active(){return active},get guiding(){return !!travel}}
 };

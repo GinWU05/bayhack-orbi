@@ -468,7 +468,8 @@ window.createMossVoiceClient = function (callbacks = {}) {
    this.silentGain = this.ctx.createGain();
    this.silentGain.gain.value = 0;
 
-   if (this.ctx.audioWorklet) {
+   // A file: page has an opaque origin. Chromium rejects blob:null worklets there.
+   if (this.ctx.audioWorklet && location.protocol !== 'file:') {
     const blob = new Blob([WORKLET_CODE], { type: 'application/javascript' });
     this.workletUrl = URL.createObjectURL(blob);
     await this.ctx.audioWorklet.addModule(this.workletUrl);
@@ -589,7 +590,7 @@ window.createMossVoiceClient = function (callbacks = {}) {
 
   if (state.reconnectAttempt >= BACKOFF_MS.length) {
    setConnState('error');
-   setVoiceState('error', isRateLimit ? 'MOSS 并发已满（HTTP 429），请稍后重试' : '多次重连失败，请检查后端服务或网络');
+   setVoiceState('error', isRateLimit ? '语音通道忙（HTTP 429），请稍后重试' : '多次重连失败，请检查后端服务或网络');
    emit('onAlert', {
     message: `${reasonMessage || '连接中断'}（已重试 ${state.reconnectAttempt} 次）`,
     warn: false,
@@ -604,7 +605,7 @@ window.createMossVoiceClient = function (callbacks = {}) {
   setVoiceState(
    'reconnecting',
    isRateLimit
-    ? `MOSS 限流（429），${(delay / 1000).toFixed(0)} 秒后第 ${state.reconnectAttempt} 次重试…`
+    ? `语音通道繁忙（429），${(delay / 1000).toFixed(0)} 秒后第 ${state.reconnectAttempt} 次重试…`
     : `第 ${state.reconnectAttempt} 次重连将在 ${(delay / 1000).toFixed(0)} 秒后开始…`
   );
   emit('onAlert', {
@@ -654,7 +655,7 @@ window.createMossVoiceClient = function (callbacks = {}) {
     }
     startHeartbeat();
     if (!state.callStartMs) state.callStartMs = Date.now();
-    emit('onSystemNote', data.resumed ? '网络已恢复，原语音会话已继续。' : '实时语音已接通，直接开口就能和 Orbi 聊。');
+    emit('onSystemNote', data.resumed ? '网络已恢复，原语音会话已继续。' : '实时语音已接通，直接开口就能和小饼聊。');
     emit('onReady', data);
     break;
 
@@ -880,11 +881,11 @@ window.createMossVoiceClient = function (callbacks = {}) {
    case 'error': {
     const errObj = data.error || {};
     const codeStr = String(errObj.code || 'error');
-    const errText = String(errObj.message || 'MOSS Live 协议错误');
+    const errText = String(errObj.message || '语音连接错误');
     const is429 = codeStr.includes('429') || /429|rate.?limit|too many|并发/i.test(errText);
     emit('onAlert', {
      message: is429
-      ? `MOSS 服务限流或并发已满（HTTP 429）：${errText}`
+      ? `语音服务繁忙（HTTP 429）：${errText}`
       : `协议提示（${codeStr}）：${errText}`,
      warn: !is429,
      showReconnect: is429,
@@ -1094,7 +1095,7 @@ window.createMossVoiceClient = function (callbacks = {}) {
   return true;
  }
 
- function sendText(text) {
+ function sendText(text,interview=false) {
   const clean = String(text || '').trim();
   if (!clean || !state.callActive || !state.bridgeReady) return false;
   sendJson({
@@ -1105,7 +1106,9 @@ window.createMossVoiceClient = function (callbacks = {}) {
    action: 'response.create',
    event_id: 'txt_' + Date.now(),
    response: {
-    instructions: '请紧扣用户刚发来的文字消息，严格按第一阶段 10 题偏好小访谈规则回应：若已作答则轻快接住并换行按「Q题号：……？ / A：…… / B：…… / C：……」（Q与A、B、C各自单起一行）格式进入下一题；若跑偏或模糊则温柔拉回当前题并按同样换行格式复述三个选项；若 Q10 已结束则只回复固定收尾提示。',
+    instructions: interview
+     ? '请根据第一阶段十题偏好小访谈的进度回应。收到明确选择后自然进入下一题，模糊时复述当题三个选项，Q10 完成后说出固定收尾提示。'
+     : '你是小饼，请紧扣用户刚发来的文字消息，用简短的口语回复，只问一个核心问题。',
     interrupt: true,
    },
   });

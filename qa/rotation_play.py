@@ -4,28 +4,37 @@ from desktop import desktop, device, stats, snap, save, readback, Path, json, RO
 
 # Test expectations only. These are not loaded by either game entry.
 PATHS = {
- 'E1': dict(L11='A'),
- 'E2': dict(L11='B'),
- 'E3': dict(L11='C',L17='B'),
- 'E4': dict(L07='B',L11='C',L13='B',L17='B'),
- 'E5': dict(L07='B',L11='C',L17='B'),
- 'E6': dict(L11='C',L17='A'),
- 'M': dict(M02='ABCF',M03='ABCDEH',M04='C',M05='B',M06='B',M09='ABD',M11='BD',M12='C',M14='B',M16='C',M17='B',M18='ABD',M19='B',M20='E'),
- 'M+':dict(M02='DE',M03='EF',M05='C',M07='C',M08='B',M09='BH',M10='C',M11='AC',M12='A',M17='C',M18='AC',M19='C',M20='D')
+    'E1':'AAAAAAAA',        # accept directly
+    'E2':'CBAACACE',        # confirmation found → fight
+    'E3':'AAAABBBE',        # no confirmation → fight
+    'E1-C':'ACACBACD', # conditional advice, evidence missing
+    'E2-C':'BBBBACCC',      # conditional advice, evidence present
+    'M-A':'AAAAAAAA',
+    'M':'ACABCABC',
+    'M+':'CBBCCBAB',
 }
 
 def play(p,url,dest,paths,shots,extra,reduced,agent=False):
     errors=[]
+    if not agent:
+        p.on('request',lambda r:errors.append('Unexpected API call in local mode: '+r.url[:100])
+             if r.url.startswith(('http:','https:')) and '/api/' in r.url else None)
     p.on('console',lambda m:errors.append(m.text[:850]) if m.type=='error' else None)
     p.on('pageerror',lambda e: (errors.append(str(e)),print(str(e.stack)[:1050],flush=True)))
     p.add_init_script('''window.checkCalls=[];addEventListener('trial:game',e=>checkCalls.push(e.detail));''')
     p.goto(url)
     def ready():
-        p.wait_for_function('!!window.walker || document.body.classList.contains("unavailable")',timeout=80000)
+        p.wait_for_function('!!window.PairVisit && !!window.OrbiLooks',timeout=30000)
         assert p.locator('#startupError').is_hidden(),errors
+        # This server serves static files, not the teammate's voice API. Use
+        # the player's silent-start control, including after reload. Never
+        # change the opt-in flow for agent_journey or intercept a response.
+        if not agent and p.locator('#voiceOpt').is_visible():
+            p.locator('#voiceOpt').uncheck()
+            assert not p.locator('#voiceOpt').is_checked()
     ready()
-    result=dict(engine=device(p),paths=[],frames=[],artifacts=[])
-    print('Testing',url[:165],result['engine'],flush=True)
+    result=dict(engine=None,paths=[],frames=[],artifacts=[])
+    print('Testing',url[:165],flush=True)
     def loc(a):
         return p.locator(a if a.startswith(('#','.','[')) else '[data-action="'+a+'"]').filter(visible=True).first
     def click(a):
@@ -35,7 +44,7 @@ def play(p,url,dest,paths,shots,extra,reduced,agent=False):
         p.wait_for_selector('body[data-stage="'+at+'"]',timeout=30000)
         assert not errors,errors
     def wait():
-        p.wait_for_function('!studio.moving',timeout=12000)
+        p.wait_for_function('!window.studio||!studio.moving',timeout=12000)
         p.wait_for_timeout(86)
     def check(name,do_wait=False):
         if do_wait or name in shots or '*' in shots:
@@ -50,7 +59,7 @@ def play(p,url,dest,paths,shots,extra,reduced,agent=False):
             const [a,b,c,d]=box(e);return a<0||b<0||c>innerWidth||d>innerHeight
           }
           const stuck=e=>e.scrollWidth>e.offsetWidth+2;
-          const c=[a,u,v,document.getElementById('clockBand'),document.getElementById('nextAction')].filter(e=>e.offsetHeight);
+          const c=[a,u,v,...['shiftTop','nextAction','toast','petBalloon','companion'].map(id=>document.getElementById(id))].filter(e=>e.offsetHeight);
           const clashes=[];
           for(const [n,k] of c.entries())for(const l of c.slice(n+1)){
             const [x,y,w,h]=box(k),[i,j,s,t]=box(l);
@@ -58,10 +67,10 @@ def play(p,url,dest,paths,shots,extra,reduced,agent=False):
           }
           return {...d,time:document.querySelector('time').textContent,place:document.getElementById('where').textContent,
             clashes,
-            invalid:/undefined|\[object Object\]|NaN|差额两千|选择岗位|顾律师|LD-01/.test(document.body.innerText),
+            invalid:/undefined|\[object Object\]|NaN|差额两千|选择岗位|顾律师|LD-01|加急费|制衣厂/.test(document.body.innerText),
             overflow:c.filter(e=>outside(e)||stuck(e)).map(e=>[e.id,box(e)]),
             text:v.hidden?null:box(v),drawer:a.hidden?null:box(a),scroll:a.hidden?0:a.scrollHeight-a.clientHeight,
-            actors:studio.cast.cast,location:studio.cast.location}
+            actors:window.studio?.cast.cast||[],location:window.studio?.cast.location||''}
         }''')
         result['frames'].append(dict(name=name,**info))
         assert not errors and not info['invalid'] and not info['overflow'] and not info['clashes'],(name,errors,info)
@@ -73,6 +82,7 @@ def play(p,url,dest,paths,shots,extra,reduced,agent=False):
         return p.evaluate('''()=>JSON.parse(sessionStorage.getItem(RotationSave.key))?.s''')
     def companion():
         if not agent:return
+        if not p.is_visible('#conversation'):click('#companion')
         p.wait_for_function("document.querySelector('#profileLabel').innerText === '我的档案'")
         if loc('#consentAcceptBtn').count():
             click('#consentAcceptBtn')
@@ -82,6 +92,7 @@ def play(p,url,dest,paths,shots,extra,reduced,agent=False):
         p.reload()
         ready()
         click('#continueStart')
+        stage('play')
         companion()
         wait()
     def cross(going):
@@ -101,6 +112,8 @@ def play(p,url,dest,paths,shots,extra,reduced,agent=False):
         p.locator('#drawer [name="'+name+'"]').fill(value)
     taken=set()
     check('title')
+    assert p.locator('#backdrop').count()==0 and p.is_visible('#entryPoster')
+    assert not p.is_visible('#stage') and p.is_visible('#voiceChoice')
     if extra:
         click('#launch [data-action=help]')
         assert '鼠标' in p.locator('#logbook').inner_text()
@@ -112,8 +125,13 @@ def play(p,url,dest,paths,shots,extra,reduced,agent=False):
             click('restart')
             click('new')
         else:
-            click('#playNow')
+            if agent:
+                click('#playNow')
+                click('#chooseLook')
+                click('#roomChat')
+            else:click('#quickStart')
         stage('morning')
+        if not result['engine']:result['engine']=device(p)
         companion()
         assert check('morning',True)['time']=='07:12'
         if extra and cycle==0:
@@ -137,174 +155,106 @@ def play(p,url,dest,paths,shots,extra,reduced,agent=False):
             click('#closeChat')
         click('team:'+track)
         seq=[]
-        for loop in range(23):
-            stage('play')
-            data=p.evaluate('Object.assign({},document.body.dataset)')
-            node=data['node']
-            assert node and node[0]==track and node not in seq,(path,node,seq)
+        stage('play')
+        assert check('intro-'+track,True)['mode']=='brief'
+        click('brief')
+        for i,key in enumerate(PATHS[path],1):
+            node=track+'0'+str(i)
             seq.append(node)
-            print(node,end=' ',flush=True)
-            if data['mode']=='write':
-                check(node+'-draft')
-                if extra and node=='L02':
-                    fill('note','留稿 <em>保留原文</em> & 确认时间')
-                    click('open:compare')
-                    check('L02-compare',True)
-                    click('clip:contract:0')
-                    click('open:report')
-                    fill('extra','核对绿勾和原机')
-                    check('L02-report',True)
-                    click('back')
-                    assert '<em>' in loc('[name="note"]').input_value()
-                    click('note')
-                else:
-                    click('skipNote')
-            info=check(node)
-            assert info['mode']=='task',info
-            if extra and node in ('L01','M01','M13','M15','M11','M09'):
-                click('#tips')
-                assert loc('#logbook .operation').count()
-                click('close')
-            answer=PATHS[path].get(node,'B' if path=='E6' else 'A')
-            if extra and node in ('L18','L19'):
-                click('transcript')
-                assert ('六段语音' if node=='L18' else '应收清单') in loc('#logbook').inner_text()
-                click('close')
-            if extra and node=='M18':
-                click('diff')
-                assert loc('#drawer mark').inner_text()=='尽合理努力'
-                click('diff')
+            data=check(node)
+            assert data['node']==node and data['mode']=='task',data
+            assert p.locator('#drawer .pick').count()==(5 if node=='L08' else 3)
+            if i==2 and (extra or agent):
                 click('open:compare')
-                click('diff')
-                assert '尽合理努力' in loc('#drawer mark').inner_text()
+                check(node+'-compare')
+                click('clip:contract:0')
+                click('open:report')
+                fill('extra','核对原件 <em>只进本局手记</em>')
                 click('back')
-            if node in ('M02','M03','M09','M11','M18'):
-                if extra and node=='M02':
-                    click('submit')
-                    assert '请先' in loc('#toast').inner_text()
-                    click('toggle:E')
-                    click('submit')
-                    click('retry')
-                    click('toggle:E')
-                for letter in answer:click('toggle:'+letter)
-                if extra and node=='M09':
-                    click('.item details summary')
-                    loc('.item textarea').fill(' ')
-                    click('submit')
-                    assert loc('#drawer textarea[aria-invalid=true]').count()
-                    loc('.item textarea').fill('补充原件和签字页')
-                    check('M09-edit')
-                    restored()
-                    assert loc('.checkRow[aria-pressed=true]').count()
-                if extra and node=='M11':
-                    fill('note','需一并核查')
-                    check('M11-mark')
-                click('submit')
-            elif node in ('M13','M15'):
-                if extra:
-                    click('submit')
-                    assert '空着' in loc('#toast').inner_text()
-                    assert loc('#drawer [aria-invalid=true]').count()
-                for i in range(4):
-                    if node=='M13':click('row:'+str(i)+':'+('1' if path=='M+' else '0'))
-                    else:loc('[name="rows:'+str(i)+'"]').select_option(str((i+(1 if path=='M+' else 0))%4))
-                check(node+'-filled')
-                assert not loc('#drawer [aria-invalid=true]').count()
-                click('submit')
-            else:
-                click('pick:'+answer)
-            after=check(node+'-echo')
-            assert after['mode']=='echo',after
-            if extra and node in ('M01','L01'):
-                click('.ratingBox summary')
-                click('rate:will:5')
-                click('rate:cost:4')
-                check('rating')
-            if extra and node=='L02':
+            if i==3 and extra and not agent and not cycle:
                 restored()
-                assert get()['draft']['clips'] and get()['draft']['extra']=='核对绿勾和原机'
-                assert loc('#drawer em').count()==0
-                assert get()['mode']=='echo'
+                assert get()['id']==node
+                check('restored-'+node)
+            if track=='L':
+                click('.scriptFull summary')
+                assert p.locator('#drawer .scriptFull p').count()
+                assert not p.locator('#drawer .scriptFull p img').count()
+                click('.scriptFull summary')
+                if i==6:assert p.locator('.originalChat p').count()==4
+                if i==8:
+                    assert p.is_visible('.caseResult')
+                    expected={'E1':'和解','E2':'一审赢了','E3':'被驳回'}[path[:2]]
+                    assert expected in p.inner_text('.caseResult')
+            elif i in (4,5):assert p.is_visible('.wechat')
+            click('pick:'+key)
+            data=check(node+'-echo')
+            assert data['mode']=='echo'
+            if track=='M':
+                assert p.locator('.pulseBtn').count()==15
+                if extra:
+                    for j in range(5):click('pulse:'+str(j)+':'+str((j+i)%3))
             click('next')
-            if node in ['L12','L17','M20']:
-                stage('leave')
-                check('leave-'+path)
-                click('return')
-                cross(False)
-                night=check('night-'+path)
-                assert night['sky']=='night',night
-                if extra:phone()
-                else:click('phone')
-                if node=='M20':
-                    stage('call')
-                    check('reply-'+path)
-                    if extra:fill('postscript','核对授权再发')
-                    click('reply' if extra else 'later')
-                    break
-            elif node=='L19':break
+        stage('leave')
+        check('leave-'+path)
+        if extra or agent:
+            click('history')
+            p.locator('#logbook details summary').nth(1).click()
+            assert '<em>只进本局手记</em>' in p.inner_text('#logbook')
+            click('source:1:0')
+            assert p.locator('#logbook mark').count()==1
+            if 'quote-'+track in shots:snap(p,dest,'quote-'+track)
+            click('close')
+        click('return')
+        cross(False)
+        night=check('night-'+path,True)
+        click('phone')
         stage('reflect')
         check('reflect-'+path)
-        if extra:click('again:0')
-        if agent:
-            with p.expect_response(lambda r:r.url.endswith('/game-events') and
-                    r.request.post_data_json['event_type']=='scene.reflect') as event:
-                click('journal')
-            run=event.value.json()['game_run']
-            assert run['pack_id']=='ORBIT-'+track and run['status']=='evening'
-            assert run['draft_count'] and run['asked'] and run['pref'],run
-            if track=='L':
-                assert run['pairs'] and run['evidence_count'] and not run['memo_excerpt'],run
-            click('orbi-debrief')
-            p.wait_for_selector('#conversation')
-            click('#profile')
-            click('[data-ptab=memories]')
-            p.get_by_text(run['pack_title'],exact=True).first.wait_for()
-            snap(p,dest,'history-'+track)
-            click('#closeChat')
-            print('PASS authorized debrief',track,run['draft_count'],len(run['asked']))
-        else:click('journal')
+        if track=='L':
+            assert p.locator('fieldset.selfRate').count()==4
+            if extra:
+                for j,name in enumerate(('pressure','drain','engagement','control')):
+                    click('survey:self_'+name+':'+str(j+1))
+                p.select_option('[name=anchor_favorite]','S3')
+                fill('self_note','比起开庭，我更喜欢安静地核对原件。')
+        else:
+            assert p.locator('details.talkBack').count()==5
+            if extra:p.locator('.talkBack[open] textarea').first.fill('谈判有点紧张。')
+        click('journal')
+        p.wait_for_selector('#post[data-view=movie]')
+        click('#movieSkip')
+        p.wait_for_selector('#post[data-view=letter]')
+        p.wait_for_function('!postSheet.classList.contains("unsealing")')
+        assert p.locator('#postSheet .atlasPanel').count()==4
+        assert '8 次决定' in p.inner_text('#postSheet')
+        assert '只进本局手记' not in p.text_content('#postSheet')
+        if 'report-'+path in shots:snap(p,dest,'report-'+path)
+        click('post-close')
         stage('journal')
         check('journal-'+path,True)
         s=get()
-        assert s['stage']=='journal' and [q['id'] for q in s['path']]==seq
+        assert [a['id'] for a in s['path']]==seq and not s['gaps']
+        assert ''.join(a['answer']['keys'][0] for a in s['path'])==PATHS[path]
         summary=p.evaluate('s=>RotationCore.outcome(s)',s)
-        if track=='L':assert path==summary['id'],summary
-        else:assert seq==['M%02d'%i for i in range(1,21)] and ('21:25' if path=='M' else '22:10')==night['time']
-        if extra:
-            click('history')
-            assert p.locator('#logbook details').count()==len(seq)
-            click('#logbook details summary')
-            assert p.locator('#logbook details').first.get_attribute('open') is not None
-            click('source:0')
-            assert loc('#logbook .orig').count() and not loc('#logbook button[data-action^="clip:"]').count()
-            click('history:0')
-            if track=='L':
-                p.locator('#logbook details summary').nth(1).click()
-                click('source:1:0')
-                assert '变更单' in loc('#logbook mark').inner_text()
-                check('quote-L02')
-                click('history:1')
-            click('close')
-        with p.expect_download() as dl:click('save')
+        if track=='L':assert summary['code']==path[:2]
+        with p.expect_download() as dl:click('#drawer [data-action=save]')
         txt=dest/(path+'-journal.txt')
         dl.value.save_as(txt)
         readback(txt)
         report=txt.read_text(encoding='utf-8-sig')
-        assert summary['title'] in report and seq[-1] in report and not 'undefined' in report
-        if extra:
-            assert '再做意愿 5' in report
-            if track=='L':assert '留稿 <em>' in report and '核对绿勾和原机' in report
-            else:assert '补充原件和签字页' in report and '核对授权再发' in report
+        assert summary['title'] in report and all(n in report for n in seq) and 'undefined' not in report
+        if extra or agent:assert '<em>只进本局手记</em>' in report
         result['artifacts'].append(txt.name)
-        answers={a['id']:''.join(a['answer']['keys']) or a['answer']['rows'] for a in s['path']}
+        answers={a['id']:a['answer']['keys'][0] for a in s['path']}
         result['paths'].append(dict(path=path,steps=seq,answers=answers,outcome=summary,
           conclusion=summary['title'],atHome=night['time'],stats=stats(p)))
-        print('\n',path,summary['title'],night['time'],flush=True)
+        print(path,summary['title'],night['time'],flush=True)
     result['events']=p.evaluate('checkCalls')
     if not extra:
         for k in ['scene.enter','scene.reflect','scene.exit']:
             assert sum(e['type']==k for e in result['events'])==len(paths),k
         assert sum(e['type']=='scene.question' for e in result['events'])==sum(len(r['steps']) for r in result['paths'])
+    assert not any(x in json.dumps(result['events'],ensure_ascii=False) for x in ('核对原件','只进本局手记','谈判有点紧张'))
     assert not errors
     save(dest/'play.json',result)
     print('PASS',len(result['frames']),'states;',len(result['paths']),'routes')
@@ -312,7 +262,7 @@ def play(p,url,dest,paths,shots,extra,reduced,agent=False):
 
 if __name__=='__main__':
     a=argparse.ArgumentParser()
-    a.add_argument('--entry',choices=['index.html'],default='index.html')
+    a.add_argument('--entry',choices=['index.html','PLAY.html','../index.html','../PLAY.html'],default='index.html')
     a.add_argument('--paths',nargs='+',choices=list(PATHS),default=['E3','M'])
     a.add_argument('--shots',nargs='*',default=[])
     a.add_argument('--size',default='1440x900')

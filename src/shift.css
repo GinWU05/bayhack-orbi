@@ -1,0 +1,58 @@
+/* Desktop reading rail: the 3D workspace stays available to the left. */
+.team img{width:clamp(58px,5.8vw,104px);aspect-ratio:1;object-fit:contain;flex:none;filter:drop-shadow(0 4px 5px #5227191a);transition:transform .2s ease}
+.team:hover img{transform:translateY(-3px) rotate(-4deg)}
+.team span{flex:1;min-width:0}
+.team strong,.team b{display:block;margin:0;letter-spacing:.02em}
+.team b{font-size:1em}
+.team small{font-size:.87em;line-height:1.48;margin:.24em 0}
+.team em{font-size:.8em;opacity:.82}
+.storyIntro>div{display:flex;gap:.85em;border-top:1px solid #b592503d;padding:.5em 0}
+.storyIntro i{font:italic 1.25em Georgia;color:#ac6536;margin-top:.25em}
+.storyIntro p{margin:.2em 0}
+#drawer .response{font-size:1.03em}
+#drawer .wechat{background:#e5efe0;padding:.7em .9em .55em;border-radius:12px;margin:1em 0}
+.wechat b{font-size:.84em;color:#286457}
+#drawer .wechat p{margin:.3em 0 0}
+#drawer .originalChat{background:#e7f2e9}
+#drawer .originalChat p{font-size:.93em;white-space:pre-wrap}
+#drawer .scriptFull{font-size:.91em}
+#drawer .readPair{font-size:.86em;margin-top:.62em}
+.caseResult{padding:.82em .95em .45em;border-radius:.65em;background:#f5e6c8}
+.caseResult b{color:#71422a}
+#drawer .caseResult p{font-size:.95em;line-height:1.65}
+.pulse{margin:.75em 0}
+.pulse p{font-weight:700;border-top:1px solid #c7b09b73;padding-top:.55em}
+.pulse p small{float:right;color:#796346;font-weight:400}
+.pulse fieldset,.selfRate{border:0;padding:0;margin:0 0 .72em;min-width:0}
+.pulse legend,.selfRate legend{font-size:.93em;margin-bottom:.3em;line-height:1.5;color:#544533}
+.pulse fieldset>div,.selfRate>div{display:flex;gap:.34em;align-items:center}
+.pulseBtn{flex:1;padding:.5em .2em;border-radius:9px;border:1px solid #e8d7bc;background:#fff9ea;color:#594731;font-size:.9em;line-height:1.3}
+.pulseBtn:hover{background:#f4e3bf}
+.pulseBtn[aria-pressed=true]{background:#20685c;color:white;border-color:#20685c}
+.selfRate{margin:1em 0}
+.selfRate small{font-size:.8em;color:#6b5a42}
+.selfRate small span{float:right}
+.sense label+label{margin-top:.75em}
+.talkBack[open]{padding-bottom:.7em}
+.affirm{display:flex;align-items:baseline;gap:.45em;line-height:1.55;margin-top:.55em}
+.affirm input{accent-color:#216961}
+.reviewVoice{display:flex;align-items:center;gap:.6em}
+.reviewVoice button{background:#e7f0e3;color:#285d4b;border-radius:2em;padding:.3em .8em .3em .45em;white-space:nowrap;font-size:.88em;font-weight:600}
+.reviewVoice img{height:1.7em;width:1.7em;object-fit:contain;vertical-align:middle;margin-right:.1em}
+.reviewVoice small{font-size:.82em;line-height:1.5}
+#dayLine .timeList button:is(:focus-visible,:hover) time:after{
+ content:attr(data-scene);display:block;font-size:max(.62em,11px);line-height:1.5;letter-spacing:0;color:#ffe4a3
+}
+@media (max-height:780px){
+ .team img{width:4.25em}
+ .team{padding:.69em .72em}
+ .team strong{font-size:1.07em}
+ .team b{display:block;margin:0}
+ .team small{line-height:1.42;font-size:.84em}
+ .pulse fieldset{margin-bottom:.45em}
+ .pulseBtn{padding:.4em .2em}
+}
+@media (max-height:640px){
+ .team small{display:none}
+ .team img{width:3.6em}
+}

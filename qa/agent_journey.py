@@ -12,7 +12,7 @@ from rotation_play import play
 
 
 def run(channel):
-    out = ROOT / ".qa-local" / "agent-journey"
+    out = ROOT / ".qa-local" / "pair-1219" / "agent-journey"
     out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=out) as tmp, sync_playwright() as pw:
         work = Path(tmp)
@@ -34,7 +34,11 @@ def run(channel):
                 assert kinds == {"scene.enter","scene.question","scene.compare","scene.handoff","scene.reflect"}, kinds
                 assert all(set(r["payload"]) <= {"packId","packTitle","startAt","pair","index","evidenceCount","pref"}
                            for r in requests)
-                assert "核对绿勾和原机" not in json.dumps(requests,ensure_ascii=False)
+                assert "只进本局手记" not in json.dumps(requests,ensure_ascii=False)
+                for pack in ("ORBIT-L","ORBIT-M"):
+                    rows=[r for r in requests if r["payload"]["packId"]==pack]
+                    assert [r["payload"]["index"] for r in rows if r["event_type"]=="scene.question"]==list(range(8))
+                    assert sum(r["event_type"]=="scene.handoff" for r in rows)==8
                 print("PASS",len(requests),"consented events; no journal text or attachment")
             except BaseException:
                 try:

@@ -10,6 +10,7 @@ window.buildStudio=async function(initial=false){
 const pause=initial?()=>window.scheduler?.postTask?.(()=>{},{priority:'background'})??
  new Promise(resolve=>setTimeout(resolve,0)):null;
 const T=THREE,D=LESSON, PI=Math.PI;
+if(pause)await pause();
 let seed=1718; const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
 // Some integrated GPUs only allow a default, non-MSAA context. Reuse the
 // successful canvas instead of allocating a second context for the same scene.
@@ -26,6 +27,7 @@ function createRenderer(){
  throw new Error('WebGL unavailable')
 }
 const scene=new T.Scene(),renderer=createRenderer();
+if(pause)await pause();
 renderer.outputColorSpace=T.SRGBColorSpace;
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;
 renderer.setClearColor(0xcad8da);document.querySelector('#stage').appendChild(renderer.domElement);
@@ -103,6 +105,7 @@ if(pause)await pause();
 const C=makeCraft(J0);
 if(pause)await pause();
 const {lamp,shade,lighttube,bulb,halo,pool}=furnishOffice({...J0,C});
+if(pause)await pause();
 // Felt, rubber and leather have different support thicknesses. Keep the authored slot centres.
 function contact(g,w,d,y,opacity=.52){
  const o=shadow(g,.003,y,.003,w*1.163,d*1.173,opacity);
@@ -196,14 +199,16 @@ const presets={
  paperWork:[[.053,1.752,1.012],[.006,.793,-.031],40],
  dawn:[[.042,1.31,1.012],[0,.831,-.09],48],
  evening:[[.398,1.263,.961],[.301,.968,-.423],48,.159],
- jobs:[[-.274,1.247,.653],[-.231,.991,.253],43,.196],
+ jobs:[[-.36,1.4,.602],[-.309,1.085,.076],43,.196],
  journal:[[-.033,1.635,.408],[-.039,.779,.033],47],
  calling:[[.025,1.18,.96],[0,.914,-.26],48,.132],
+ // Glide from the desk to the real window, framing the bridge and water.
+ outlook:[[.14,1.51,-.37],[.32,1.37,-3.78],46,0],
  answer:[[-.445,1.125,.447],[-.445,.77,.159],43],
  overview:[[.073,1.485,1.57],[.071,.924,-.23],44,.102],
  work:[[.073,1.56,1.445],[.062,.915,-.174],44],
  client:[[.053,1.419,.701],[.011,.998,-.399],52],
- chat:[[-.427,1.264,.413],[-.427,.877,.126],39],
+ chat:[[-.427,1.351,.453],[-.427,.877,.126],39],
  contract:[[-.12,1.494,.412],[-.12,.928,.103],41],
  bank:[[.29,1.366,.421],[.29,.891,.12],39],
  report:[[.455,1.551,.56],[.455,.918,.14],44],

@@ -49,6 +49,13 @@ window.dressDesk=function(J){
    write('工 作 副 本',667,1171,25,'#75674b')
   })
  }
+ // A camera change or a single note edit must not re-upload all three
+ // canvases (over 6 MB) to the GPU. Each print has independent invalidation.
+ function repaint(face,content,draw){
+  const signature=JSON.stringify(content);
+  if(face.userData.ink===signature)return;
+  face.userData.ink=signature;updateMap(face,draw)
+ }
  function sync(data,meta={}){
   papers=data;
   for(const [i,k] of ids.entries()){
@@ -58,13 +65,13 @@ window.dressDesk=function(J){
     a.signature=signature;a.page=0;a.pages=sheets(data[k],i);paint(k)
    }
   }
-  updateMap(J.titlePlate,(p,w,h)=>{
+  repaint(J.titlePlate,[meta.group,meta.code],(p,w,h)=>{
    p.fillStyle='#ffe0af';p.fillRect(0,0,w,h);
    text(p,(meta.group||'湾畔律所')+'    /    '+(meta.code||'轮岗'),43,77,38);
    text(p,meta.group==='非诉讼'?'项目工作底稿':meta.group==='诉讼'?'案件工作底稿':'我的工作底稿',40,191,76,'#283e37',700,true);
    p.fillRect(40,242,w-80,4)
   });
-  updateMap(interior,(p,w,h)=>{
+  repaint(interior,[data.report,meta.size],(p,w,h)=>{
    p.fillStyle='#fff7e2';p.fillRect(0,0,w,h);
    text(p,trim(data.report.source,12),68,142,59,'#24493f',700,true);
    text(p,'我的工作底稿     /     已完成 '+(meta.size||0)+' 项',69,228,31,'#a35838');
@@ -76,7 +83,7 @@ window.dressDesk=function(J){
    rows.slice(0,11).forEach((line,i)=>text(p,line,73,363+i*68,34,'#38534d'));
    text(p,'ORBIT     /     仅供个人复盘',68,1176,24,'#997657')
   });
-  updateMap(transcript,(p,w,h)=>{
+  repaint(transcript,[data.client,meta.code],(p,w,h)=>{
    p.fillStyle='#fff2d0';p.fillRect(0,0,w,h);
    text(p,trim(data.client.source,16),47,89,41,'#27564b',600,true);
    for(let i=0;i<4;i++){p.fillStyle='#d8c899';p.fillRect(48,129+i*76,706,2)}

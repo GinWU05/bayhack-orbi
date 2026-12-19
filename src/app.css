@@ -19,7 +19,7 @@ body #utilities button[aria-pressed=true]{background:#ffd081!important;color:#41
 #petBack{position:fixed;bottom:11%;left:2.6vw}
 body.still *,body.still *:before,body.still *:after{animation:none!important;transition:none!important}
 @media(prefers-reduced-motion:reduce){body:not(.motionOn) *,body:not(.motionOn) *:before,body:not(.motionOn) *:after{transition:none!important;animation:none!important}}
-body[data-phase=launch] :is(#petBack,header){display:none}
+body[data-phase=launch] :is(#petBack,#shiftTop){display:none}
 body:is([data-phase=launch],[data-phase=roam]) #vignette{background:linear-gradient(#1449571b,transparent 15%,transparent 77%,#27352945)}
 body[data-phase=roam] #stage canvas{cursor:grab!important}
 body[data-phase=roam] #stage canvas:active{cursor:grabbing!important}
@@ -52,18 +52,13 @@ body[data-phase=launch] #vignette{background:radial-gradient(ellipse at 50% 38%,
 .shortcuts,.enterBay{position:absolute;display:flex;align-items:center}
 .shortcuts{left:2.35vw;top:3.6vh;gap:clamp(14px,1.5vw,44px)}
 #launch .shortcuts button{padding:0;background:none;flex-direction:column;gap:.38em;font-size:clamp(14px,1.8vh,26px);letter-spacing:.035em}
-#launch .shortcuts svg,body[data-phase=launch] #utilities button{
+body[data-phase=launch] #utilities button{
  box-sizing:border-box;border:var(--rim) solid var(--ocean);border-radius:50%;
  background:linear-gradient(165deg,#fffefa 19%,#fff3d4 70%,#fed68c);
  box-shadow:inset 0 .23em 0 #fff, inset 0 -.19em 0 #efb963,0 .21em 0 #011d42,0 .34em .42em #05204040;
  transition:transform .19s cubic-bezier(.24,.83,.37,1.35),background .18s}
-#launch .shortcuts svg{width:clamp(50px,7vh,102px);aspect-ratio:1;padding:7%}
 #launch .shortcuts span{color:#fff8e8;line-height:1.36;-webkit-text-stroke:.32em var(--ocean);paint-order:stroke fill;
  text-shadow:0 .17em .1em #07254c}
-#launch .shortcuts button:hover svg,#launch .shortcuts button:focus-visible svg{transform:rotate(-7deg) scale(1.08)}
-#launch .shortcuts button+button:hover svg{transform:rotate(8deg) scale(1.08)}
-#launch .shortcuts button:active svg{transform:scale(.96)}
-#launch .shortcuts button[data-chosen] svg{background:#ffd54b}
 .enterBay{bottom:5vh;right:3.75vw;flex-direction:column;align-items:flex-end;gap:.72vh}
 #playNow{width:clamp(220px,min(24vw,43.5vh),680px);aspect-ratio:3;padding:0;background:none;position:relative;border-radius:14%/42%;outline-offset:2px}
 #playNow:not(:disabled){transform:none}
@@ -82,7 +77,7 @@ body[data-phase=launch] #vignette{background:radial-gradient(ellipse at 50% 38%,
  padding:.46em 1.35em .44em .9em;margin-right:.55vw;line-height:1.3;text-align:left;letter-spacing:.06em;
  font-size:clamp(15px,2.1vh,32px);color:var(--ocean);background:linear-gradient(#fffdf1,#ffebb6);border:var(--rim) solid var(--ocean);
  border-radius:2.5em;box-shadow:inset 0 .15em white,inset 0 -.17em #ffc569,0 .18em #001d40,0 .32em .4em #0324453b}
-#continueStart svg{grid-row:span 2;width:1.9em;height:1.9em;stroke-width:2.1}
+#launch #continueStart img{grid-row:span 2;width:2.2em;height:2.2em;object-fit:contain}
 #continueStart span{font-size:.68em;letter-spacing:.03em;color:#4a6079}
 #launch #continueStart:is(:hover,[data-chosen]){background:#ffe072;transform:translateY(-3px)}
 body[data-phase=launch] #utilities{z-index:3}
@@ -164,7 +159,7 @@ body[data-phase=launch] #stage{animation:reveal .48s ease-out both}
 body[data-phase=shift]:is([data-stage=play],[data-stage=desk]) #nextAction{left:var(--gutter);translate:none;bottom:2.6vh}
 #nextAction button,.primary,.quiet,.tool{border-radius:14px;padding:.72em 1.35em;font-weight:700;line-height:1.55}
 .primary,#nextAction .fast{color:#fffaf0;background:linear-gradient(#16786e,#11665d);box-shadow:inset 0 1px #ffffff40,0 3px #13443f,0 5px 10px #002d2621}
-.primary:hover,#nextAction .fast:hover{background:#1a8374;transform:translateY(-2px)}
+.primary:hover,#nextAction .fast:hover{background:#1a8374;filter:brightness(1.08)}
 .quiet,.tool{border:1px solid #dbcba9;background:#fff8e6;color:#195951}
 .quiet:hover,.tool:hover{background:#fce7b5}
 #nextAction button{box-shadow:0 4px 15px #3e260445;border:1px solid #fff4daac;font-size:1.075em;border-radius:2em}
@@ -187,6 +182,8 @@ button:is(.primary,.pick,.team,.checkRow,.phrase):active:not(:disabled),#nextAct
 body:is([data-stage=play],[data-stage=desk]):has(#nextAction:not([hidden])) #subtitle{bottom:calc(5.4vh + 2.35em)}
 :is([data-stage=morning],[data-stage=night]) #subtitle{left:auto;right:var(--gutter);bottom:auto;top:calc(var(--top) + 4em);max-width:22em}
 #toast{bottom:8%;left:var(--gutter);box-shadow:var(--depth);background:#173b37;border:1px solid #ffde87;color:#fff4ce}
+/* Keep transient hints below the clock, clear of the subtitles and action buttons. */
+body:is([data-phase=shift],[data-phase=roam]) #toast{top:calc(var(--top) + 4.65 * var(--size));bottom:auto;max-width:min(46vw,calc(92vw - var(--side)));line-height:1.6}
 #drawer,#logbook{
  color:var(--ink);font-size:var(--size);line-height:1.7;padding:var(--pad);border:1px solid #fffdf2;
  background:linear-gradient(128deg,#fffef7,#fff9ec 74%,#fff6e0);box-shadow:var(--depth),inset 0 0 0 1px #eddcbb;
@@ -207,7 +204,6 @@ body:has(#showMore:not([hidden])) #subtitle{max-width:min(50vw,calc(92vw - var(-
 #pins kbd{border:1px solid #9a9576}
 #pins button:is(:hover,.touch){background:#ffdc79}
 body[data-view=work][data-stage=play] #nextAction{left:50%;bottom:2.2vh;translate:-50% 0}
-body[data-stage=play][data-view=""][data-mode=task]:is([data-node=M09],[data-node=M11],[data-node=M13],[data-node=M15],[data-node=M18]){--side:clamp(420px,42.5vw,752px)}
 #logbook{width:min(580px,78vw);max-height:86vh}
 #logbook::backdrop{background:#11252077;backdrop-filter:blur(5px)}
 #logbook .x{position:absolute;top:.7em;right:.8em;width:1.65em;height:1.65em;line-height:1;font-size:1.4em;background:#f3eada;border-radius:50%}
@@ -267,13 +263,6 @@ mark{background:#ffe080;color:#4c3e0f;border-radius:3px}
 .marker[aria-pressed=true]{background:#ffefab;border-color:#d1a947;box-shadow:inset 3px 0 #e69a3e}
 .listTask h3{margin:.4em 0 0}
 .item{padding-bottom:.38em}
-body[data-node=M09] .listTask{grid-template-columns:1fr 1fr;align-items:start;gap:.42em .95em}
-body[data-node=M09] .listTask>:not(.item){grid-column:1/-1}
-body[data-node=M09] .item span{font-size:.93em}
-body[data-node=M13] .listTask fieldset{display:grid;grid-template-columns:1fr 1fr;gap:.65em}
-body[data-node=M13] .phrase+.phrase{margin-top:0}
-body[data-node=M15] label.match{margin:0 0 .37em}
-body[data-node=M15] select{padding:.56em .74em}
 .item>.checkRow{font-weight:bold}
 .item>span{display:block;color:#5b625a;margin:.38em .45em 0 .87em;font-size:.91em}
 .item details{padding:0 .86em;border:0;margin:.25em 0 0}
@@ -327,9 +316,6 @@ summary small{margin-left:.7em;font-weight:400}
  .do{padding-block:.73em .94em}
  .team{padding:.86em;margin:.8em 0}
  #subtitle{padding:.67em 1.2em .8em}
- body[data-node=M15][data-mode=task] .question{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
- body[data-node=M15] label.match{margin:0;font-size:.93em}
- body[data-node=M15] select{margin-top:.24em}
 }
 @media(max-width:1190px){
  :root{--gutter:2vw;--size:14px}
@@ -346,12 +332,23 @@ summary small{margin-left:.7em;font-weight:400}
 /* Focus on the walking character, especially on 21:9 displays. Match the
    poster, the movie and the refracted image for the entire title gesture. */
 #entryPoster,#reels video.standby{object-position:44% 88%}
-body[data-phase=launch]:not(.showingFilm) #entryPoster:not([hidden])~#stage{visibility:hidden}
+/* The same 7:4 cover crop as the native film. Its final step returns to frame
+   one; let the compositor finish that step while the MP4 decoder starts. */
+#entryPreview{position:fixed;left:44%;top:88%;width:max(100vw,175vh);height:max(100vh,57.142857vw);
+ transform:translate(-44%,-88%);pointer-events:none}
+#entryPreview span{position:absolute;left:14.285714%;bottom:0;width:28.571429%;height:37.5%;overflow:hidden;
+ mask-image:linear-gradient(transparent,black 4%,black 97%,transparent),linear-gradient(90deg,transparent,black 6%,black 94%,transparent);
+ mask-composite:intersect}
+#standbyLead{display:block;width:800%;height:100%;max-width:none;animation:standbyStep .292s steps(7,end) 7 alternate both}
+@keyframes standbyStep{to{transform:translate3d(-87.5%,0,0)}}
+#entryPoster[hidden]+#entryPreview,.still #entryPreview{display:none}
+@media(prefers-reduced-motion:reduce){#entryPreview{display:none}}
+body[data-phase=launch] #stage{visibility:hidden}
 #launch{position:fixed;inset:0;isolation:isolate;user-select:none}
 /* The service panel stays independent of the scene HUD. */
 #chatShade{position:fixed;inset:0;z-index:29;background:linear-gradient(110deg,#122e2a34,#132f2975);animation:reveal .27s ease-out}
 body.chatting #pet{z-index:30}
-body.chatting :is(#roam,#utilities,#companion,#leave,#petPanel,#toast){visibility:hidden}
+body.chatting :is(#roam,#companion,#petPanel,#toast){visibility:hidden}
 #conversation{position:fixed;z-index:31;top:50%;translate:0 -50%;left:46%;width:clamp(560px,43vw,735px);padding:24px 28px 28px;color:#234339;border-radius:26px;background:#fffbefd9;background:linear-gradient(155deg,#fffef6,#fff7e9f7);border:3px solid #fffefa;animation:appear .36s cubic-bezier(.18,.68,.28,1)}
 #conversation:before{content:"";position:absolute;left:-19px;top:50%;width:34px;height:34px;background:#fffdf1;border-radius:4px;rotate:45deg}
 .agentTitle,#sayForm,#replies{display:flex;gap:9px;align-items:center;position:relative}
@@ -484,6 +481,8 @@ body.chatting :is(#roam,#utilities,#companion,#leave,#petPanel,#toast){visibilit
  background:#052955ec;box-shadow:0 3px 9px #01234135;font-size:14px;line-height:1.45
 }
 #voiceChoice{top:calc(4.8vh + clamp(42px,6.3vh,90px));cursor:pointer}
+#voiceChoice img{width:22px;height:22px;object-fit:contain}
+#voiceChoice:hover{border-color:#fff3b5}
 #voiceChoice input{width:16px;height:16px;accent-color:#ffb824;cursor:pointer;margin:0}
 #voiceChoice:focus-within,#voiceDock button:focus-visible{outline:3px solid #ffc54a;outline-offset:3px}
 #voiceDock{top:2.5vh;right:50%;transform:translateX(50%);padding:5px 6px 5px 13px}
@@ -496,7 +495,7 @@ body.chatting #voiceDock,body:has(#launch[hidden]) #voiceChoice{display:none}
 #companion{pointer-events:auto;color:#fff9eb;background:#153f3eee;border:1px solid #fff9;padding:8px 13px;border-radius:24px;font-size:14px;white-space:nowrap}
 #companion kbd{margin:0 0 0 5px}
 body[data-phase=shift]:is([data-stage=morning],[data-stage=night]):has(#nextAction) #subtitle{bottom:auto;height:fit-content}
-body.chatting :is(#shiftTop,#utilities,#nextAction,#subtitle,#drawer,#pins,#deskHint){visibility:hidden}
+body.chatting :is(#shiftTop,#nextAction,#subtitle,#drawer,#pins,#deskHint){visibility:hidden}
 @media(max-width:1320px){
  #voiceDock{right:55%;font-size:12px;gap:6px}
  #voiceDock button{padding:4px 8px}
@@ -508,9 +507,6 @@ body.chatting :is(#shiftTop,#utilities,#nextAction,#subtitle,#drawer,#pins,#desk
  #companion{font-size:13px}
 }
 
-#launch #backdrop{position:absolute;left:2.65vw;bottom:4.4vh;border:1px solid #fffbda80;
- border-radius:30px;padding:.46em 1.1em;color:#fff9db;background:#052955dc;font-size:14px}
-#launch #backdrop:hover{background:#164676}
 #minimizeCall{margin-left:auto;order:10;background:#166757;color:#fffef6}
 body.chatting #showMore{display:none}
 #conversation .agentTitle{flex-wrap:wrap}
@@ -518,8 +514,8 @@ body.chatting #showMore{display:none}
 #voiceAlert{overflow-wrap:anywhere}
 #conversation :is(.vbtn,.ptab,.secondary,#replies button,#profile,#voiceCfgBtn,#closeChat):focus-visible{outline:3px solid #bc641f}
 
-/* The movie includes its own actor; the live pet belongs on the street only. */
-body[data-phase=launch]:has(#entryPoster:not([hidden])) #pet{display:none}
+/* The standby movie includes its own actor. */
+body[data-phase=launch] #pet{display:none}
 #conversation :where(#saySendBtn,#consentBar button,#connectAgent){
  border-radius:14px;padding:.54em 1em;font-weight:600;cursor:pointer;background:#fffaf1;border:1px solid #cabe9c
 }

@@ -1,0 +1,70 @@
+/* One carousel on a 60 percent theatre scrim, no opaque settings panel. */
+#launch .shortcuts button img{
+ width:clamp(50px,7vh,102px);height:clamp(50px,7vh,102px);object-fit:contain;
+ filter:drop-shadow(0 .21em .17em #08294f64);transition:transform .22s
+}
+#launch .shortcuts button:is(:hover,:focus-visible) img{transform:rotate(-6deg) scale(1.11)}
+#launch .shortcuts{gap:clamp(16px,1.7vw,36px)}
+#launch .shortcuts button{font-size:clamp(13px,1.68vh,23px)}
+#launch:has(~ #wardrobe[open]),body:has(#wardrobe[open]) :is(#utilities,#voiceChoice){visibility:hidden}
+#wardrobe{--fig:min(37vw,40vh);--gap:min(27vw,48vh);--gold:#ffdf8e;
+ width:100vw;height:100vh;max-width:none;max-height:none;inset:0;margin:0;border:0;padding:0;
+ background:transparent;overflow:hidden;color:#fff9e6;text-align:center;font-size:clamp(14px,1.98vh,24px)}
+#wardrobe::backdrop{background:rgba(0,0,0,.60);backdrop-filter:blur(5px)}
+#wardrobe[open]{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:1.2vh}
+#wardrobe h2{font-size:clamp(28px,4.25vh,60px);font-weight:700;margin:0;letter-spacing:.085em;line-height:1.5;text-shadow:0 .09em .25em #161f2d4d}
+#wardrobe button{color:inherit;font-weight:650}
+#wardrobe button:focus-visible{outline-color:#fff4b6}
+#wardrobe #cancelLook{position:absolute;top:4vh;right:3vw;font-size:1.5em;background:#06152c40;border:1px solid #ffffff7d;border-radius:50%;width:1.7em;aspect-ratio:1;line-height:1;padding:0}
+.lookStage{position:relative;width:min(94vw,156vh);height:44vh;display:grid;place-items:center;isolation:isolate}
+#lookRail{position:absolute;inset:0;cursor:grab;touch-action:none;user-select:none;--dx:0px}
+#lookRail.dragging{cursor:grabbing}
+.lookStage:before{content:"";position:absolute;inset:-18% 8%;z-index:-1;background:radial-gradient(ellipse closest-side,#fcdb8757,transparent);pointer-events:none}
+#lookRail .look{position:absolute;display:grid;place-items:center;margin:0;padding:0;top:50%;left:50%;
+ width:var(--fig);height:var(--fig);background:transparent;pointer-events:none;cursor:inherit;opacity:0;
+ transform:translate(calc(-50% + var(--x,0px) + var(--dx)),-50%) scale(.42);
+ transition:transform .39s cubic-bezier(.22,.75,.25,1),opacity .28s}
+#lookRail.dragging .look{transition:none}
+#lookRail .look img{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none;filter:drop-shadow(0 1.5vh 1vh #06122245)}
+#lookRail .look[data-offset="0"]{opacity:1;transform:translate(calc(-50% + var(--dx)),-50%);z-index:2;pointer-events:auto}
+#lookRail .look[data-offset="0"] img{animation:floatPet 4s ease-in-out infinite}
+#lookRail .look[data-offset="1"],#lookRail .look[data-offset="-1"]{opacity:.93;filter:brightness(.85);cursor:pointer;pointer-events:auto;transform:translate(calc(-50% + var(--x) + var(--dx)),-50%) scale(.52)}
+#lookRail .look[data-offset="1"]:hover,#lookRail .look[data-offset="-1"]:hover{opacity:1;filter:none}
+#lookRail .look[data-offset^="-"]{--x:calc(-1.5 * var(--gap))}
+#lookRail .look[data-offset="2"],#lookRail .look[data-offset="3"]{--x:calc(1.5 * var(--gap))}
+#lookRail .look[data-offset="-1"]{--x:calc(-1 * var(--gap))}
+#lookRail .look[data-offset="1"]{--x:var(--gap)}
+#wardrobe .dir{position:absolute;top:50%;translate:0 -50%;z-index:3;display:grid;place-items:center;
+ width:clamp(42px,6.5vh,86px);aspect-ratio:1;border-radius:50%;border:1px solid #fffbeb88;background:#1223334a;color:white}
+#wardrobe .dir:after{content:"";width:28%;aspect-ratio:1;border:solid currentColor;border-width:3px 3px 0 0;transform:translateX(-18%) rotate(45deg)}
+#wardrobe #prevLook{left:2%;transform:rotate(180deg)}
+#wardrobe #nextLook{right:2%}
+#wardrobe :is(.dir,#cancelLook):hover{background:#fff7df;color:#3a2a14}
+.lookIdentity{margin:-1vh 0 0;text-shadow:0 2px 8px #0007}
+#lookName{display:inline-block;letter-spacing:.1em;font-size:1.75em;line-height:1.25}
+#lookCaption{font-size:1em;letter-spacing:.04em;margin:.5vh 0}
+#lookCount{display:flex;gap:1em;align-items:center;letter-spacing:.19em;color:var(--gold);font:600 .86em/1.4 Georgia,serif}
+#lookCount:before,#lookCount:after{content:"";width:3em;height:1px;background:linear-gradient(90deg,transparent,#ffdf8e)}
+#lookCount:after{transform:scaleX(-1)}
+#lookDots{display:flex;gap:.12em;align-items:center}
+#lookDots button{display:grid;place-items:center;width:1.35em;aspect-ratio:1;background:none;border:none;padding:0;transition:width .2s}
+#lookDots button:before{content:"";height:.42em;width:.42em;border-radius:1em;background:#ffffff6e}
+#lookDots button:hover:before{background:white}
+#lookDots button[aria-pressed=true]{width:2.25em}
+#lookDots button[aria-pressed=true]:before{width:1.85em;background:var(--gold)}
+#wardrobe #chooseLook{margin:.75vh auto;padding:.68em 3em;border-radius:3em;line-height:1.25;font-size:1.12em;
+ color:#542e11;background:linear-gradient(#ffedb4,#ffcc65);box-shadow:inset 0 2px #fff8db,0 4px #bb712e,0 .39em 1em #39170445}
+#wardrobe #chooseLook:hover{background:#ffe7a2;transform:translateY(-2px)}
+#wardrobe small{margin-top:.6vh;letter-spacing:.07em;font-size:.78em;color:#fffbede0}
+#pet .petPhoto{position:absolute;left:0;bottom:5px;width:100%;height:100%;object-fit:contain;object-position:50% 100%;pointer-events:none;transform-origin:50% 88%}
+#pet .petPhoto[data-look="sleeping"]{height:77%}
+#pet.idling .petPhoto{animation:restPet 3.5s ease-in-out infinite}
+@keyframes restPet{50%{translate:0 -2%;scale:1.012 .988}}
+.voiceStar img{object-fit:contain}
+#openingRoom .roomMicArt{width:1.6em;height:1.6em;object-fit:contain;vertical-align:-.45em;margin-right:.45em}
+#sceneWarm{position:absolute;right:4vw;bottom:2vh;color:#fffcf4;background:#102e47cf;border-radius:2em;font-size:14px;padding:.34em 1em}
+#sceneWarm:before{content:"";display:inline-block;vertical-align:-.12em;border:.15em solid #fff5;border-top-color:#ffe6a1;
+ width:.8em;aspect-ratio:1;animation:orbit 1s linear infinite;border-radius:50%;margin-right:.62em}
+body:has(:is(#openingRoom,#wardrobe,#post,#pairVisit,#dayLine,#logbook)[open]) #pet{visibility:hidden}
+body:has(dialog[open]) :is(#mast,#playNow,#pet,.gleam,.shine) *{animation-play-state:paused!important}
+@media(max-height:680px){#wardrobe{--fig:36vh}#wardrobe[open]{gap:.7vh}.lookStage{height:40vh}}

@@ -1,120 +1,132 @@
-"""编译获准的两份虚构剧本。仅提取明文；不执行 Markdown 或评分台脚本。"""
+"""Compile only the two reviewed UTF-8 story sources as data. No markdown execution."""
 from pathlib import Path
+import argparse
 import hashlib
 import json
 import re
-import sys
 
-root = Path(__file__).resolve().parents[1]
-folder = root.parent / '剧本' / '律师职业探索游戏' / '01 剧本'
-files = [folder / '加急费_诉讼互动剧本.md', folder / '黄霁律师文件' / 'Orbit_并购律师的一天_游戏剧本.md']
-target = root / 'content' / 'rotation-scripts.js'
-
-
-def litigation(md):
-    acts = {}
-    bodies = re.split(r'(?m)^## (\d{2}|END)　([^\n]+)\n', md)
-    for k, name, content in zip(bodies[1::3], bodies[2::3], bodies[3::3]):
-        if k == 'END':
-            break
-        act = acts['L' + k] = dict(title=name, lines=[], options=[])
-        for raw in content.splitlines():
-            s = raw.strip()
-            if not s:
-                continue
-            if s.startswith('**留稿'):
-                act['prompt'] = s.split('**')[-1].strip()
-            elif s.startswith('**['):
-                flag, text = re.fullmatch(r'\*\*\[(.+?)\]\*\* (.*)', s).groups()
-                act['lines'].append([flag, text])
-            elif s.startswith('**'):
-                key, label = re.fullmatch(r'\*\*([A-C])　(.+)\*\*', s).groups()
-                act['options'].append(dict(key=key, label=label))
-            elif s.startswith('>'):
-                echo, flag, jump = re.fullmatch(r'> (.+?)\s*〔记 (\w+) → (\d\d|END)〕', s).groups()
-                act['options'][-1].update(echo=echo, flag=flag, jump=jump if jump == 'END' else 'L' + jump)
-            elif s.startswith('*'):
-                act['slug'] = s.strip('*')
-            else:
-                act['lines'].append(['',s])
-        assert all('jump' in q for q in act['options'])
-        assert len(act['options']) == (3 if k == '11' else 2)
-    endings = [dict(id=k,title=title,flag=flag,text=body) for k,title,flag,body in
-               re.findall(r'(?m)^### (E\d)　(.+?)　\[(.*?)\]\n\n([^\n]+)', md)]
-    reflection = re.findall(r'(?m)^- [A-E]　(.+)$', md.split('## 个人复盘')[1])
-    assert len(acts)==19 and len(endings)==6 and len(reflection)==5
-    assert [k for k,v in acts.items() if 'prompt' in v]==['L02','L11','L15','L16','L17']
-    return acts, endings, reflection
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / 'content/rotation-scripts.js'
+PIN = {
+    'loan': 'c45ef5a5f43850c87715bb4a18891dd0877b63907875bb912d0d0228529e25b3',
+    'ma': '12aef403f29275e403ec987c2ca570de2fdd772512fb8a4acc373ffa72bbb3d1',
+}
 
 
-def table(part):
-    return [[z.strip() for z in line.strip('|').split('|')]
-            for line in part.splitlines() if line.startswith('|') and '---' not in line][1:]
+def read(name):
+    b = (ROOT / f'content/scripts/{name}.md').read_bytes()
+    # Git installations that check out CRLF should still verify the upstream blob.
+    for candidate in (b, b.replace(b'\r\n', b'\n'), b.replace(b'\r\n', b'\n').replace(b'\n', b'\r\n')):
+        if hashlib.sha256(candidate).hexdigest() == PIN[name]:
+            return candidate.decode('utf8').replace('\r\n', '\n')
+    raise ValueError(f'{name}: unreviewed source, check branch & story adapter before updating PIN')
 
 
-def mergers(md):
-    acts = {}
-    bodies = re.split(r'(?m)^#### (M\d\d)：([^\n]+)\n', md)
-    # A chapter's establishing paragraphs belong to its first interactive
-    # node. Collect dialogue only up to choices, never the answer or rubric.
-    openings = {}
-    for chapter in re.split(r'(?m)^### 第[一二三四五六七八九十]+幕｜[^\n]+\n',md)[1:]:
-        first = re.search(r'(?m)^#### (M\d\d)：',chapter)
-        if first:
-            openings[first[1]]=[v.strip() for v in chapter[:first.start()].splitlines() if v.strip()]
-    for k, title, raw in zip(bodies[1::3],bodies[2::3],bodies[3::3]):
-        part = raw.split('### ')[0].strip()
-        act = acts[k] = dict(title=title.split('（')[0],options=[])
-        before = re.split(r'(?m)^(?:[-|*]|参考答案：|主要观察：|后台：|审核规则：|反馈：)',part)[0]
-        dialogue = openings.get(k,[]) + [v.strip() for v in before.splitlines() if v.strip() and
-                                         not v.startswith(('界面读取','允许','玩家提交','问题：'))]
-        act['lines'] = [['',v] for v in dialogue]
-        if k=='M02':
-            act['review'] = re.search(r'参考答案：.*?\n+黄律师：“(.+?)”',part)[1]
-        if k in ['M09','M13','M15']:
-            act['rows'] = table(part)
-        elif k == 'M11':
-            act['rows'] = re.findall(r'(?m)^- (第.+)$',part)
-        else:
-            for row in table(part):
-                if re.fullmatch('[A-Z]',row[0]):
-                    opt = dict(key=row[0], label=row[1], echo=row[2])
-                    if len(row)>3:
-                        opt['carry']=row[3]
-                    act['options'].append(opt)
-            for code,label in re.findall(r'(?m)^- ([A-H])\. (.+)$', part):
-                act['options'].append(dict(key=code,label=label))
-            assert 2<=len(act['options'])<=8,k
-        match = re.search(r'参考答案：([A-H、]+)。',part)
-        if match:
-            act['correct']=match[1].replace('、','')
-        if k=='M05':
-            act['papers'] = [table(part),re.search(r'(?m)^2025年11月，.+',part)[0],re.search(r'(?m)^A银行.+',part)[0]]
-        if k=='M18':
-            act['versions']=re.findall(r'(?m)^第[58]\..+$',part)
-    assert len(acts)==20
-    assert {k:v['correct'] for k,v in acts.items() if 'correct' in v}==dict(M02='ABCF',M03='ABCDEH',M05='B',M12='C',M18='ABD')
-    assert [len(acts[k]['rows']) for k in ['M09','M11','M13','M15']]==[8,6,4,4]
-    assert len(acts['M18']['versions'])==4
-    assert len(openings)==12 and any('现场' in r[1] for r in acts['M01']['lines'])
-    assert all('参考答案' not in v and '主要观察' not in v for a in acts.values() for _,v in a['lines'])
-    return acts
+def clean(s):
+    return s.strip(' >\t').replace('*', '').replace('`', '').replace('<br>', ' ').strip()
 
 
-def build():
-    src=[x.read_bytes() for x in files]
-    cases, endings, reflection=litigation(src[0].decode('utf-8-sig'))
-    cases.update(mergers(src[1].decode('utf-8-sig')))
-    data=dict(version=1,sources=[hashlib.sha256(x).hexdigest() for x in src],cases=cases,endings=endings,reflection=reflection)
-    return ('// 由 tools/prepare_rotation.py 从两份虚构剧本生成；只含结构化文本。\nwindow.ROTATION_TEXT='+
-            json.dumps(data,ensure_ascii=False,indent=1).replace('<',r'\u003c')+';\n').encode('utf8')
+def rows(text, pattern):
+    return [[clean(cell) for cell in row.strip('|').split('|')]
+            for row in text.splitlines() if re.match(pattern, row)]
 
 
-if __name__=='__main__':
-    b=build()
-    if '--check' not in sys.argv:
-        target.write_bytes(b)
-    actual=target.read_bytes()
-    assert actual==b, '剧本与编译结果不同，请先检查原文版本'
-    print(target, len(b), hashlib.sha256(actual).hexdigest(), actual.splitlines()[0].decode())
-    print('L01-L19 / E1-E6 / 5 drafts / M01-M20: OK')
+def quotes(section):
+    return [clean(line) for line in section.splitlines()
+            if line.startswith('>') and clean(line)]
+
+
+def parse_loan(text):
+    head, terminal = text.split('### 终幕｜')
+    intro = [clean(line[3:]) for line in head.split('## 二、')[0].splitlines() if re.match(r'[123]\. ', line)]
+    chunks = re.split(r'(?m)^### 第 \d+ 幕｜', head)[1:]
+    assert len(chunks) == 8 and len(intro) == 3
+    scenes = {}
+    endings = {}
+    for i, chunk in enumerate(chunks, 1):
+        name, rest = chunk.split('\n', 1)
+        scenario, _, jump = rest.partition('> **→ 剧情承接')
+        lines = quotes(scenario)
+        day, time, title = re.match(r'(\S+) (\d+:\d+) · (.+?)（', name).groups()
+        choices = rows(scenario, r'^\| \*\*[A-E]\*\* \|')
+        assert ''.join(row[0] for row in choices) == ('ABCDE' if i == 8 else 'ABC')
+        options = []
+        for key, label, echo, tags in choices:
+            # The score directions only describe observations; never add outcome points.
+            directions = {dict(互动方式='interaction',节奏结构='rhythm',节奏='rhythm',
+                               任务方式='task',关注='focus',成就反馈='feedback')[axis]: int(n)
+                          for axis, n in re.findall(r'(互动方式|节奏结构|节奏|任务方式|关注|成就反馈) ([-+]?\d+)', tags)}
+            skills = list(dict.fromkeys(re.findall(r'(?<![\u4e00-\u9fff])[核商文沟创辩](?![\u4e00-\u9fff])', tags)))
+            options.append(dict(key=key, label=label, echo=echo, axes=directions, skills=skills))
+        if i == 5:
+            lines[-1] = lines[-1].split('（本幕')[0]
+        effects = []
+        if i in (5, 7):
+            effects = [clean(line.split('）* ')[1]) for line in scenario.splitlines() if '  - *（若' in line]
+            assert len(effects) == 2
+        if i == 6:
+            effects = [s.split(']：')[1] for s in lines if s.startswith('- [证据')]
+            lines = ['  '.join(c.strip() for c in s.strip('|').split('|')) if s.startswith('|') else s
+                     for s in lines if not s.startswith(('- [证据', '| 时间', '|---'))]
+        if i == 8:
+            for item in re.split(r'(?m)^> \*\*结局 ', scenario.split('**当晚 20:30')[0])[1:]:
+                code, text = item.split('｜', 1)
+                endings[code] = [clean(text.split('　')[0])] + [s.removeprefix('- ') for s in quotes(text)]
+            lines = lines[-2:]
+        scenes[f'L{i:02d}'] = dict(title=title, day=day, time=time, lines=lines, options=options,
+                                  transition=clean(jump.split('：', 1)[1].splitlines()[0]) if jump else '',
+                                  effects=effects)
+    assert list(endings) == ['E1', 'E2', 'E3']
+    return dict(cases=scenes, endings=endings, loanIntro=intro, survey=rows(terminal, r'^\| \*\*Q\d'))
+
+
+def parse_merger(text):
+    story, rest = text.split('### 第九幕｜')
+    scenes = {}
+    heads = re.split(r'(?m)^### 第.幕｜', story)[1:]
+    assert len(heads) == 8
+    for part in heads[1:]:
+        heading, part = part.split('\n', 1)
+        time, title = heading.split(' ', 1)
+        while '#### M' in part:
+            context, part = part.split('#### ', 1)
+            key, part = part.split('：', 1)
+            ask, part = part.split('\n', 1)
+            choices, part = part.split('【解析·', 1)
+            power, part = part.split('】', 1)
+            part = part.split('\n', 1)[1]
+            options = [dict(key=letter, label=label) for letter, label in re.findall(r'(?m)^- ([ABC])\. (.+)$', choices)]
+            assert ''.join(row['key'] for row in options) == 'ABC'
+            scenes[key] = dict(title=title, day='项目当日', time=time, lines=[clean(context.strip())],
+                               ask=ask, options=options, power=power)
+    assert list(scenes) == [f'M{i:02d}' for i in range(1, 9)]
+    feel = rows(rest, r'^\| (?:压力感|消耗感|投入感|掌控感|再做意愿) ')
+    prompts = rows(rest, r'^\| (?:主动核实|追问/|面对催促|起草一份|分工/)')
+    assert len(feel) == len(prompts) == 5
+    return dict(cases=scenes, maIntro=heads[0].split('\n', 1)[1].strip(), maFeel=feel,
+                review=prompts, reviewLine=rest.split('小饼：“', 1)[1].split('”', 1)[0])
+
+
+def main(check):
+    data = parse_loan(read('loan'))
+    ma = parse_merger(read('ma'))
+    data['cases'].update(ma.pop('cases'))
+    data.update(ma, sources=list(PIN.values()))
+    assert len(data['survey']) == 4
+    count = sum(len(a['options']) for a in data['cases'].values())
+    assert count == 50
+    body = json.dumps(data, ensure_ascii=False, indent=1).replace('<', r'\u003c')
+    js = '// Generated by tools/prepare_rotation.py from content/scripts/*.md\nwindow.ROTATION_TEXT=' + body + ';\n'
+    if not check:
+        OUT.write_bytes(js.encode('utf8'))
+    if OUT.read_text(encoding='utf8') != js:
+        raise SystemExit('content/rotation-scripts.js is stale')
+    b = OUT.read_bytes()
+    print('verified: loan 8 + merger 8,', count, 'options, 3 endings, 4 + 5 self-reports')
+    print(OUT, len(b), hashlib.sha256(b).hexdigest(), js.splitlines()[0])
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--check', action='store_true')
+    main(parser.parse_args().check)

@@ -35,12 +35,6 @@ class LocalPreview(ThreadingHTTPServer):
 class Handler(http.server.SimpleHTTPRequestHandler):
     def log_message(self,*args):pass
     def do_GET(self):
-        if self.path=='/source-preview':
-            # Tests can hold individual scripts; the real game only serves the compiled index.
-            page=(ROOT/'src/index.template').read_bytes()
-            self.send_response(200); self.send_header('Content-Type','text/html; charset=utf-8')
-            self.send_header('Content-Length',str(len(page)))
-            self.end_headers(); self.wfile.write(page); return
         if self.path=='/lifecycle-away':
             page=b'<!doctype html><meta charset=utf-8><link rel=icon href="data:,"><title>History cache check</title>'
             self.send_response(200);self.send_header('Content-Type','text/html')
@@ -48,6 +42,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.end_headers();self.wfile.write(page);return
         public={'/art/orbi/orbi-idle.svg','/art/orbi/cinema/bay-entry.jpg',
                 '/art/orbi/cinema/V01-cover.jpg','/art/orbi/title/start.png','/art/orbi/title/wordmark.png'}
+        public.update({'/art/orbi/cinema/standby.mp4','/art/orbi/cinema/finale.mp4','/art/orbi/cinema/prelude.webp',
+                       '/art/orbi/title/start.webp','/art/orbi/title/wordmark.webp'})
+        public.update('/art/orbi/pair/'+f.name for f in (ROOT/'art/orbi/pair').glob('*.webp'))
         public.update('/art/orbi/cinema/'+k+'.mp4' for k in ('V01','V02','V03','V04a','V04b','V04','V05'))
         if self.path.startswith(('/.','/qa/','/art/')) and self.path not in public:
             return self.send_error(404)
@@ -100,8 +97,9 @@ def desktop(channel='chrome',http=False,size=(1440,900),reduced=False,history_ca
             startup=({'ignore_default_args':['--disable-back-forward-cache'],
                       'args':['--enable-features=BackForwardCache']} if history_cache else {})
             br=pw.chromium.launch(headless=True,channel=channel,**startup)
-            p=br.new_page(viewport=dict(width=size[0],height=size[1]),accept_downloads=True,device_scale_factor=scale,
+            context=br.new_context(viewport=dict(width=size[0],height=size[1]),accept_downloads=True,device_scale_factor=scale,
                           reduced_motion='reduce' if reduced else 'no-preference')
+            p=context.new_page()
             p.set_default_timeout(18000)
             p.set_default_navigation_timeout(90000)
             p.on('pageerror',lambda e: (failed.append(str(e)),print('PAGE ERROR',str(e),flush=True)))
@@ -113,7 +111,9 @@ def desktop(channel='chrome',http=False,size=(1440,900),reduced=False,history_ca
             try:
                 yield p,base
                 assert not failed,failed
-            finally:br.close()
+            finally:
+                try:context.close()
+                finally:br.close()
     finally:
         if server:server.shutdown();server.server_close()
 def snap(p,dest,name,delay=100):

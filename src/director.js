@@ -10,17 +10,33 @@ window.directStudio = async function(J,pause) {
   let life=false,pinsDirty=true;
   const pinRects=new Map(),pins=document.getElementById('pins');
   let crossing=null;
-  const modes=new Set(['dawn','answer','calling','pet','outfit','jobs','journal']);
+  const modes=new Set(['dawn','answer','calling','outlook','pet','outfit','jobs','journal']);
   const pos=v(presets.dawn[0]), aim=v(presets.dawn[1]);
   let fov=presets.dawn[2], shift=0, mode='dawn', config={}, enabled=false, drag, hovered='', ts=0;
-  let yaw=0,pitch=0,zoom=1,readZoom=1,dirty=true,raf=0,disposed=false,lost=false;
+  let yaw=0,pitch=0,zoom=1,readZoom=1,dirty=true,raf=0,initialized=false,disposed=false,lost=false;
   const active=new Map(), disposers=[];
   function listen(target,event,fn,opt) {
     target.addEventListener(event,fn,opt); disposers.push(()=>target.removeEventListener(event,fn,opt));
   }
+  // Read-only overlays show the existing frame. No hidden water, actors
+  // or camera work. Direct interaction and camera moves stay at full speed.
+  let lastDraw=0,ambient=false;
+  const overlays=['dayLine','openingRoom','logbook','wardrobe','pairVisit'].map(id=>document.getElementById(id)).filter(Boolean);
+  const conversation=document.getElementById('conversation');
+  const obscured=()=>document.hidden||conversation&&!conversation.hidden||overlays.some(n=>n.open)||window.cinema?.resting;
+  const watch=new MutationObserver(()=>wake());
+  overlays.forEach(n=>watch.observe(n,{attributes:true,attributeFilter:['open']}));
+  if(conversation)watch.observe(conversation,{attributes:true,attributeFilter:['hidden']});
+  const endPanel=document.getElementById('post');
+  if(endPanel)watch.observe(endPanel,{attributes:true,attributeFilter:['open','data-view','data-flow']});
+  disposers.push(()=>watch.disconnect());
+  listen(document,'visibilitychange',()=>{if(!document.hidden)wake()});
   function wake() {
+    ambient=false;
     dirty=true;
-    if(!raf&&!disposed&&!lost) raf=requestAnimationFrame(tick);
+    // A quick skip or live transcript can change an overlay during async
+    // compilation. Record that it needs a draw; project only after binding.
+    if(initialized&&!raf&&!disposed&&!lost) raf=requestAnimationFrame(tick);
   }
   function cancel(id,finish=false) {
     const prev=active.get(id);
@@ -47,8 +63,16 @@ window.directStudio = async function(J,pause) {
       clockNow=now;
       active.forEach(advance)
     }
-    if(dirty||active.size) render();
-    if(active.size||life)wake();
+    if(obscured()){if(active.size)wake();return}
+    if(ambient&&now-lastDraw<31){raf=requestAnimationFrame(tick);return}
+    lastDraw=now;
+    if(dirty||active.size)render();
+    if(active.size)wake();
+    else if(life&&!raf&&!obscured()){
+      // Idle NPC blinks and the water don't need a full-rate 3D pass.
+      // Any real input / movement bypasses this cap via wake().
+      ambient=dirty=true;raf=requestAnimationFrame(tick)
+    }
   }
   function point(o) {
     const a=o.localAnchor?o.g.localToWorld(o.localAnchor.clone()):o.anchor.clone().add(room.position);
@@ -80,6 +104,9 @@ window.directStudio = async function(J,pause) {
   }
   function render() {
     if(disposed||lost)return; dirty=false;
+    if(window.cinema?.resting&&!active.size){
+      window.cinema.render(api,mode,performance.now());life=false;project();return
+    }
     camera.position.copy(pos);camera.fov=fov;camera.aspect=innerWidth/innerHeight;camera.lookAt(aim);
     camera.setViewOffset(innerWidth,innerHeight,Math.round(shift*innerWidth),0,innerWidth,innerHeight);
     camera.updateProjectionMatrix();camera.updateMatrixWorld(true);
@@ -317,7 +344,7 @@ window.directStudio = async function(J,pause) {
   let start=performance.now();
   for(const t of warm){
     renderer.initTexture(t);
-    if(pause&&performance.now()-start>28){await pause();start=performance.now()}
+    if(pause&&performance.now()-start>9){await pause();start=performance.now()}
   }
   warm.clear();
   if(compilation){
@@ -384,9 +411,10 @@ window.directStudio = async function(J,pause) {
     renderer.render(scene,camera)
   }
   renderer.setScissorTest(false);
-  if(!document.body.dataset.phase||document.body.dataset.phase==='launch'){
-    go('postcard',true)
-  }
-  else go('dawn',true);
+  // The title is the standby reel. Prepare the first playable camera behind it.
+  // Returning through the back/forward cache must keep the live context.
+  // A real unload, however, can release the large buffers straight away.
+  listen(window,'pagehide',e=>{if(!e.persisted)dispose()});
+  initialized=true;go('dawn',true);
   return api;
 };

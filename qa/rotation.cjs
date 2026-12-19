@@ -1,116 +1,108 @@
-// Executable rehearsal of the authors' six paths, all evidence tiers and the deal tasks.
-const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
-global.window=globalThis;
-for(const name of ['content/rotation-scripts','content/rotation','content/rotation-rules','src/rotation-core','src/rotation-save','content/rotation-props']){
- const file=path.resolve(__dirname,'../'+name+'.js');
- vm.runInThisContext(fs.readFileSync(file,'utf8'),{filename:file})
-}
-const R=RotationCore,C=ROTATION_TEXT.cases;
-function enter(track){
- const s=R.fresh();assert.equal(R.start(s,track),false);
- s.stage='desk';assert(R.start(s,track));assert(!R.start(s,track));return s
-}
-let visited=new Set(),transitions=0;
-function turn(s,keys,rows=[]){
- const id=s.id;visited.add(id);
- const desc=ROTATION.scenes[id],a=C[id];
- assert(desc&&a&&ROTATION.cast[desc.speaker],id);
- if(desc.peer)assert(ROTATION.cast[desc.peer]);
- if(a.prompt){
-  assert.equal(s.mode,'write');
-  assert(!R.submit(s));s.draft.note='留稿 '+id;s.mode='task'
+// Enumerate all 3^7*5 litigation and 3^8 acquisition paths. Run: node qa/rotation.cjs
+'use strict';
+const assert=require('node:assert/strict');
+global.window=global;
+for(const name of ['content/rotation-scripts','content/rotation','content/rotation-rules','src/rotation-core','src/rotation-save','content/rotation-props'])require('../'+name);
+const R=RotationCore,C=ROTATION_TEXT.cases,S=RotationSave;
+const ids=Object.keys(C);
+assert.equal(ids.length,16);
+assert.equal(ids.flatMap(id=>C[id].options).length,50);
+const attempts=new Set();
+const expectedPowers=['洞察力','沟通力','洞察力','领导力','领导力','表达力','判断力','沟通力'];
+const counters={L:0,M:0,E1:0,E2:0,E3:0};
+function checkPapers(s){
+ const papers=rotationPapers(s);
+ assert.deepEqual(Object.keys(papers),['client','chat','contract','bank','report']);
+ for(const [key,paper] of Object.entries(papers)){
+  assert(paper.title&&paper.source);
+  assert((key==='report'||paper.lines.length>0)&&paper.lines.every(x=>typeof x==='string'));
+  assert(!/加急费|制衣厂|undefined|\[object Object\]/.test(JSON.stringify(paper)))
  }
- assert(!R.submit(s));s.draft.keys=[...keys];s.draft.rows=rows;
- assert(R.submit(s),id);assert(!R.submit(s));
- assert(R.feedback(s).text);
- const t=RotationSave.restore(JSON.parse(JSON.stringify(s)));
- assert(t&&t.mode==='echo'&&t.id===id,id);
- assert.equal(R.answer(t),R.answer(s));
- assert.deepEqual(R.carry(t),R.carry(s));
- const props=rotationPapers(t);
- for(const [k,v] of Object.entries(props))assert(v.lines.length&&v.lines.every(z=>typeof z==='string'),k+' '+id);
- assert(!JSON.stringify(props).includes('undefined'));
- if(id==='L04'||id==='L05')assert(!JSON.stringify(props).includes('盒饭'));
- if(id==='L11')assert(!R.flags(s).has('found'));
- if(id==='L17'){
-  const f=R.flags(s),offer=f.has('found')?'28 万元':f.has('ledger')?'16 万元':'10 万元';
-  assert.equal(props.bank.pocket.against[1],offer);
-  assert(props.bank.lines[0].includes(offer))
- }
- s.draft.seen=['contract'];
- s.draft.clips=[props.contract.title+' · 第 1 段：'+props.contract.lines[0].slice(0,8)];
- s.draft.will=4;
- assert(R.advance(s));assert(!R.advance(s));transitions++;
- const replay=R.archive(s,s.path.length-1);
- assert.deepEqual(replay.papers.contract,props.contract,id);
- assert.equal(replay.traces[0]?.key,'contract',id);
- assert.deepEqual(R.lines(replay.past),R.lines(t),id)
+ return papers
 }
-function litigate(opt,other='A'){
- const s=enter('L');
- while(s.id!=='END'){
-  if(s.stage==='leave'){
-   assert.equal(s.id,'L18');s.stage='night';assert(RotationSave.restore(s));s.stage='play'
+function root(track){
+ const s=R.fresh();assert(!R.start(s,track));s.stage='desk';
+ assert(!R.start(s,'Q'));assert(!R.start(s,'__proto__'));
+ assert(R.start(s,track));assert.equal(s.mode,'brief');assert.equal(S.restore(s).mode,'brief');
+ assert(!R.submit(s));assert(!R.advance(s));
+ if(track==='M'){assert.equal(R.scene(s).time,'09:00');assert.equal(R.scene(s).set,'car')}
+ else assert.equal(R.scene(s).lines.length,3);
+ s.mode='task';return s
+}
+function turn(s,key){
+ const {id}=s;
+ const sample=!attempts.has(id+key);
+ if(sample){
+  checkPapers(s);
+  assert(!R.submit(s));
+  assert(!R.complete(id,{keys:['A','B']}));assert(!R.complete(id,{keys:['Z']}));
+  const sc=R.scene(s);assert(ROTATION.cast[sc.speaker]&&sc.ask&&sc.line);
+  if(sc.peer)assert(ROTATION.cast[sc.peer]);
+  if(s.track==='M'){
+   assert.equal(C[id].options.length,3);assert.equal(sc.ask,C[id].ask);
+   assert(C[id].power.endsWith(expectedPowers[+id[2]-1]))
   }
-  turn(s,opt[s.id]||other)
+  assert.equal(S.restore(s).mode,'task');
+  attempts.add(id+key)
  }
- assert.equal(s.stage,'reflect');
- const o=R.outcome(s),r=RotationSave.restore(s);
- assert.deepEqual(o,R.outcome(r));assert(R.report(s).includes(o.title));
- const early=['A','B'].includes(opt.L11);
- assert.equal(s.path.length,early?14:18);
- assert.equal(s.path.some(r=>r.id==='L15'),!early);
- if(early)assert(!R.flags(s).has('found')&&!R.flags(s).has('missing'));
- return o
+ s.draft.keys=[key];s.draft.elapsed=+id[2]%2?8000:8001;
+ assert(R.submit(s));assert(!R.submit(s));
+ if(sample){
+  assert.equal(S.restore(s).mode,'echo');
+  assert.equal(R.submitted(s).length,s.path.length+1);assert(R.feedback(s).text.length>4);
+  assert.equal(R.answer(s),C[id].options.find(q=>q.key===key).label)
+ }
+ assert(R.advance(s));assert(!R.advance(s));
+ if(sample){
+  const obs=R.observed(s).at(-1);assert.equal(obs.hesitation,+id[2]%2===0);
+  assert.equal(R.choice(s,id),key);assert.equal(R.skipped(s).length,0)
+ }
 }
-const paths=[
- [{L11:'A'},'A','E1',200000,0],
- [{L11:'B'},'A','E2',195000,0],
- [{L11:'C',L17:'B'},'A','E3',0,150000],
- [{L07:'B',L11:'C',L13:'B',L17:'B'},'A','E4',80000,70000],
- [{L07:'B',L11:'C',L17:'B'},'A','E5',0,150000],
- [{L11:'C',L17:'A'},'B','E6',280000,0],
- [{L07:'B',L11:'C',L13:'B',L17:'A'},'A','E6',160000,0],
- [{L07:'B',L11:'C',L17:'A'},'A','E6',100000,50000]
-];
-for(const [opt,other,id,received,unpaid] of paths){
- const o=litigate(opt,other);assert.deepEqual([o.id,o.received,o.unpaid],[id,received,unpaid]);
- console.log(id,o.title,received,unpaid)
-}
-for(let i=0;i<16;i++){
- const [L04,L07,L13,L17]=[1,2,4,8].map(x=>i&x?'B':'A');
- const o=litigate({L04,L07,L11:'C',L13,L17});
- const strong=L04==='B'||L07==='A';
- assert.equal(o.id,L17==='A'?'E6':strong?'E3':L13==='B'?'E4':'E5')
-}
-for(const k of ['A','B','C']){
- const s=enter('M');
- for(let i=1;i<=20;i++){
-  const id='M'+String(i).padStart(2,'0'),a=C[id];assert.equal(s.id,id);
-  const choice=a.correct??({M09:'ABD',M11:'BD',M13:'',M15:'',M20:k==='B'?'E':k})[id]??'';
-  const keys=choice||(!R.matrix.has(id)?(a.options.find(a=>a.key===k)?k:'A'):'');
-  if(id==='M09'){
-   assert.equal(R.carry(s).some(t=>t.includes('时间更紧')),k==='C');
-   assert.equal(R.feedback({...s,draft:{keys:['H']}}).ok,false)
+function dfs(s,keys){
+ if(s.stage==='leave'){
+  assert.equal(s.id,'END');assert.equal(s.path.length,8);
+  counters[s.track]++;
+  if(s.track==='L'){
+   const expected=keys[6]==='A'?'E1':keys[4]!=='B'?'E2':keys[6]==='C'?'E1':'E3';
+   const end=R.outcome(s);assert.equal(end.code,expected);counters[expected]++;
+   const final=end.lines.join('');
+   assert(!/若 |\[证据|若第/.test(final));
+   assert.equal(final.includes('确认条'),keys[6]==='A');
+   assert.equal(final.includes('留在了案卷'),expected==='E1'&&keys[4]!=='B');
+   if(expected==='E2')assert(final.includes('上诉')&&final.includes('一分钱没拿到'));
+   if(expected==='E3')assert(final.includes('驳回')&&final.includes('没认定还了 5 万'))
   }
-  if(id==='M17')assert(R.carry(s)[0].includes(R.selected(s,'M16').echo));
-  if(id==='M18')assert.equal(R.feedback({...s,draft:{keys:['A']}}).ok,false);
-  turn(s,keys,id==='M13'?[0,0,0,0]:id==='M15'?[0,1,2,3]:[]);
-  if(R.learn(id))assert(R.feedback({id,draft:s.path.at(-1).answer}).ok,id)
+  return
  }
- assert.equal(s.stage,'leave');assert.equal(s.id,'END');s.stage='call';
- assert(R.inbox(s).includes(R.selected(s,'M19').echo));
- assert.equal(R.clock(s),k==='B'?'21:25':'22:10');
- assert.deepEqual(R.outcome(s),R.outcome(RotationSave.restore(s)));
- console.log('M',k,R.outcome(s).title,R.debrief(s))
+ if(s.id==='L05')assert.equal(R.carry(s)[0].includes('按月份'),keys[0]==='C');
+ if(s.id==='L06')assert.equal(R.carry(s)[0].includes('马上递上'),keys[4]!=='B');
+ if(s.id==='L07')assert.equal(R.carry(s)[0].includes('表情很硬'),keys[5]==='A');
+ if(s.id==='L08')assert(R.carry(s).join('').includes(R.outcome(s).title));
+ for(const {key} of C[s.id].options){
+  const t={...s,path:s.path.slice(),draft:R.blank()};
+  turn(t,key);dfs(t,keys+key)
+ }
 }
-const check=enter('L');
-assert(!RotationSave.restore({...check,id:'L17'}));
-assert(!RotationSave.restore({...check,path:[{id:'M18'}]}));
-assert.equal(RotationSave.restore({...check,draft:{keys:['bad'],will:7}}).draft.will,null);
-assert.deepEqual(RotationSave.restore({...check,draft:{keys:[],seen:['chat','chat','<unsafe>']}}).draft.seen,['chat']);
-assert.equal(RotationSave.restore({...R.fresh(),stage:'outbound'}).walk,true);
-assert.equal(R.practice(check).will,'未填');
-assert.equal(R.practice(check).cost,'未填');
-assert.equal(visited.size,39);
-console.log('PASS',visited.size,'scenes;',transitions,'transitions; no premature disclosure; restore, costs and all branch tiers');
+for(const track of ['L','M']){
+ const s=root(track);dfs(s,'');
+ for(const k of 'ABCABCAB')turn(s,k);
+ s.stage='journal';
+ assert(S.restore(s));assert.equal(s.path.length,8);
+ for(const target of ['morning','desk',...(track==='M'?['brief']:[]),...R.order(s),'leave','night','reflect']){
+  const a=R.seek(s,track,target),q=S.restore(a);
+  assert(q,target);assert.deepEqual(q.gaps,R.skipped(a));
+  if(q.stage==='play')assert.equal(q.path.length,+q.id[2]-1)
+ }
+ const wrong=structuredClone(s);wrong.path[1].id=wrong.path[0].id;
+ assert.equal(S.restore(wrong),null);
+ const spoof=structuredClone(s);spoof.path[0].answer.keys=['<script>'];
+ assert.equal(S.restore(spoof),null);
+ const jump=R.seek(s,track==='L'?'M':'L','reflect');
+ assert.equal(jump.path.length,0);assert.equal(jump.gaps.length,8);
+ assert.equal(R.seek(s,track,track+'09'),null)
+}
+assert.deepEqual(C.L08.options[4].axes,{});
+assert.equal(R.outcome(R.seek(root('L'),'L','L08')).code,'');
+assert.equal(counters.L,10935);assert.equal(counters.M,6561);assert.equal(attempts.size,50);
+assert.equal(counters.E1+counters.E2+counters.E3,counters.L);
+console.log('PASS all 17,496 complete paths; 16 questions, 50 choices, 5 material slots, 27 seek targets, save validation',counters);
