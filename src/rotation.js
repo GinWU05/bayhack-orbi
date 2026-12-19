@@ -476,6 +476,21 @@
     if(s.stage!=='reflect')return;
     s.stage='journal';futurePort.notify('scene.reflect',{packId:LESSON.id,count:s.path.length});
     futurePort.notify('scene.exit',{packId:LESSON.id,count:s.path.length});break;
+   case 'job-intel':{
+    const trackLabel=s.track==='M'?'并购律师线（非诉讼方向体验）':s.track==='L'?'诉讼律师线（争议解决方向体验）':'';
+    const againText=s.again!==null?(s.track==='L'?reflection:closing)[s.again]:'';
+    const ctx=[trackLabel,againText?'再试意愿：'+againText:''].filter(Boolean).join(' · ');
+    window.orbiJobIntel?.open({track:s.track,careerContext:ctx});return
+   }
+   case 'eigenflux':{
+    const againText=s.again!==null?(s.track==='L'?reflection:closing)[s.again]:'';
+    window.orbiEigenFlux?.open({
+     track:s.track,
+     againText,
+     tiringText:s.tiring||'',
+     supportText:s.support||''
+    });return
+   }
    case 'open':open(b);return;
    case 'back':s.view='';break;
    case 'diff':
