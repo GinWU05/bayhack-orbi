@@ -96,11 +96,22 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
   }
  }
 
+ function formatInterviewLines(text) {
+  if (!text) return text;
+  let out = String(text).replace(/\r\n?/g, '\n');
+  out = out.replace(/([^\n])[ \t]+(Q(?:10|[1-9])\s*[：:.、])/g, '$1\n$2');
+  out = out.replace(/([^A-Za-z\s])(Q(?:10|[1-9])\s*[：:.、])/g, '$1\n$2');
+  out = out.replace(/([^\n])[ \t]+([ABC]\s*[：:.])/g, '$1\n$2');
+  out = out.replace(/([^A-Za-z\s])([ABC]\s*[：:.])/g, '$1\n$2');
+  out = out.replace(/([。！？!?；;])[ \t]*([ABC]\s*[、，](?!\s*[BC或和与/]))/g, '$1\n$2');
+  return out.replace(/[ \t]+\n/g, '\n').replace(/\n[ \t]+/g, '\n').replace(/\n{3,}/g, '\n\n');
+ }
+
  function message(text, mine = false, { tag = '', emotionLabel = '' } = {}) {
   const p = document.createElement('p');
   p.className = mine ? 'mine' : 'answer';
   const body = document.createElement('span');
-  body.textContent = text;
+  body.textContent = mine ? text : formatInterviewLines(text);
   p.appendChild(body);
   if (tag) {
    const t = document.createElement('span');
@@ -191,7 +202,7 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
    assistantRunBubbles.set(key, rec);
   }
   if (typeof text === 'string') {
-   rec.body.textContent = text || '…';
+   rec.body.textContent = formatInterviewLines(text) || '…';
   }
   if (statusTag !== undefined) {
    const label = rec.kind === 'backchannel' && !statusTag ? '附和' : statusTag;
