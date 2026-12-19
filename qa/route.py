@@ -48,9 +48,9 @@ def scene(p,base,width,play=True):
  else:p.goto(base+'index.html')
  start(p)
  print(device(p))
- frame('01-window',2600);p.click('#skip');frame('02-pass')
- go('job-1');assert '方向预览' in txt() and not p.query_selector('[data-a=person]')
- go('job-0');go('person');p.wait_for_selector('[data-a=begin]')
+ frame('01-window',2600);p.click('#skip');frame('02-offer')
+ go('job-1');assert '方向预览' in txt() and not p.query_selector('[data-a=accept]')
+ go('job-0');accept_offer(p,'person');p.wait_for_selector('[data-a=begin]')
  frame('03-brief',935);go('table');frame('04-work')
  # Hit actual 3D objects, not labels.
  coords=p.evaluate("""()=>Object.entries(studio.targets).map(([k,o])=>{
@@ -104,7 +104,7 @@ def scene(p,base,width,play=True):
  go('after');phase('evening');frame('17-evening')
  go('pref-1');go('careers');go('after')
  with p.expect_download() as result:go('save')
- out=Path('qa/sample.txt') if width==1440 else Path('.qa-local')/('sample-'+str(width)+'.txt')
+ out=audit_path('qa/sample.txt') if width==1440 else Path('.qa-local')/('sample-'+str(width)+'.txt')
  result.value.save_as(out);readback(out)
  report=out.read_text('utf-8-sig')
  assert all(word in report for word in ['旧邮箱','段 2','第 3 稿','申报','第 3 页','未对外发送'])

@@ -37,8 +37,10 @@ window.makeReader=function({drawer,escape:esc,btn,row,show,toast,model,choose,co
   keys=items.slice();drag=null;
   if(!items.includes(pending?.slot))pending=null;
   const [k]=keys,b=model(),a=b.item(k),dual=keys.length===2;
-  if(reveal&&b.valid(b.refs[k])){
-   active[k]=b.refs[k].start;studio.reveal(k,b.refs[k])
+  const receipt=reveal==='receipt'?b.drafts.at(-1):null;
+  const target=receipt?receipt.refs[k]:b.refs[k];
+  if(reveal&&b.valid(target)){
+   active[k]=target.start;studio.reveal(k,target)
   }
   const tools='<div class="readerTools">'+btn('zoom',zoom?'标准字号':'放大字')+
    (dual?'':btn('plain',plain?'实物阅读':'简洁阅读'))+btn('undo','撤销')+
@@ -51,6 +53,8 @@ window.makeReader=function({drawer,escape:esc,btn,row,show,toast,model,choose,co
   }else{
    const idx=slots.indexOf(k);
    show(a.title,'结构化摘录　/　'+a.no+'　·　'+a.dateLong,
+    (receipt?'<div class="sourceVisit">'+btn('review','‹ 回看第 '+b.drafts.length+' 稿','link')+
+      (target?'<span>交件出处 · '+esc(b.place(target))+'</span>':'')+'</div>':'')+
     tools+hint+body(k)+zone+
     '<div id="partners" hidden><span class="sub">与哪一份并排？</span>'+row(...slots.filter(x=>x!==k).map(x=>btn('pair-'+x,b.item(x).title)))+'</div>'+
     row(btn('back','放回桌面'),btn(idx===2?'view-report':'view-'+slots[idx+1],idx===2?'打开底稿':'下一份材料'))+attachments);
@@ -63,8 +67,15 @@ window.makeReader=function({drawer,escape:esc,btn,row,show,toast,model,choose,co
    el.onscroll=()=>positions[key]=el.scrollTop;
    if(reveal&&key===k){
     const m=el.querySelector('mark');
-    if(m){el.scrollTop=m.getBoundingClientRect().top-el.getBoundingClientRect().top+el.scrollTop-32;
-     m.classList.add('trace')}
+    let first=m;
+    if(receipt&&b.valid(target)){
+     // The frame is the submitted passage. Normal ink remains the editable
+     // draft, even when its quote now comes from another page.
+     for(let i=target.start;i<=target.end;i++)el.children[i].classList.add('reference');
+     first=el.children[target.start]
+    }
+    if(first)el.scrollTop=first.getBoundingClientRect().top-el.getBoundingClientRect().top+el.scrollTop-32;
+    if(m&&target===b.refs[k])m.classList.add('trace')
    }
   }
   if(!reveal&&!dual)drawer.scrollTop=old;

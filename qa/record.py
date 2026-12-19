@@ -57,13 +57,20 @@ class ClockedTake:
    self.wait_for_timeout(34)
    if self.elapsed-before>timeout:raise AssertionError(expr)
 
-def record(p,base,script,name):
+def clocked_start(p,base):
  # Install the browser test clock before page load. No game variable or asset is replaced.
  t=datetime.datetime(2026,12,18,7,12,tzinfo=datetime.timezone.utc)
  p.clock.install(time=t);p.clock.pause_at(t+datetime.timedelta(seconds=15))
  p.goto(base+'PLAY.html')
  p.clock.run_for(350)
- assert p.evaluate('studio.renderer.info.render.calls>0')
+ deadline=time.monotonic()+65
+ while not p.evaluate('!!window.cinema && !!window.studio && studio.renderer.info.render.calls>0'):
+  if time.monotonic()>deadline:raise TimeoutError('No rendered frame under controlled browser clock')
+  # A shader compile/fence can outlive any number of simulated frames.
+  p.clock.run_for(35)
+
+def record(p,base,script,name):
+ clocked_start(p,base)
  candidate=ROOT/'.qa-local'/('take-'+name)
  candidate.parent.mkdir(parents=True,exist_ok=True)
  ff=subprocess.Popen(['ffmpeg','-hide_banner','-v','error','-y','-threads','2','-f','image2pipe',
@@ -81,7 +88,7 @@ def record(p,base,script,name):
  assert len(take.seen)>take.frames*.68
  readback(candidate)
  subprocess.run(['ffmpeg','-v','error','-i',str(candidate),'-f','null','-'],check=True)
- out=ROOT/'qa'/name
+ out=ROOT/'.qa-local'/('review-'+name)
  out.write_bytes(candidate.read_bytes())
  assert out.read_bytes()==candidate.read_bytes()
  readback(out)
@@ -90,23 +97,27 @@ def greeting(p):
  p.wait_for_timeout(870)
  p.click('#playNow')
  p.wait_for_timeout(1730)
- p.fill('#sayText','小周')
- p.keyboard.press('Enter')
- p.wait_for_timeout(520)
- p.get_by_text('在校学习',exact=True).first.click()
- p.wait_for_timeout(540)
- p.get_by_role('button',name='体验律所助理',exact=True).click()
+ p.click('#skipFilm')
+ p.wait_for_timeout(690)
+ p.click('#companion');p.click('#profile')
+ p.get_by_role('button',name='填写称呼',exact=True).click()
+ p.fill('#sayText','小周');p.keyboard.press('Enter')
+ p.wait_for_timeout(720)
+ p.get_by_role('button',name='帮我带路',exact=True).click()
  p.wait_for_timeout(990)
- p.get_by_role('button',name='开始探索',exact=True).click()
+ p.keyboard.press('Escape')
  p.wait_for_timeout(800)
  p.keyboard.press('f')
  p.keyboard.down('w')
  p.wait_for_timeout(1080)
  p.keyboard.up('w')
  p.wait_for_timeout(320)
- guide(p,3)
+ guide(p,1)
  p.wait_for_timeout(600)
  p.keyboard.press('e')
+ p.wait_for_timeout(970)
+ p.click('#skip');p.wait_for_timeout(1300)
+ accept_offer(p,'person')
  p.wait_for_selector('[data-a="table"]')
  p.wait_for_timeout(980)
  act(p,'table')
@@ -129,9 +140,8 @@ def greeting(p):
 
 def traverse(p):
  p.wait_for_timeout(465)
- p.click('#playNow')
+ p.click('#freeStart')
  p.wait_for_timeout(1147)
- p.get_by_role('button',name='直接探索',exact=True).click()
  p.wait_for_timeout(690)
  p.keyboard.down('w');p.wait_for_timeout(1250);p.keyboard.up('w')
  p.mouse.move(807,249);p.mouse.down()
@@ -149,9 +159,9 @@ def traverse(p):
  p.wait_for_timeout(1380)
  p.click('#skip')
  p.wait_for_timeout(1050)
- act(p,'flip-0-1')
+ act(p,'agenda')
  p.wait_for_timeout(1160)
- act(p,'material')
+ accept_offer(p,'material')
  p.wait_for_function("document.body.dataset.phase==='brief'",timeout=24000)
  p.wait_for_timeout(780)
  act(p,'begin')
@@ -173,7 +183,18 @@ def traverse(p):
 if __name__=='__main__':
  with desktop(size=(1280,720)) as (p,base):
   script,name=(traverse,'Walkthrough.mp4') if 'walk' in sys.argv else (greeting,'Orbi.mp4')
-  if 'live' in sys.argv:
+  if '--clock-only' in sys.argv:
+   clocked_start(p,base)
+   print('PASS clocked startup with a real WebGL frame, no recording')
+  elif '--verify-only' in sys.argv:
+   # Exercise the published controls in real time without encoding any media.
+   p.goto(base+'PLAY.html')
+   p.wait_for_function("!!window.cinema && !!window.studio",timeout=75000)
+   script(p)
+   assert p.evaluate('studio.offer.accepted')
+   if 'walk' in sys.argv:assert p.evaluate("walker.nearby==='pier'")
+   print('PASS existing',script.__name__,'desktop inputs, no recording')
+  elif 'live' in sys.argv:
    p.goto(base+'PLAY.html')
    p.wait_for_function("window.studio && studio.renderer.info.render.calls>0")
    p.wait_for_timeout(530)

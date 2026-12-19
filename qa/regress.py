@@ -29,7 +29,14 @@ def run(p,base):
  p.wait_for_selector('#pet',state='hidden')
  assert p.is_visible('#petBack') and not p.is_visible('#pet')
  p.click('#petBack')
- mesh('FuturePhone');phase('phone');wait(2020)
+ # The pre-shift explainer becomes the mail replay after work. Exercise its
+ # manual v1 option now, not on a restored evening save.
+ p.click('#chatStart');phase('talk');go('voice')
+ assert p.evaluate("events.at(-1).payload.opening==='orbi'")
+ p.evaluate("voice('call.error')")
+ assert '未连接语音' in text()
+ go('home');phase('cover')
+ p.click('#start');phase('phone');wait(2020)
  assert '未连接语音' in text()
  p.evaluate("voice('call.ready');voice('call.caption',{text:'过期字幕'})")
  assert '过期字幕' not in text()
@@ -47,7 +54,7 @@ def run(p,base):
  assert '材料优先' in text() and '未加载' in text() and '重复' not in text()
  go('material');phase('brief');go('begin')
  assert '劳动合同' in text()
- assert p.evaluate("events.map(e=>e.type).join(',')")=='call.request,call.stop,call.request,call.stop,scene.enter,scene.focus'
+ assert p.evaluate("events.map(e=>e.type).join(',')")=='call.request,call.stop,call.request,call.stop,call.request,call.stop,scene.enter,scene.focus'
  print('PASS optional phone, timeout, stale/wrong/repeated sessions, explicit confirmation, material first')
  key('Escape');phase('work')
  # Drag out and back without selecting anything; view reset and real mesh targets.
@@ -79,15 +86,10 @@ def run(p,base):
  assert not p.evaluate("events.some(e=>JSON.stringify(e).includes('陈经理')||JSON.stringify(e).includes('编辑手记'))")
  print('PASS drag return, no false pickup, multi-paragraph, zoom, remove/undo, input priority, minimum handoff, bridge minimization')
  p.reload();start(p);phase('cover')
- p.evaluate("addEventListener('trial:game',e=>{if(e.detail.type==='call.request')window.testSid=e.detail.session})")
- p.click('#chatStart');p.click('[data-a=voice]')
- p.evaluate("""()=>{
-  const id=window.testSid;
-  dispatchEvent(new CustomEvent('trial:voice',{detail:{version:1,type:'call.error',session:id}}))
- }""")
- wait(100)
- assert '未连接语音' in text()
- go('home')
+ assert '下班回家' in text('#cover')
+ p.click('#chatStart');phase('jobs')
+ assert '回律所继续实习' in text()
+ go('home');phase('cover')
  def pack(data):
   p.set_input_files('#inFile',dict(name='fixture.json',mimeType='application/json',buffer=json.dumps(data,ensure_ascii=False).encode()))
   wait(170)
@@ -106,8 +108,8 @@ def run(p,base):
  assert p.evaluate("LESSON.id")== 'LD-01'
  p.once('dialog',lambda d:d.accept());pack(q)
  p.wait_for_function("LESSON.id==='TEMPLATE-01'")
- p.click('#still');wait(240);mesh('Career_pass');phase('jobs')
- go('person');phase('brief')
+ p.click('#still');wait(240);mesh('FuturePhone');phase('jobs')
+ accept_offer(p,'person');phase('brief')
  assert '<img' in text() and not p.evaluate('window.testError') and '周予宁' not in text()
  go('begin');assert '来访人甲' in text()
  key('3')
@@ -145,7 +147,7 @@ def run(p,base):
  print('PASS JPEG/PNG decoded, local PDF container + return, invalid type, excerpt remains unchanged')
  p.reload();start(p);phase('cover')
  assert p.evaluate('LESSON.id')=='LD-01'
- p.click('#skip');go('material');phase('brief');go('begin')
+ p.click('#skip');accept_offer(p,'material');phase('brief');go('begin')
  assert not p.locator('mark').count()
  print('PASS refresh reset')
 if __name__=='__main__':

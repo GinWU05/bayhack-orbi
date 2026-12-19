@@ -11,13 +11,15 @@ def run(p,base,width,label):
  p.goto(base+'PLAY.html')
  p.wait_for_function("window.studio && studio.renderer.info.render.calls>0")
  cold=(time.perf_counter()-t)*1000
- data={'device':device(p),'method':'file offline. rAF timestamps, renderer frame starts and Orbi command-to-next-draw; no screenshots, DPR=1. renderer info does not include driver buffers. Heap as exposed by performance.memory. Long frames >33.4 ms, over-budget >25.','entryMs':round(cold,1),'street':stats(p)}
+ data={'device':device(p),'method':'file offline. rAF timestamps, main scene draw starts (no compositing passes) and Orbi command-to-next-draw; no screenshots, DPR=1. renderer info does not include driver buffers. Heap as exposed by performance.memory. Long frames >33.4 ms, over-budget >25.','entryMs':round(cold,1),'street':stats(p)}
  p.evaluate("""()=>{
   const r=studio.renderer,orig=r.render.bind(r);
   let begin=0;
   const frame=new Float64Array(10000),stamp=new Float64Array(10000),render=new Float64Array(10000),region=new Array(10000);
   let count=0;
   r.render=(sc,cam)=>{
+   // Do not count the phone, type and water passes as extra movement frames.
+   if(sc!==studio.scene)return orig(sc,cam);
    const t=performance.now(),i=count++;
    stamp[i]=t;region[i]=studio.mode;
    orig(sc,cam);render[i]=performance.now()-t
@@ -49,7 +51,7 @@ def run(p,base,width,label):
   print(name,rec['intervals'],'render starts',rec['ms'].get('p95'),'CPU',rec['cpu'].get('p95'),'long examples',rec['samples'][:3],flush=True)
  def quiet():p.wait_for_timeout(300);p.evaluate('sliceProfile()')
  p.wait_for_timeout(650);p.click('#playNow');p.wait_for_timeout(1750)
- p.get_by_role('button',name='直接探索',exact=True).click()
+ p.click('#skipFilm');p.wait_for_function('walker.active && !walker.guiding')
  p.wait_for_timeout(620);grab('greeting')
  guide(p,1);guide(p,3);guide(p,4);grab('firstWalk')
  guide(p,2);quiet()

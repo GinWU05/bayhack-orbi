@@ -1,6 +1,6 @@
 // Small continuous gestures tied to the four places. No extra render loop or video sprites.
 window.createBayGestures = function(J) {
- const {T,group,mesh,cyl,box,ball,link,harbor,home,lamp,shade,lighttube,bulb,brass} = J;
+ const {T,group,mesh,cyl,box,ball,link,harbor,home,lamp,shade,lighttube,bulb,brass,halo,pool} = J;
  const {PI,sin,cos,exp,min,max,hypot,abs}=Math;
  const root=group('Hands_of_the_bay',harbor.root);
  const clamp=x=>min(1,max(0,x)),ease=x=>clamp(x)**2*(3-2*clamp(x));
@@ -21,10 +21,12 @@ window.createBayGestures = function(J) {
  const left=new Spring(),right=new Spring(),draw=new Spring(),swing=new Spring(),lampLight=new Spring(1);
  // The cord and pull are added after the static meshes have been combined.
  const pull=group('Lamp_pull',lamp,.118,.456,.121);
- link(pull,[0,0,0],[0,-.136,0],.002,brass);
+ link(pull,[0,0,0],[0,-.136,0],.0012,brass);
+ for(let i=1;i<19;i++)cyl(pull,0,-i*.0073,0,.0023,.0027,.004,brass,7);
  ball(pull,0,-.139,0,.009,.013,.009,brass);
+ batchStatic(T,pull);
  const hot=new T.Color('#fff7c0'),cold=new T.Color('#898475');
- const amber=new T.Color('#09704c'),dark=new T.Color('#001712');
+ const amber=new T.Color('#10451b'),dark=new T.Color('#001009');
  let lit=true,open=false,elapsed=0;
  // Brass bell at the end of the pier. Its clapper has a second, offset pendulum.
  const bellPost=group('Last_pier_post',root,-1.946,0,-13.981);
@@ -136,11 +138,11 @@ window.createBayGestures = function(J) {
   for(let i=0;i<curtains.length;i++){
    const o=curtains[i],v=i?r:l,s=i?1:-1;
    o.rotation.z=s*.185*v;o.position.x=s*(.015+.361*v);
-   o.position.y=-.181*v;o.position.z=-.59+.005*v*sin(2.3*t)
+   o.position.y=-.181*v;o.position.z=-.516+.005*v*sin(2.3*t)
   }
   harbor.bulb.intensity=1.98+.49*l;
   const light=clamp(lampLight.step(dt,19,.79,still));
-  bulb.intensity=.45*light;lighttube.material.color.lerpColors(cold,hot,light);
+  bulb.intensity=.096*light;halo.material.opacity=.94*light;pool.material.opacity=.136*light;lighttube.material.color.lerpColors(cold,hot,light);
   shade.material.emissive.lerpColors(dark,amber,light);
   pull.scale.y=1+draw.step(dt,14,.38,still);
   pull.rotation.z=swing.step(dt,12,.221,still);

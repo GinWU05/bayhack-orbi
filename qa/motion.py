@@ -3,7 +3,7 @@ from desktop import *
 with desktop() as (p,base):
  p.set_default_timeout(15000)
  p.goto(base+'index.html');start(p)
- p.click('#skip');act(p,'material');act(p,'table');p.wait_for_timeout(810)
+ p.click('#skip');accept_offer(p,'material');act(p,'table');p.wait_for_timeout(810)
  p.evaluate("""()=>{
   const r=studio.renderer,original=r.render.bind(r),v=new THREE.Vector3();
   window.bad=[];window.frames=0;window.mins={};window.peakY=0;

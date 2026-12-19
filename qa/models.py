@@ -20,7 +20,7 @@ with desktop() as (p,base):
  p.wait_for_function('window.exportLegalModel && window.studio')
  files=Path('.qa-local/export-check')
  files.mkdir(parents=True,exist_ok=True)
- for stage,names in [('dawn',('Career_pass','FuturePhone','Graduation_notes')),
+ for stage,names in [('dawn',('Career_pass','Career_reverse','FuturePhone','Offer_screen','House_keys','Graduation_notes')),
                      ('meeting',('Anchor_clientEye','Anchor_clientHands','Anchor_listener','Client_01'))]:
   out=files/(stage+'.glb')
   with p.expect_download(timeout=55000) as result:
@@ -28,4 +28,6 @@ with desktop() as (p,base):
   result.value.save_as(out);readback(out)
   model=read_glb(out)
   assert all(any(n.get('name')==target for n in model['nodes']) for target in names)
+  if stage=='dawn':
+   assert all('mesh' not in n for n in model['nodes'] if n.get('name') in ('Career_pass','Career_reverse'))
   print('PASS',stage,'local origin and anchors, embedded images',len(model['images']),'meshes',len(model['meshes']),flush=True)

@@ -54,8 +54,12 @@
    if(!pairs.some(r=>r.includes(a)&&r.includes(b)))pairs.push([a,b])
   }
   const questions=()=>Array.from(asked,i=>d.ask[i].join(' — '));
-  const missing=()=>Array.from(requests,i=>d.requests[i]);
-  const snapshot=()=>({refs:{...refs},questions:questions(),missing:missing(),note});
+  // Checkboxes have a stable order on paper. Toggling one off and on
+  // shouldn't turn an unchanged selection into a second handoff.
+  const missing=()=>d.requests.filter((_,i)=>requests.has(i));
+  const snapshot=()=>({refs:Object.fromEntries(slots.filter(k=>refs[k]).map(k=>[k,refs[k]])),
+   questions:questions(),missing:missing(),note});
+  const same=next=>JSON.stringify(drafts.at(-1))===JSON.stringify(next);
   function problem(){
    if(!Object.keys(refs).length)return 'refs';
    if(Object.values(refs).some(r=>!valid(r)))return 'stale';
@@ -66,7 +70,7 @@
   function deliver(){
    if(problem())return false;
    const next=snapshot();
-   if(JSON.stringify(drafts.at(-1))===JSON.stringify(next))return false;
+   if(same(next))return false;
    drafts.push(next);return true
   }
   function diff(){
@@ -84,16 +88,17 @@
    }
    return rows
   }
-  function report(){
-   const next=snapshot(),last=drafts.at(-1);
-   const stage=JSON.stringify(last)===JSON.stringify(next)?'第 '+drafts.length+' 稿':'未交草稿';
+  function report(submitted=false){
+   const next=submitted&&drafts.length?drafts.at(-1):snapshot();
+   const stage=same(next)?'第 '+drafts.length+' 稿':'未交草稿';
    return [d.title+' / 初访工作底稿 · '+stage,'教学模拟 · 未对外发送',d.id+'　'+d.role+' → '+d.mentor,
-    d.meeting+'　'+d.client,'当事人陈述　'+d.request,'','初访追问',...(asked.size?questions():['未追问']),
+    d.meeting+'　'+d.client,'当事人陈述　'+d.request,'','初访追问',...(next.questions.length?next.questions:['未追问']),
     '','摘录与位置',...slots.map(k=>{
-     const r=refs[k];return r?(valid(r)?source(r)+'\n「'+r.text+'」':item(k).title+' · 来源有变化，需重选'):item(k).title+' · 未摘录'
-    }),'','仍待提供',...missing(),'','给带教的意见',note].join('\n')
+     const r=next.refs[k];return r?(valid(r)?source(r)+'\n「'+r.text+'」':item(k).title+' · 来源有变化，需重选'):item(k).title+' · 未摘录'
+    }),'','仍待提供',...next.missing,'','给带教的意见',next.note].join('\n')
   }
   return {item,refs,asked,requests,pairs,changes,drafts,history,locate,whole,valid,place,source,update,undo,pair,problem,deliver,diff,report,
+   get changed(){return !same(snapshot())},
    get note(){return note},set note(v){note=v},
    saved(){exported=report()},
    get dirty(){return !!(asked.size||requests.size||note||history.length||drafts.length)&&exported!==report()}

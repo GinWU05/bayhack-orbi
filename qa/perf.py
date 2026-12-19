@@ -14,7 +14,7 @@ def run(label,channel,width,height):
         report={'street':street,'device':device(p),'dawn':stats(p),'os':platform.system()+' '+platform.release(),
                 'firstDrawMs':coldStart,'method':'timed consecutive renderer.render starts during each camera move, idle and first render excluded. Estimated uncompressed scene maps, RGBA8 + mip levels, excluding render targets.'}
         print(report,flush=True)
-        p.click('#skip');act(p,'person')
+        p.click('#skip');accept_offer(p,'person')
         p.wait_for_selector('[data-a=table]')
         p.wait_for_timeout(850)
         report['overview']=stats(p)

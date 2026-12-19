@@ -393,7 +393,7 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
     const modeHint = mode === 'post_game'
      ? '用户刚完成职业试玩并进入下班复盘，请结合上下文里的最近游戏行为，温暖开启复盘对话（2-4句，只问1个问题）。'
      : mode === 'pre_game'
-      ? '用户准备试玩职业工牌，请结合已知画像温暖引导他怎么开始试玩（2-4句，只问1个问题）。'
+      ? '用户在家收到律所实习邮件，请结合已知画像温暖引导他怎么开始试玩（2-4句，只问1个问题）。'
       : uname
        ? `请以温暖松弛的口语向刚接通语音的“${uname}”打个简短招呼，如有过往记忆可自然承接，并抛出 1 个核心问题（2-4 句话）。`
        : '请以温暖松弛的口语向刚接通语音的朋友打个简短招呼，并自然抛出第 1 个核心问题（2-4 句话，只问 1 个问题）。';
@@ -408,7 +408,7 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
  });
 
  function syncSnapshotUI(nextSnap) {
-  if (!nextSnap) return;
+  if (!nextSnap||!bootstrapped) return;
   snapshot = nextSnap;
   const stats = snapshot.stats || {};
   const pendingReview = (stats.inferred_count || 0) + (stats.conflict_count || 0);
@@ -433,10 +433,92 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
   }
  }
 
- async function bootstrapAgent() {
+ // File copies also work without a server. Only an explicit connect action
+ // activates the upstream companion; the title, mailbox and case never do.
+ const profile={name:'',stage:'',aim:''};
+ const connect=$('connectAgent');
+ const ready=()=>bootstrapped&&navigator.onLine!==false;
+ let pendingConsent=false,shareGame=false;
+ const mayShare=()=>ready()&&!pendingConsent&&shareGame&&snapshot?.user?.consent?.game===true&&window.LESSON===window.BUNDLED_LESSON;
+ function localState(){
+  if(voice.active)return;
+  $('voiceBar').hidden=true;
+  $('profileLabel').textContent='我的信息';
+  statusText.textContent='本局陪伴';
+  statusDot.className='vdot';
+  backendHint.textContent='本局模式不会连接服务。确认地址后可连接队友提供的语音与档案服务。';
+  connect.textContent='连接服务';
+  consentBar.hidden=profileBadge.hidden=true;
+  box.placeholder='试试问「怎么走」「笔记进度」或「下一步」…';
+ }
+ function localReply(trigger){
+  const day=context();
+  if(trigger==='post_game'&&day.reflect){
+   mode='local_review';
+   message(day.work+'\n回想一下，哪一步你还愿意再做一次？',false,{tag:'本局回顾'});
+   return choices(...['再追问','对照材料','都不想','还不确定'].map(s=>[s,()=>localReflection(s)]),['回到手记',skip])
+  }else if(trigger==='pre_game'){
+   message('先听当事人，可以从她的困惑开始；先翻材料，可以带着问题去问她。等你选好，在手机上回复实习邮件就行。');
+   if(day.mail)return choices(['打开录用邮件',()=>{skip();day.mail()}],['回到窗边',skip])
+  }else message(day.greet+' '+day.hint);
+  idleMenu()
+ }
+ function localReflection(choice){
+  const save=context().reflect;
+  if(!save)return idleMenu();
+  message(choice,true);save(choice);
+  const reply={
+   '再追问':'回到初访记录，看看还有哪个问题没问。想好后，点手记里的「重试访谈」。',
+   '对照材料':'试试把招聘沟通和合同并排放好，看看两份材料各自写了什么。点「重试对照」就能接着做。',
+   '都不想':'那今天就到这里吧。可以导出底稿，再回家翻翻今天的手记。',
+   '还不确定':'不用现在做决定。回家翻手记，看看今天哪些原话让你停下来多看了一遍。'
+  };
+  message(reply[choice]);mode='free';
+  choices(['回到手记',skip],['换个选择',()=>localReply('post_game')])
+ }
+ let linking=0;
+ function disconnect(){
+  linking++;bootstrapped=llmConfigured=hydratedFromDb=false;
+  snapshot=null;ephemeralHistory.length=0;shareGame=pendingConsent=false;
+  consentAcceptBtn.disabled=consentDeclineBtn.disabled=false;
+  chatAbort?.abort();chatAbort=null;textStreaming=sendBtn.disabled=false;
+  profileBody.replaceChildren();clearAlert();
+  if(voice.active)voice.stop({sendClose:true});
+  showChatView();localState();idleMenu()
+ }
+ connect.onclick=async()=>{
+  if(bootstrapped){disconnect();return}
+  if(navigator.onLine===false){localState();backendHint.textContent='当前离线，可以继续在本机完成练习。';return}
+  const id=++linking;
+  connect.disabled=true;apiBaseInput.disabled=true;
+  backendHint.textContent='正在检查 '+voice.getApiBase()+' …';
+  try{
+   const probe=await refreshBackendHealth();
+   if(!probe?.ok||id!==linking)return;
+   const hello=await bootstrapAgent(id);
+   if(id!==linking)return;
+   if(!hello){
+    const note=backendHint.textContent;
+    localState();backendHint.textContent=note+' · 档案服务未就绪';return
+   }
+   $('voiceBar').hidden=false;
+   $('profileLabel').textContent='我的档案';
+   connect.textContent='断开服务';
+   if(llmConfigured)box.placeholder='直接打字和 Orbi 聊…';
+   mode='free';idleMenu()
+  }catch{
+   localState();backendHint.textContent='没有连接成功，可检查服务地址。'
+  }finally{
+   connect.disabled=false;apiBaseInput.disabled=voice.active||textStreaming
+  }
+ };
+
+ async function bootstrapAgent(id) {
   try {
    const res = await agentApi.bootstrap();
+   if (id!==linking) return null;
    bootstrapped = true;
+   shareGame=res.snapshot?.user?.consent?.game===true;
    llmConfigured = Boolean(res.llm_configured);
    llmModel = res.llm_model || 'deepseek-flash';
    syncSnapshotUI(res.snapshot);
@@ -462,8 +544,11 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
  }
 
  async function refreshProfileSnapshot() {
+  if (!ready()) return;
+  const request=linking;
   try {
    const res = await agentApi.getProfile();
+   if(request!==linking)return;
    if (res?.snapshot) syncSnapshotUI(res.snapshot);
    return res?.snapshot || null;
   } catch {
@@ -482,7 +567,9 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
  loadSettingsUI();
 
  async function refreshBackendHealth() {
+  const request=linking;
   const res = await voice.checkHealth();
+  if(request!==linking)return null;
   if (!res.ok) {
    backendHint.textContent = `未连通后端（${res.base}），请先在 backend/ 启动 FastAPI 服务。`;
    if (!voice.active) {
@@ -517,12 +604,16 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
 
  async function startVoiceSession() {
   if (voice.active || voice.closing) return;
+  if(!ready()){
+   settingsBox.hidden=false;cfgBtn.setAttribute('aria-expanded','true');localState();return
+  }
   showChatView();
   greetTriggered = false;
   if (mode === 'first') mode = 'free';
-  const sceneText = context().greet || '';
+  const sceneText = mayShare()?context().greet:'';
   await voice.start({
    userName: snapshot?.user?.display_name || '',
+   userStage: '',userAim: '',
    sceneContext: sceneText,
    mode: mode || 'free',
   });
@@ -556,16 +647,19 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
   profileView.hidden = true;
   chatView.hidden = false;
   panel.classList.remove('wide');
+  if(!panel.hidden)orbi.focus?.(true);
   const consent = snapshot?.user?.consent;
   consentBar.hidden = !consent || Boolean(consent.decided);
  }
 
  function showProfileView(tab = activeProfileTab) {
+  if(!ready()){info();return}
   activeProfileTab = tab;
   chatView.hidden = true;
   consentBar.hidden = true;
   profileView.hidden = false;
   panel.classList.add('wide');
+  if(!panel.hidden)orbi.focus?.(true);
   for (const btn of profileView.querySelectorAll('.ptab')) {
    const isAct = btn.dataset.ptab === activeProfileTab;
    btn.classList.toggle('active', isAct);
@@ -588,9 +682,9 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
 
    let html = `
     <div class="pstats">
-     <span>已确认 <b>${stats.confirmed_count || 0}</b></span>
-     <span>· 待验证推测 <b>${stats.inferred_count || 0}</b></span>
-     ${stats.conflict_count ? `<span>· 待确认变更 <b>${stats.conflict_count}</b></span>` : ''}
+     <span>已确认 <b>${esc(stats.confirmed_count || 0)}</b></span>
+     <span>· 待验证推测 <b>${esc(stats.inferred_count || 0)}</b></span>
+     ${stats.conflict_count ? `<span>· 待确认变更 <b>${esc(stats.conflict_count)}</b></span>` : ''}
      <span>· 区分「用户明确表达」与「系统推测」</span>
     </div>
     <details>
@@ -619,7 +713,7 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
        : item.status === 'confirmed'
         ? '用户明确表达 · 已确认'
         : `系统推测 · 待验证 (${Math.round((item.confidence || 0.65) * 100)}%)`;
-      html += `<div class="pitem ${cls}" data-item-id="${item.id}">
+      html += `<div class="pitem ${cls}" data-item-id="${esc(item.id)}">
        <div class="pitemTop">
         <span class="pitemKey">${esc(item.key)}</span>
         <span class="pstatus ${cls}">${badgeText}</span>
@@ -629,10 +723,10 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
        ${item.evidence_quote ? `<div class="pitemMeta">依据：「${esc(item.evidence_quote)}」</div>` : ''}
        ${item.verify_question && item.status !== 'confirmed' ? `<div class="pitemMeta">待求证：${esc(item.verify_question)}</div>` : ''}
        <div class="pitemOps">
-        ${hasConflict ? `<button type="button" class="ok" data-pop="accept_conflict" data-id="${item.id}">更新为新线索</button><button type="button" data-pop="dismiss_conflict" data-id="${item.id}">保留原值</button>` : ''}
-        ${!hasConflict && item.status === 'inferred' ? `<button type="button" class="ok" data-pop="confirm" data-id="${item.id}">确认属实</button><button type="button" data-pop="reject" data-id="${item.id}">不太符合</button>` : ''}
-        <button type="button" data-pop="edit" data-id="${item.id}" data-val="${esc(item.value)}">编辑</button>
-        <button type="button" class="danger" data-pop="delete" data-id="${item.id}">删除</button>
+        ${hasConflict ? `<button type="button" class="ok" data-pop="accept_conflict" data-id="${esc(item.id)}">更新为新线索</button><button type="button" data-pop="dismiss_conflict" data-id="${esc(item.id)}">保留原值</button>` : ''}
+        ${!hasConflict && item.status === 'inferred' ? `<button type="button" class="ok" data-pop="confirm" data-id="${esc(item.id)}">确认属实</button><button type="button" data-pop="reject" data-id="${esc(item.id)}">不太符合</button>` : ''}
+        <button type="button" data-pop="edit" data-id="${esc(item.id)}" data-val="${esc(item.value)}">编辑</button>
+        <button type="button" class="danger" data-pop="delete" data-id="${esc(item.id)}">删除</button>
        </div>
       </div>`;
      }
@@ -667,8 +761,8 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
       <p>${esc(m.summary)}</p>
       ${m.due_hint ? `<div class="pitemMeta">跟进提示：${esc(m.due_hint)}</div>` : ''}
       <div class="pitemOps">
-       <button type="button" class="ok" data-mop="${done ? 'reopen' : 'done'}" data-id="${m.id}">${done ? '标为进行中' : '标为已完成'}</button>
-       <button type="button" class="danger" data-mop="delete" data-id="${m.id}">删除</button>
+       <button type="button" class="ok" data-mop="${done ? 'reopen' : 'done'}" data-id="${esc(m.id)}">${done ? '标为进行中' : '标为已完成'}</button>
+       <button type="button" class="danger" data-mop="delete" data-id="${esc(m.id)}">删除</button>
       </div>
      </div>`;
     }
@@ -682,7 +776,7 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
        <span class="pitemKey">${esc(r.pack_title || r.pack_id)}</span>
        <span class="pstatus confirmed">${esc(r.status)}</span>
       </div>
-      <div class="pitemMeta">切入：${r.entry_choice === 'material' ? '先翻材料' : r.entry_choice === 'person' ? '先听当事人' : '自由进入'} · 追问 ${(r.asked || []).length} 项 · 摘录 ${r.evidence_count || 0} 份 · 交稿 ${r.draft_count || 0} 次${r.pref ? ` · 下班自评「${esc(r.pref)}」` : ''}</div>
+      <div class="pitemMeta">切入：${r.entry_choice === 'material' ? '先翻材料' : r.entry_choice === 'person' ? '先听当事人' : '自由进入'} · 追问 ${esc((r.asked || []).length)} 项 · 摘录 ${esc(r.evidence_count || 0)} 份 · 交稿 ${esc(r.draft_count || 0)} 次${r.pref ? ` · 下班自评「${esc(r.pref)}」` : ''}</div>
      </div>`;
     }
     html += '</div>';
@@ -712,7 +806,7 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
      <input id="chkConsentGame" type="checkbox" ${c.game ? 'checked' : ''} />
      <span><b>记录职业试玩行为用于复盘</b><br><small>把追问、材料对照、交稿和下班自评同步给 Orbi，用于生成个性化复盘。</small></span>
     </label>
-    <div class="pitemMeta">本地身份标识：<code>${esc(u.user_id || '')}</code> · 已存消息 ${snapshot.stats?.message_count || 0} 条</div>
+    <div class="pitemMeta">本地身份标识：<code>${esc(u.user_id || '')}</code> · 已存消息 ${esc(snapshot.stats?.message_count || 0)} 条</div>
     <div class="pdangerRow">
      <button id="exportProfileBtn" type="button" class="secondary">导出档案 JSON</button>
      <button id="clearMsgsOnlyBtn" type="button" class="secondary">仅清空对话记录</button>
@@ -821,6 +915,7 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
   if (e.target.id === 'wipeAllBtn') {
    if (!confirm('确认彻底删除你在本地的全部对话、8 维职业档案、长期记忆与试玩记录？此操作不可撤销。')) return;
    try {
+    shareGame=false;
     const res = await agentApi.wipeAllData();
     ephemeralHistory.length = 0;
     userTurnBubbles.clear();
@@ -835,18 +930,38 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
   }
  });
 
- profileBody.addEventListener('change', async e => {
-  if (!['chkConsentMem', 'chkConsentProf', 'chkConsentGame'].includes(e.target.id)) return;
-  try {
-   const res = await agentApi.updateConsent({
-    memory: Boolean($('chkConsentMem')?.checked),
-    profile: Boolean($('chkConsentProf')?.checked),
-    game: Boolean($('chkConsentGame')?.checked),
-   });
+ // A late reply from a different connection must never re-authorize
+ // this session. Revocation blocks outgoing progress immediately, even
+ // if the server is slow or unavailable.
+ async function consentChoice(next,note=''){
+  if(!ready()||pendingConsent)return;
+  const request=linking;
+  shareGame=false;pendingConsent=true;
+  consentAcceptBtn.disabled=consentDeclineBtn.disabled=true;
+  const checks=profileBody.querySelectorAll('input[id^=chkConsent]');
+  for(const e of checks)e.disabled=true;
+  try{
+   const res=await agentApi.updateConsent(next);
+   if(request!==linking)return;
+   shareGame=next.game===true&&res.snapshot?.user?.consent?.game===true;
    syncSnapshotUI(res.snapshot);
-  } catch (err) {
-   showAlert('更新授权失败：' + err.message, { warn: true });
+   if(note)systemNote(note)
+  }catch(err){
+   if(request===linking)showAlert('设置没有保存，本次暂停同步练习记录。'+err.message,{warn:true})
+  }finally{
+   if(request===linking){
+    pendingConsent=false;consentAcceptBtn.disabled=consentDeclineBtn.disabled=false;
+    for(const e of checks)e.disabled=false
+   }
   }
+ }
+ profileBody.addEventListener('change', e => {
+  if (!['chkConsentMem','chkConsentProf','chkConsentGame'].includes(e.target.id)) return;
+  consentChoice({
+   memory: Boolean($('chkConsentMem')?.checked),
+   profile: Boolean($('chkConsentProf')?.checked),
+   game: Boolean($('chkConsentGame')?.checked)
+  })
  });
 
  function close() {
@@ -854,7 +969,7 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
   if (chatAbort) {
    try { chatAbort.abort(); } catch {}
    chatAbort = null;
-   textStreaming = false;
+   textStreaming = sendBtn.disabled = false;
   }
   if (voice.active && !voice.closing) {
    voice.stop({ sendClose: true });
@@ -885,11 +1000,14 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
   orbi.focus?.(true);
   orbi.clock();
   scrollBottom();
-  refreshBackendHealth();
-  bootstrapAgent();
+  if(!ready()){localState();if(mode==='local_review')idleMenu()}
  }
 
  function idleMenu() {
+  if(!ready()){
+   mode='free';box.placeholder='试试问「怎么走」「笔记进度」或「下一步」…';
+   choices(['下一步',()=>{message(context().hint);idleMenu()}],['帮我带路',directions],['动一动',play],['直接探索',skip]);return
+  }
   const hasGame = (snapshot?.stats?.game_run_count || 0) > 0;
   const items = [
    ['开始语音对话', startVoiceSession],
@@ -911,6 +1029,8 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
 
  async function triggerProactiveInChat(trigger, extraNote = '') {
   showChatView();
+  if(!ready()||!llmConfigured||window.LESSON!==window.BUNDLED_LESSON||(trigger==='post_game'&&!mayShare()))return localReply(trigger);
+  const request=linking;
   if (trigger === 'pre_game') mode = 'pre_game';
   else if (trigger === 'post_game') mode = 'post_game';
   orbi.expression('thinking', 2400);
@@ -918,11 +1038,12 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
   try {
    const res = await agentApi.proactive({
     trigger,
-    scene: context().greet || '',
-    packId: window.LESSON?.id || 'LD-01',
+    scene: mayShare()?context().greet:'',
+    packId: mayShare()?window.LESSON.id:'',
     extraNote,
-    saveToHistory: true,
+    saveToHistory: snapshot?.user?.consent?.memory===true,
    });
+   if(request!==linking||panel.hidden){placeholder.p.remove();return}
    placeholder.body.textContent = res.message || '我在，想从哪儿聊起？';
    orbi.expression(res.expression || 'talk', 2600);
    if (res.mode) mode = res.mode;
@@ -932,6 +1053,7 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
    renderSuggestions(res.suggestions);
    scrollBottom();
   } catch (err) {
+   if(request!==linking||panel.hidden){placeholder.p.remove();return}
    placeholder.body.textContent = trigger === 'post_game'
     ? '今天在会谈室辛苦啦！刚才从追问到核对材料再交底稿，哪一步让你觉得最顺手，或者最消耗能量？'
     : '早呀，我是 Orbi！你可以直接打字和我聊，也可以点上方「开始语音对话」开口聊——最近关于未来方向，脑子里最常冒出来的一个念头是什么？';
@@ -943,7 +1065,6 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
   open();
   mode = 'free';
   orbi.react(true);
-  await bootstrapAgent();
   if (!log.childElementCount) {
    await triggerProactiveInChat('greeting');
   } else if (snapshot?.memories?.length) {
@@ -956,7 +1077,6 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
  async function openWithMode(nextMode, { trigger = '', extraNote = '' } = {}) {
   open();
   mode = nextMode || 'free';
-  await bootstrapAgent();
   if (trigger) {
    await triggerProactiveInChat(trigger, extraNote);
   } else {
@@ -969,6 +1089,45 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
   close();
  }
 
+ function info() {
+  const prevMode = mode;
+  mode = 'profile';
+  message(
+   '本局称呼与背景（可选，不影响底稿）：\n' +
+   '称呼：' + (profile.name || '未填写') + '\n' +
+   '阶段：' + (profile.stage || '未填写') + '\n' +
+   '想法：' + (profile.aim || '未填写')
+  );
+  choices(
+   ['填写称呼', () => {
+    mode = 'edit_name';
+    message('想让我怎么称呼你？在下方输入后回车即可。');
+    box.placeholder = '输入昵称后按回车…';
+    box.focus();
+   }],
+   ['填写年级/阶段', () => {
+    mode = 'edit_stage';
+    message('你现在是大几或处在什么阶段？在下方输入后回车即可。');
+    box.placeholder = '例如：大二、大三纠结考研还是找工作…';
+    box.focus();
+   }],
+   ['清空记录与信息', () => {
+    profile.name = profile.stage = profile.aim = '';
+    userTurnBubbles.clear();
+    assistantRunBubbles.clear();
+    log.replaceChildren();
+    box.value = '';
+    message('已清空本局对话记录和个人信息，工作底稿没有改动。');
+    mode = prevMode === 'first' ? 'free' : prevMode;
+    voice.active && voice.ready ? liveMenu() : idleMenu();
+   }],
+   ['返回', () => {
+    mode = 'free';
+    voice.active && voice.ready ? liveMenu() : idleMenu();
+   }]
+  );
+ }
+
  function follow(n) {
   skip();
   if (reading.open) reading.close();
@@ -978,7 +1137,7 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
  function directions() {
   message(context().route + ' 我们去哪里？');
   choices(
-   ['窗边书屋', () => follow(1)],
+   ['我的家', () => follow(1)],
    ['回到街口', () => follow(2)],
    ['湾畔律所', () => follow(3)],
    ['望海栈桥', () => follow(4)],
@@ -1015,15 +1174,17 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
   let acc = '';
   let scheduledExtract = false;
 
-  chatAbort = new AbortController();
+  const controller = chatAbort = new AbortController();
+  const active=()=>chatAbort===controller&&!controller.signal.aborted&&ready();
   try {
    await agentApi.streamChat({
     message: value,
     mode: mode === 'first' ? 'free' : mode,
-    scene: `${document.body.dataset.phase || ''} · ${context().greet || ''}`.trim(),
+    scene: mayShare()?`${document.body.dataset.phase || ''} · ${context().greet || ''}`.trim():'',
     ephemeralHistory: snapshot?.user?.consent?.memory ? [] : ephemeralHistory.slice(-12),
     signal: chatAbort.signal,
     onMeta: meta => {
+     if(!active())return;
      if (meta.emotion_label && meta.emotion_label !== '平和' && meta.emotion_label !== '平静') {
       const et = document.createElement('span');
       et.className = 'etag';
@@ -1034,12 +1195,14 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
      if (meta.emotion === 'excited') orbi.react(true);
     },
     onDelta: delta => {
+     if(!active())return;
      acc += delta.text || '';
      replyRec.body.textContent = acc || '…';
      if (acc.length < 18) orbi.expression('talk');
      scrollBottom();
     },
     onDone: done => {
+     if(!active())return;
      const finalReply = (done.reply || acc || '').trim();
      replyRec.body.textContent = finalReply || '我在听呢，你可以接着往下说。';
      if (!snapshot?.user?.consent?.memory && finalReply) {
@@ -1051,21 +1214,21 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
      scrollBottom();
     },
     onError: err => {
+     if(!active())return;
      replyRec.body.textContent = err.message || 'Orbi 暂时没连上，请稍后再试。';
      orbi.expression();
     },
    });
   } catch (err) {
-   if (err?.name !== 'AbortError') {
+   if (active()&&err?.name !== 'AbortError') {
     replyRec.body.textContent = `暂时没连上后端文字对话（${err.message}）。请确认已启动 python3 backend/server.py，或点上方「开始语音对话」。`;
     showAlert(`文字对话请求失败：${err.message}`, { warn: true });
    }
   } finally {
-   chatAbort = null;
-   textStreaming = false;
-   sendBtn.disabled = false;
-   if (scheduledExtract) {
-    setTimeout(() => refreshProfileSnapshot(), 2600);
+   if(chatAbort===controller){
+    chatAbort=null;textStreaming=sendBtn.disabled=false;
+    const id=linking;
+    if(scheduledExtract)setTimeout(()=>{if(id===linking)refreshProfileSnapshot()},2600)
    }
   }
  }
@@ -1074,6 +1237,29 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
   const value = String(str || '').trim();
   if (!value) return;
   showChatView();
+
+  if (mode==='local_review'&&context().reflect){
+   const normalized=value.replace(/[。！?!，\s]/g,'');
+   if(['再追问','对照材料','都不想','还不确定'].includes(normalized))return localReflection(normalized);
+   message(value,true);message('这句留在本局对话里。想把选择记进手记，就点下面最接近的一项。');return
+  }
+  if (mode === 'edit_name') {
+   profile.name = value.slice(0, 20);
+   message(value, true);
+   message('记下了。这一局叫你「' + profile.name + '」。');
+   mode = 'free';
+   voice.active && voice.ready ? liveMenu() : idleMenu();
+   return;
+  }
+
+  if (mode === 'edit_stage') {
+   profile.stage = value.slice(0, 52);
+   message(value, true);
+   message('收到，已记录你的当前阶段：「' + profile.stage + '」。');
+   mode = 'free';
+   voice.active && voice.ready ? liveMenu() : idleMenu();
+   return;
+  }
 
   // When MOSS Live voice session is connected, send text straight into the live session
   if (voice.active && voice.ready) {
@@ -1087,7 +1273,7 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
    showProfileView('profile');
    return;
   }
-  if (/^(带路|帮我带路|怎么走|去律所|去书屋|去栈桥)$/.test(value)) {
+  if (/^(带路|帮我带路|怎么走|去律所|回家|去家里|去栈桥)$/.test(value)) {
    message(value, true);
    return directions();
   }
@@ -1108,7 +1294,17 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
    return;
   }
 
-  // All natural conversation goes to the unified DeepSeek Flash streaming agent
+  if(!ready()||!llmConfigured){
+   message(value,true);
+   if (/我是谁|个人信息/.test(value)) return info();
+   if (/走路|移动|走动|操作|带路|怎么走|在哪|方向|迷路/.test(value)) return directions();
+   if (/跳|换装|挥手/.test(value)) return play();
+   if (/笔记|进度|还差|做到哪|复盘/.test(value)) message(context().work);
+   else if (/邮件|实习|邀请|下一步|怎么做|怎么开始|offer/i.test(value)) message(context().hint);
+   else message('本局可以帮你带路、看进度或提示下一步。想自由对话，可在「语音与服务」连接服务。');
+   idleMenu();return
+  }
+  // Natural conversation uses the upstream service only after connecting.
   streamTextChat(value);
  }
 
@@ -1137,13 +1333,13 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
 
  muteBtn.onclick = () => voice.toggleMute();
  interruptBtn.onclick = () => voice.interrupt();
- reconnectBtn.onclick = () => voice.reconnectNow();
+ reconnectBtn.onclick = () => {if(ready())voice.reconnectNow()};
 
  cfgBtn.onclick = () => {
   const nextHidden = !settingsBox.hidden;
   settingsBox.hidden = nextHidden;
   cfgBtn.setAttribute('aria-expanded', String(!nextHidden));
-  if (!nextHidden) refreshBackendHealth();
+  if (!nextHidden&&!ready()) localState();
  };
 
  voiceSelect.onchange = () => {
@@ -1157,32 +1353,16 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
  speedSelect.onchange = () => voice.setSpeed(speedSelect.value);
 
  apiBaseInput.onchange = () => {
+  disconnect();
   const effective = voice.setApiBase(apiBaseInput.value);
   apiBaseInput.value = voice.getSettings().apiBase;
-  backendHint.textContent = '正在检测 ' + effective + '/api/health …';
-  refreshBackendHealth();
-  bootstrapAgent();
+  backendHint.textContent = '服务地址：' + effective + '，点击「连接服务」后启用。';
  };
 
- consentAcceptBtn.onclick = async () => {
-  try {
-   const res = await agentApi.updateConsent({ memory: true, profile: true, game: true });
-   syncSnapshotUI(res.snapshot);
-   systemNote('已开启记忆与 8 维职业档案授权，你随时可在「我的档案」中核对、修改或一键清空。');
-  } catch (err) {
-   showAlert('授权保存失败：' + err.message, { warn: true });
-  }
- };
-
- consentDeclineBtn.onclick = async () => {
-  try {
-   const res = await agentApi.updateConsent({ memory: false, profile: false, game: false });
-   syncSnapshotUI(res.snapshot);
-   systemNote('已切换为「仅本轮临时聊」，对话与档案不会落库保存。');
-  } catch {
-   consentBar.hidden = true;
-  }
- };
+ consentAcceptBtn.onclick=()=>consentChoice({memory:true,profile:true,game:true},
+   '已开启记忆、档案与示例实习记录，可在「我的档案」核对、修改或清空。');
+ consentDeclineBtn.onclick=()=>consentChoice({memory:false,profile:false,game:false},
+   '已切换为「仅本轮临时聊」，本轮不保存对话或档案。');
 
  profileBtn.onclick = () => {
   if (profileView.hidden) showProfileView('profile');
@@ -1238,6 +1418,7 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
   if (e.code === 'Escape' && !panel.hidden) {
    e.preventDefault();
    e.stopImmediatePropagation();
+   if (e.repeat) return;
    if (!profileView.hidden) {
     showChatView();
     return;
@@ -1253,17 +1434,21 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
   }
  }, true);
 
- // Warm bootstrap in background so persistent user state is ready immediately
- setTimeout(() => { if (!bootstrapped) bootstrapAgent(); }, 400);
+ // Merely opening the game must not probe an API or initialize remote memory.
+ localState();
+ window.addEventListener('offline',()=>{if(bootstrapped||connect.disabled)disconnect()});
 
  return {
   greeting,
+  atPlace(){open();if(voice.active&&voice.ready)return liveMenu();message(context().greet);idleMenu()},
   toggle,
   close,
   skip,
   openWithMode,
-  sendGameEvent: (type, payload) => agentApi.sendGameEvent(type, payload),
-  requestProactive: opts => agentApi.proactive(opts),
+  get connected(){return ready()&&llmConfigured&&window.LESSON===window.BUNDLED_LESSON},
+  get canShare(){return mayShare()},
+  sendGameEvent: (type,payload)=>mayShare()?agentApi.sendGameEvent(type,payload):null,
+  requestProactive: opts=>ready()&&llmConfigured?agentApi.proactive(opts):null,
   menu: () => (voice.active && voice.ready ? liveMenu() : idleMenu()),
   get open() { return !panel.hidden; },
  };

@@ -171,7 +171,9 @@ window.dressDesk=function(J){
    if(k==='client'&&held)dest.z=-.263;
    if(spread){
     if(i!==-1)dest.set(i?.264:-.254,a.home.y,.089);
-    else if(k==='report')dest.set(.936,.762,.123);
+    // The rounded back projects 3 mm below the pivot. Park entirely
+    // beyond the stitched edge with a 1 mm gap over the wooden desk.
+    else if(k==='report')dest.set(.976,.764,.123);
     else if(k==='chat')dest.x=-.515;
     else if(k!=='client')dest.x=.594
    }
@@ -193,7 +195,8 @@ window.dressDesk=function(J){
     g.rotation.set(lerp(pitch,head,r),lerp(yaw,turn,r),0);
     g.scale.setScalar(lerp(scale,endScale,r));
     const y=lerp(p.y,dest.y,height)+arc*Math.sin(Math.PI*t);
-    g.position.y=Math.max(y,Math.min(a.home.y,dest.y)+Math.sin(g.rotation.x)*support[k]*g.scale.x);
+    const rest=k==='report'?a.home.y-.006*ease((g.position.x-.967)/.009):Math.min(a.home.y,dest.y);
+    g.position.y=Math.max(y,rest+Math.sin(g.rotation.x)*support[k]*g.scale.x);
     if(t===1)g.position.copy(dest);
     if(a.shade){
      a.shade.position.copy(a.shadowHome);

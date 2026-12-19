@@ -60,13 +60,19 @@ window.bindVisitor=function({T,room,group,tex,mesh,plane,link,ball,cyl}){
  let last=0,t=0,reply=0,bow=0,bend=0,alpha=1;
  function update(now,camera,mode,still){
   const dt=last?Math.min(.054,(now-last)*.001):1/60;last=now;
-  if(!room.visible)return false;
   if(!still)t+=dt;
-  const target=mode==='evening'?0:1;
-  alpha=still?target:alpha+(target-alpha)*(1-Math.exp(-dt*8));
+  // The briefing is a morning note from the mentor, not a line spoken by the client.
+  // Only the afternoon conversation seats the original visitor.
+  const appointment=document.body.dataset.appointment;
+  const briefing=mode==='overview'||appointment==='later';
+  const target=briefing||appointment==='closed'||mode==='evening'||mode==='review'?0:1;
+  // A restored diary starts outside the office. Commit its visibility
+  // before culling, so the first frame back never shows yesterday's visitor.
+  alpha=still||!room.visible?target:alpha+(target-alpha)*(1-Math.exp(-dt*8));
   layers.visible=alpha>.008;lap.visible=layers.visible;
   for(let i=0;i<4;i++)all[i].material.opacity=alpha;
-  if(!layers.visible)return false;
+  if(!room.visible)return false;
+  if(!layers.visible)return !still&&target===1;
   const angle=Math.atan2(camera.position.x-room.position.x+.05,camera.position.z-room.position.z+.933);
   layers.rotation.y=Math.max(-.955,Math.min(.955,angle*.662));
   nod.rotation.y=Math.max(-.469,Math.min(.469,angle*.276));

@@ -1,10 +1,68 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="icon" href="art/orbi/orbi-idle.svg"><title>人生试用期 · Orbi 的见习手记</title><link rel="stylesheet" href="src/app.css"></head>
+<link rel="icon" href="art/orbi/orbi-idle.svg"><title>第N种可能 · Orbi 的湾畔手记</title><link rel="stylesheet" href="src/app.css"></head>
 <body data-phase="launch">
+<img id="entryPoster" src="art/orbi/cinema/V01-cover.jpg" alt="" fetchpriority="high">
+<div id="reels" aria-hidden="true"></div>
 <div id="stage"></div><div id="guest" hidden></div><div id="vignette"></div>
-<div id="loading" aria-live="polite"></div>
-<main id="launch"><div><span>O R B I T　 /　 湾 畔 手 记</span><h1>人生试用期</h1></div><button id="playNow" disabled>点击开始游戏</button></main>
+<main id="launch" aria-label="第N种可能">
+ <div id="mast">
+  <h1><img src="art/orbi/title/wordmark.png" width="2172" height="724" fetchpriority="high" alt="第N种可能" draggable="false"></h1>
+  <i class="gleam big"></i><i class="gleam small"></i><i class="gleam east"></i><i class="gleam pin"></i>
+ </div>
+ <nav class="shortcuts" aria-label="直达">
+  <button id="jobsStart" data-entry="jobs">
+   <svg viewBox="0 0 64 64" aria-hidden="true">
+    <defs><linearGradient id="lemonCase" x2="0" y2="1"><stop stop-color="#ffe05e"/><stop offset=".74" stop-color="#ffb028"/><stop offset="1" stop-color="#f8842b"/></linearGradient></defs>
+    <g transform="rotate(-8 32 32)">
+     <rect x="21" y="8" width="22" height="16" rx="5" fill="#ffaf2c"/><path d="M26 18v-5.5h12V18" fill="#fff9dc" stroke-width="2.5"/>
+     <rect x="7" y="18" width="50" height="37" rx="6" fill="#ed7e2d"/>
+     <path d="M7 35V23a5 5 0 0 1 5-5h40a5 5 0 0 1 5 5v12Q32 46 7 35Z" fill="url(#lemonCase)"/>
+     <path d="M12 28v-2a3 3 0 0 1 3-3h23" stroke="#fff4bc"/>
+     <rect x="27" y="34" width="10" height="11" rx="2.5" fill="#fff6d7" stroke-width="2.8"/>
+     <path d="M13 48h8M43 48h8" stroke="#ffbb4f"/>
+    </g>
+   </svg><span>选择岗位</span>
+  </button>
+  <button id="freeStart" data-entry="free">
+   <svg viewBox="0 0 64 64" aria-hidden="true">
+    <circle cx="48" cy="13" r="6" fill="#ffc944"/>
+    <circle cx="31" cy="34" r="24" fill="#ffa72f"/>
+    <circle cx="31" cy="33" r="19.25" fill="#51ced4" stroke-width="2.6"/>
+    <path d="M15 30a16 16 0 0 1 16-13" stroke="#c6fffc"/>
+    <path d="M17 48l9-20 19-10-9 20z" fill="#fffbe4"/>
+    <path d="M26 28l19-10-9 20z" fill="#ff6138" stroke-width="2.9"/>
+    <circle cx="31" cy="33" r="2.65" fill="#ffde68" stroke-width="2"/>
+   </svg><span>自由探索</span>
+  </button>
+ </nav>
+ <div class="enterBay">
+  <button id="continueStart" data-entry="resume" hidden>
+   <svg viewBox="0 0 36 36" aria-hidden="true">
+    <path d="M6 8a3 3 0 0 1 3-3h18a2 2 0 0 1 2 2v24H9a3 3 0 0 1-3-3z" fill="#47b4b0"/>
+    <path d="M29 25H9a3 3 0 0 0 0 6h20" fill="#fff4ce"/>
+    <path d="M18 5v13l3.5-2 3.5 2V5z" fill="#ffd04e"/>
+   </svg>
+   <b>继续旅程</b><span></span>
+  </button>
+  <button id="playNow" data-entry="play" aria-label="开始体验">
+   <span class="playArt"><img src="art/orbi/title/start.png" width="2172" height="724" alt="开始体验" draggable="false"><i class="shine"></i><i class="gleam tip"></i></span>
+  </button>
+ </div>
+</main>
+<p id="startupError" role="alert" hidden>三维画面无法启动，请启用浏览器硬件加速后刷新。</p>
+<section id="prologue" aria-label="开场故事" hidden>
+ <div id="slate"><b></b><span></span></div>
+ <p id="filmLine" aria-live="polite"></p>
+ <nav id="reelBar" aria-label="播放控制">
+  <button id="pauseFilm" aria-label="暂停序章" title="暂停 / 继续（空格）">暂停</button>
+  <output id="reelTime">00:00</output>
+  <input type="range" id="seekFilm" min="0" max="42" value="0" step=".05" aria-label="序章进度（秒）">
+  <output>00:42</output>
+  <button id="skipFilm" title="跳过序章（Esc）">跳过序章 <span>››</span></button>
+ </nav>
+</section>
+<button id="welcome" hidden aria-live="polite"></button>
 <div id="roam" hidden>
  <div id="place"></div>
  <div id="map" title="点击小地图上的地点，Orbi 会沿路带你过去。WASD 随时接手。"><svg viewBox="-17 -15 34 29" aria-hidden="true">
@@ -12,12 +70,12 @@
  <path fill="none" stroke="#fffaf0" stroke-width="3" d="M0 10V-7M-12 3H12"/>
  <path fill="#7fac73" d="M-12 6h8v2h-8ZM4 6h8v2H4ZM-15-6h2.2V5H-15ZM13-6h2.2V5H13Z"/>
  <path d="M-7 3V0M7 3V0" stroke="#fffaf0" stroke-width="1.7"/><path fill="#539a87" d="M-10-5.55H-3.5V1H-10Z"/><path fill="#d67f52" d="M3.5-5.55H10V1H3.5Z"/>
- <g fill="#293e36" font-size="2" font-weight="700" text-anchor="middle"><text x="0" y="-9">栈桥</text><text x="-6.75" y="-3.4" fill="#fff">书屋</text><text x="6.75" y="-3.4" fill="#fff">律所</text></g>
+ <g fill="#293e36" font-size="2" font-weight="700" text-anchor="middle"><text x="0" y="-9">栈桥</text><text x="-6.75" y="-3.4" fill="#fff">我的家</text><text x="6.75" y="-3.4" fill="#fff">律所</text></g>
  <polyline id="routeTrace" fill="none" stroke="#a46731" stroke-linecap="round" stroke-dasharray=".42 .87" stroke-width=".48"/>
  <circle id="destination" style="display:none" r=".96" fill="#ffbe57" stroke="#ac5f2c" stroke-width=".25"/>
  <path id="needle" d="M0-1.9L1.3 1.38 0 .91-1.3 1.38Z" stroke="white" stroke-width=".32" fill="#184d4b"/>
  </svg></div>
- <nav id="zones" aria-label="让 Orbi 沿路带我去"><button data-zone="1"><kbd>1</kbd>书屋</button><button data-zone="2"><kbd>2</kbd>街区</button><button data-zone="3"><kbd>3</kbd>律所</button><button data-zone="4"><kbd>4</kbd>栈桥</button></nav>
+ <nav id="zones" aria-label="让 Orbi 沿路带我去"><button data-zone="1"><kbd>1</kbd>我的家</button><button data-zone="2"><kbd>2</kbd>街区</button><button data-zone="3"><kbd>3</kbd>律所</button><button data-zone="4"><kbd>4</kbd>栈桥</button></nav>
  <button id="gesture" hidden><kbd>F</kbd><span id="gestureName"></span></button>
  <button id="route" hidden></button><button id="near" hidden></button><div id="walkHelp">WASD 移动　·　拖动环视　·　右键前往　·　Shift 快走　·　E 互动</div>
 </div>
@@ -28,19 +86,19 @@
  <div class="agentTitle">
   <b>Orbi</b>
   <span class="vstatus"><i id="voiceStatusDot" class="vdot"></i><em id="voiceStatusText">智能陪伴 · 待机</em></span>
-  <button id="voiceCfgBtn" type="button" aria-expanded="false" aria-controls="voiceSettings">语音设置</button>
-  <button id="profile" type="button">我的档案<span id="profileBadge" class="pbadge" hidden>0</span></button>
+  <button id="voiceCfgBtn" type="button" aria-expanded="false" aria-controls="voiceSettings">语音与服务</button>
+  <button id="profile" type="button"><span id="profileLabel">我的信息</span><span id="profileBadge" class="pbadge" hidden>0</span></button>
   <button id="closeChat" type="button" aria-label="收起对话">×</button>
  </div>
  <div id="consentBar" hidden>
-  <span>开启记忆授权后，Orbi 会保存多轮对话、自动整理 8 维职业档案（区分确认与推测）并在试玩前后陪你复盘。你随时可修改或清空。</span>
+  <span>开启授权后，服务可保存对话、整理职业档案，记录示例实习中的选择、摘录数量与交件次数。不会同步底稿正文和附件。可在「我的档案」修改或清空。</span>
   <div class="consentActions">
    <button id="consentAcceptBtn" type="button" class="prime">开启记忆与档案</button>
    <button id="consentDeclineBtn" type="button" class="secondary">仅本轮临时聊</button>
   </div>
  </div>
  <div id="chatView">
-  <div id="voiceBar">
+  <div id="voiceBar" hidden>
    <button id="voiceCallBtn" type="button" class="vbtn call">开始语音对话</button>
    <button id="voiceMuteBtn" type="button" class="vbtn" aria-pressed="false" disabled>静音</button>
    <button id="voiceInterruptBtn" type="button" class="vbtn" disabled>打断</button>
@@ -59,7 +117,7 @@
    <label><span>接话节奏</span><select id="scenarioSelect"><option value="normal">日常对话</option><option value="eager">积极接话</option><option value="cautious">谨慎接话</option></select></label>
    <label><span>语速</span><select id="speedSelect"><option value="0.9">0.9x</option><option value="1.0" selected>1.0x</option><option value="1.1">1.1x</option><option value="1.2">1.2x</option><option value="1.5">1.5x</option></select></label>
    <label class="vapi"><span>后端地址</span><input id="apiBaseInput" type="url" placeholder="默认同源或 http://127.0.0.1:8000" /></label>
-   <div id="voiceBackendHint">正在检测后端服务…</div>
+   <div id="voiceBackendHint"></div><button id="connectAgent" type="button" class="secondary">连接服务</button>
   </div>
   <div id="history" aria-live="polite"></div>
   <div id="replies"></div>
@@ -78,16 +136,24 @@
   <div id="profileBody"></div>
  </div>
 </section>
-<header><span><i></i> 人生试用期　<span class="thin" id="group">/　法律职业体验</span></span><span id="status">序章　/　07:12</span></header>
+<header><span><i></i> 第N种可能　<span class="thin" id="group">/　法律职业体验</span></span><span id="status">序章　/　07:12</span></header>
 <div id="cover" hidden>
- <div class="title"><p class="micro"><i></i> O R B I T　 /　 职业工牌　01</p>
- <h1>窗边书屋<svg viewBox="0 0 90 90" aria-hidden="true"><path d="M43 0Q46 38 82 41Q49 46 43 84Q38 46 5 41Q38 36 43 0M81 5L84 13 92 16 84 19 81 27 78 19 70 16 78 13Z"/></svg></h1>
- <p>人生没有试用期，但你的职业可以有。</p></div>
- <div class="hello"><b>Orbi</b><span>这张工牌是你的。<br>想先试哪份工作？</span></div>
- <div class="start"><button id="skip" class="prime">拿起工牌　→</button><button id="chatStart" class="secondary">问问今天的工作</button></div>
+ <div class="title"><p class="micro"><i></i> <time id="homeTime">07:12</time>　/　我的家</p>
+ <h1><svg viewBox="0 0 26 22" aria-hidden="true"><rect x="1" y="3" width="23" height="17" rx="3"/><path d="m2 5 10.5 8L23 5"/><circle cx="22" cy="3" r="4" fill="#e68746" stroke="#fff4d3"/></svg><span id="mailTitle">一封新邮件</span></h1></div>
+ <div class="hello"><b>Orbi</b><span id="message">是隔壁律所发来的，打开看看？</span></div>
+ <div class="start"><button id="skip" class="prime" aria-keyshortcuts="E">查看实习 Offer　→</button><button id="chatStart" class="secondary">这份工作做什么？</button></div>
 </div>
 <div id="port" hidden><button id="loadPack">载入情景包</button><button id="start">来自未来的电话 ↗</button><span id="packName"></span><input type="file" accept="application/json,.json" id="inFile" hidden></div>
-<div id="utilities"><button id="mute" aria-pressed="false">静音</button><button id="still" aria-pressed="false">减少动态</button></div>
+<div id="utilities"><button id="returnBay" title="回到首页，可继续旅程或回看序章">首页</button><button id="subSwitch" aria-pressed="false">关字幕</button><button id="mute" aria-pressed="false" title="切换游戏声音（首页视频默认静音）">
+ <svg viewBox="0 0 32 32" aria-hidden="true">
+  <path fill="currentColor" d="M4 12h5l7-6v20l-7-6H4z"/>
+  <path class="onIcon" d="M20.5 11.4q4.3 4.6 0 9.2M24 7.5q8 8.5 0 17"/>
+  <path class="offIcon" d="m21 12 7 8m-7 0 7-8"/>
+ </svg><span>静音</span></button><button id="still" aria-pressed="false" title="暂停首页动画，减少游戏动态">
+ <svg viewBox="0 0 32 32" aria-hidden="true">
+  <path class="onIcon" fill="currentColor" d="M8.5 7.5h4v17h-4zm11 0h4v17h-4z"/>
+  <path class="offIcon" fill="currentColor" d="M10 6.5 25 16l-15 9.5z"/>
+ </svg><span>减少动态</span></button></div>
 <button id="pet" hidden title="点我互动 · 漫游中按空格跳跃" aria-label="与 Orbi 互动"></button><button id="petBack" hidden>叫回 Orbi</button>
 <div id="petPanel" hidden></div>
 <div id="pins" hidden></div><aside id="drawer" hidden></aside><div id="toast" hidden role="status"></div>
@@ -95,13 +161,20 @@
 <input id="paperAttach" type="file" accept=".jpg,.jpeg,.png,.pdf" hidden>
 <dialog id="reading"><button id="backread">所附原件 · 仅供查看　　返回材料 ×</button><button id="readingChat">与 Orbi 聊聊　<kbd>C</kbd></button><div id="pagebody"></div></dialog>
 <noscript>请在支持 WebGL 的桌面浏览器中启用 JavaScript。</noscript>
+<script src="src/entry.js"></script>
+<script src="src/cinema-cues.js"></script><script src="src/cinema-files.js"></script>
+<script src="src/reels.js"></script><script>entryGate.prepare()</script>
+<script src="src/orbi-art.js"></script>
 <script src="vendor/three.min.js"></script><script src="content/case.js"></script>
-<script src="content/careers.js"></script><script src="src/orbi-art.js"></script><script src="src/character.js"></script>
+<script src="content/careers.js"></script><script src="content/internship.js"></script><script src="src/character.js"></script>
 <script src="src/orbi-skin.js"></script><script src="src/actors.js"></script>
 <script src="src/sound.js"></script><script src="src/bridge.js"></script>
-<script src="src/batch.js"></script><script src="src/bay.js"></script><script src="src/dawn.js"></script>
-<script src="src/director.js"></script><script src="src/guide.js"></script><script src="src/harbor.js"></script>
-<script src="src/desk.js"></script><script src="src/visitor.js"></script><script src="src/gestures.js"></script><script src="src/studio.js"></script>
+<script src="src/batch.js"></script><script src="src/bay.js"></script><script src="src/offer.js"></script><script src="src/dawn.js"></script>
+<script src="src/director.js"></script><script src="src/guide.js"></script><script src="src/foliage.js"></script><script src="src/cottage.js"></script><script src="src/arcade.js"></script><script src="src/coast.js"></script><script src="src/garden.js"></script><script src="src/home.js"></script><script src="src/harbor.js"></script>
+<script src="src/desk.js"></script><script src="src/visitor.js"></script><script src="src/gestures.js"></script><script src="src/craft.js"></script><script src="src/office.js"></script>
+<script src="src/studio.js"></script>
 <script src="src/notebook.js"></script><script src="src/reader.js"></script><script src="src/paths.js"></script><script src="src/walk.js"></script>
-<script src="src/moss-voice.js"></script><script src="src/orbi-agent.js"></script><script src="src/companion.js"></script><script src="src/interaction.js"></script>
+<script src="src/moss-voice.js"></script><script src="src/orbi-agent.js"></script><script src="src/companion.js"></script>
+<script src="src/camera-paper.js"></script><script src="src/letter-river.js"></script><script src="src/tide.js"></script><script src="src/cinema.js"></script>
+<script src="src/journey.js"></script><script src="src/interaction.js"></script>
 <script src="vendor/GLTFExporter.js"></script><script src="tools/export.js"></script></body></html>

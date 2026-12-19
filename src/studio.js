@@ -1,9 +1,17 @@
 /* Studio 01 · 可导入的程序化会谈室。米，Y 向上，桌面 y=.76，玩家朝 -Z。 */
 (function(){
-window.buildStudio=function(){
+// Yield between independent model passes on first visit so the actual menu
+// remains interactive while Chrome prepares the scene. A local pack swap
+// reuses the same construction order without exposing an empty world.
+window.buildStudio=async function(initial=false){
+// A boosted scheduler.yield() continuation can pre-empt the HTML parser
+// and the player's loadeddata event for several consecutive construction
+// passes. Let those tasks and real menu input run before the next batch.
+const pause=initial?()=>window.scheduler?.postTask?.(()=>{},{priority:'background'})??
+ new Promise(resolve=>setTimeout(resolve,0)):null;
 const T=THREE,D=LESSON, PI=Math.PI;
 let seed=1718; const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
-const scene=new T.Scene(),renderer=new T.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance',preserveDrawingBuffer:false});
+const scene=new T.Scene(),renderer=new T.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance',preserveDrawingBuffer:false});
 renderer.outputColorSpace=T.SRGBColorSpace;
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;
 renderer.setClearColor(0xcad8da);document.querySelector('#stage').appendChild(renderer.domElement);
@@ -17,7 +25,8 @@ const room=group("Studio_01_Interview"),wall=group('Shell',room),shelf=group('Sh
 function mat(col,rough=.75,metal=0){
  if(typeof col==='object')return col;
  const k=[col,rough,metal].join(':');
- if(!materials.has(k))materials.set(k,new T.MeshStandardMaterial({color:col,roughness:rough,metalness:metal}));
+ if(!materials.has(k))materials.set(k,!metal&&rough>=.68
+  ? new T.MeshLambertMaterial({color:col}) : new T.MeshStandardMaterial({color:col,roughness:rough,metalness:metal}));
  return materials.get(k)
 }
 function mesh(g,geo,m,x,y,z,a=1,b=1,c=1,name='Part'){
@@ -46,7 +55,7 @@ function tex(w,h,fn){
 }
 function surface(g,x,y,z,w,d,t,flat=true,unlit=false,alpha=false){
  const opt={map:t,transparent:alpha,depthWrite:!alpha,side:T.DoubleSide};
- const m=unlit?new T.MeshBasicMaterial(opt):new T.MeshStandardMaterial({...opt,roughness:.85});
+ const m=unlit?new T.MeshBasicMaterial(opt):new T.MeshLambertMaterial(opt);
  const o=mesh(g,plane,m,x,y,z,w,d,1,'Printing');
  if(flat)o.rotation.x=-PI/2;o.castShadow=false;return o
 }
@@ -75,142 +84,16 @@ function text(p,txt,x,y,size,col='#243633',weight=400,serif=false){
 function tag(line,w=768,h=150,color='#f9e7ba'){
  return tex(w,h,(p)=>{p.textAlign='center';text(p,line,w/2,h*.70,Math.min(h*.62,w/(line.length+1)),color,600,true)})
 }
-// 建筑与窗外纵深
-box(wall,0,-.038,-.035,6,.1,6.13,walnut);box(wall,0,3.25,0,6,.1,6.4,'#fffaee');
-box(wall,.86,1.6,-2.84,4.05,3.2,.10,'#ddcbb1');
-box(wall,2.9,1.6,0,.1,3.2,6,'#ecdfcc');
-box(wall,-2.85,.31,0,.10,.62,6.3,'#dac09b');
-box(wall,-2.85,3.02,0,.10,.4,6.3,'#e0ccad');
-for(let i=-3;i<=3;i++){box(wall,-2.81,1.69,i,.078,2.28,.056,ink)}
-for(let y of [.59,2.8])box(wall,-2.8,y,0,.14,.065,6.1,ink);
-for(const x of [-2.76,-2.04,-1.25]){
- box(wall,x,1.6,-2.76,.079,3.2,.1,'#a46838');
- box(wall,x+.038,1.6,-2.74,.018,3.2,.11,'#fec67b')
+const J0={T,scene,group,mesh,box,ball,cyl,link,slab,surface,shadow,tex,text,tag,mat,PI,rand,wall,room,shelf,table,props,lights,D};
+if(pause)await pause();
+const C=makeCraft(J0);
+if(pause)await pause();
+const {lamp,shade,lighttube,bulb,halo,pool}=furnishOffice({...J0,C});
+// Felt, rubber and leather have different support thicknesses. Keep the authored slot centres.
+function contact(g,w,d,y,opacity=.52){
+ const o=shadow(g,.003,y,.003,w*1.163,d*1.173,opacity);
+ o.material.map=C.smudge('sharp');o.material.side=T.FrontSide;return o
 }
-box(wall,-2.05,.85,-2.70,1.78,.099,.34,'#cca166');
-for(let i=0;i<6;i++)box(wall,-2.06,2.12+i*.097,-2.62,1.78,.052,.13,'#ae7343');
-// 以书脊、棉麻背板、铜字组织景深
-box(shelf,0,1.58,-2.71,2.36,3.15,.13,'#47716a');
-for(const x of [-.92,.92])box(shelf,x,1.57,-2.637,.009,3.1,.01,brass);
-for(let i=-13;i<=13;i++)box(shelf,i*.065,2.79,-2.634,.019,.68,.035,'#325b57');
-surface(shelf,.32,1.515,-2.629,1.05,.143,tag(D.place.slice(0,15),1200,162),false,true,true);
-surface(shelf,.32,1.395,-2.627,.96,.055,tag('O R B I T     /     C O N S U L T A T I O N',1200,69),false,true,true);
-const art=tex(512,512,(p)=>{
- p.lineWidth=8;p.strokeStyle='#ecc28b';p.beginPath();p.arc(256,256,208,0,2*PI);p.stroke();
- p.beginPath();p.moveTo(256,104);p.lineTo(256,393);p.moveTo(188,393);p.lineTo(324,393);p.moveTo(94,177);p.lineTo(418,177);p.stroke();
- for(let x of [149,363]){p.beginPath();p.moveTo(x,177);p.lineTo(x-60,290);p.lineTo(x+60,290);p.closePath();p.stroke();p.beginPath();p.arc(x,290,60,0,PI);p.fillStyle='#ecc28b';p.fill()}
-});
-surface(shelf,.645,1.225,-2.628,.38,.38,art,false,true,true);
-// 胡桃木格口背面柔暗，光带与书脊烫金留出材质层次
-const lining=tex(256,256,(p,w,h)=>{const g=p.createLinearGradient(0,0,0,h);g.addColorStop(0,'#281609');g.addColorStop(.39,'#715035');g.addColorStop(.99,'#392119');p.fillStyle=g;p.fillRect(0,0,w,h)});
-const bindings=['#32534b','#7d4731','#805542','#dad1b0','#273e45','#493831','#bda478','#4c6164','#7d342a'];
-for(let side of [1]){
- const f=group('Law_library_'+side,shelf,side*1.91,0,-2.48);
- box(f,0,1.53,-.126,1.88,3.06,.12,deep);box(f,0,.415,.029,1.86,.83,.38,walnut);
- for(let i=-1;i<2;i++){box(f,i*.60,.427,.226,.583,.73,.024,deep);box(f,i*.60,.7,.26,.115,.011,.035,brass)}
- for(let dx of [-.917,0,.917])box(f,dx,1.93,.048,.038,2.2,.38,walnut);
- for(let j=0;j<6;j++)box(f,0,.865+j*.423,.042,1.87,.035,.398,walnut);
- for(let j=0;j<5;j++)for(let col=0;col<2;col++){
-  let x=-.88+col*.919,top=.883+j*.423;
-  surface(f,x+.436,top+.192,-.063,.886,.386,lining,false,false);
-  box(f,x+.436,top+.381,.198,.877,.004,.019,new T.MeshBasicMaterial({color:'#ffdc97'}));
-  if((j+col+(side===1?1:0))%4===1){
-   for(let q=0;q<3;q++)box(f,x+.27,top+.033+q*.066,.086,.382,.062,.257,q===2?'#b38960':'#c7b692');
-   cyl(f,x+.68,top+.109,.067,.064,.081,.218,cream);cyl(f,x+.68,top+.237,.067,.038,.064,.038,'#dfca9e');cyl(f,x+.68,top+.268,.067,.042,.039,.026,brass);continue;
-  }
-  let count=0;
-  while(x<-.17+col*.919){
-   let bw=.070+rand()*.07,hh=.224+rand()*.0787,dep=.22+rand()*.035;
-   const c=bindings[(((col*5+j*3)+(count++>>2)+Math.floor(rand()*2))%bindings.length)];
-   box(f,x+bw/2,top+hh/2,.052,bw-.003,hh,dep,c,'Book');
-   box(f,x+bw/2,top+hh*.79,.054+dep/2,bw*.91,.007,.003,brass);
-   box(f,x+bw/2,top+hh*.59,.054+dep/2,bw*.53,.05,.003,c==='#dad1b0'?'#726553':'#c9b07a');
-   x+=bw
-  }
- }
-}
-box(shelf,-.11,.393,-2.405,2.27,.79,.54,walnut);
-box(shelf,-.11,.819,-2.405,2.33,.065,.59,oak);
-for(let x of [-.95,-.4,.16,.71]){
- box(shelf,x,.4,-2.12,.5,.685,.04,deep);
- box(shelf,x,.55,-2.08,.145,.034,.045,brass)
-}
-box(shelf,-.66,1.57,-2.47,.051,1.52,.32,walnut);
-for(let j=0;j<3;j++){
- const y=.85+j*.454;
- box(shelf,-.926,y,-2.48,.58,.039,.39,walnut);
- for(let i=0;i<5;i++){
-  const h=.21+rand()*.173,x=-1.12+i*.095;
-  box(shelf,x,y+h*.5+.021,-2.45,.089,h,.209,bindings[(i+j)%bindings.length]);
-  box(shelf,x,y+h*.51+.021,-2.341,.081,.017,.01,brass)
- }
-}
-const seam=mat('#745841',.8);
-function chair(x,z,angle,s){
- const g=group('Visitor_chair',room,x,0,z,angle);g.scale.setScalar(s);
- shadow(g,0,.003,0,.95,.8);
- slab(g,0,.459,0,.57,.078,.49,.08,'#453026');
- slab(g,0,.505,0,.551,.056,.47,.071,'#688475');
- for(const dx of [-1,1]){
-   for(const dz of [-1,1])link(g,[dx*.24,.454,dz*.181],[dx*.27,0,dz*.222],.021,tobacco);
-   link(g,[dx*.254,.42,-.145],[dx*.254,.689,-.205],.015,tobacco);
-   link(g,[dx*.254,.46,.15],[dx*.254,.68,.153],.016,tobacco);
-   slab(g,dx*.258,.691,-.017,.045,.036,.401,.02,tobacco)
- }
- const panel=group('Back',g,0,.772,-.212);panel.rotation.x=-.133;
- slab(panel,0,0,0,.53,.457,.066,.026,'#553729');slab(panel,0,.005,.032,.494,.437,.055,.022,'#557a70');
- for(let i=-3;i<=3;i++)box(panel,i*.062,.009,.0605,.0014,.417,.001,seam);
- for(let x of [-.232,.232])box(panel,x,.001,.0605,.002,.415,.002,'#d1af81');
-}
-chair(-.05,-.99,.05,1.02);
-slab(table,0,.707,0,2.32,.095,1.24,.061,deep);
-slab(table,0,.746,0,2.306,.023,1.223,.056,walnut);
-surface(table,0,.76,0,2.27,1.185,walnut.map);
-for(let s of [-1,1])box(table,s*.9,.337,0,.066,.65,.91,deep);
-box(table,0,.376,-.17,1.79,.51,.045,deep);
-box(table,0,.707,.617,2.19,.005,.004,brass);
-shadow(props,0,.7604,.12,1.77,.96,.42);
-slab(props,.065,.764,.13,1.49,.004,.665,.042,'#42665c');
-for(let y of [-.18,.44])box(props,.065,.7663,y,1.426,.0003,.0009,'#bfa274');
-for(let x of [-.647,.777])box(props,x,.7663,.13,.0009,.0003,.615,'#bfa274');
-// 铜质弧形台灯和双层玻璃灯罩
-const lamp=group('Bankers_lamp',props,-.732,.76,-.254,.22);shadow(lamp,0,.001,0,.403,.358);
-cyl(lamp,0,.014,0,.109,.125,.026,'#3d3222');cyl(lamp,0,.033,0,.094,.107,.015,brass);cyl(lamp,0,.061,0,.04,.087,.05,brass);
-cyl(lamp,0,.247,0,.013,.019,.346,brass);for(let y of [.098,.115,.377,.397])cyl(lamp,0,y,0,.023,.023,.012,brass);
-for(let d of [-1,1]){
- link(lamp,[0,.398,0],[d*.163,.476,.009],.007,brass);link(lamp,[d*.163,.476,.009],[d*.163,.476,.094],.007,brass);ball(lamp,d*.166,.476,.094,.013,.013,.013,brass)
-}
-const shade=mesh(lamp,new T.CylinderGeometry(.099,.099,.312,48,1,true,-.135,PI+.27),new T.MeshStandardMaterial({color:'#105245',side:T.DoubleSide,roughness:.23,emissive:'#05392c'}),0,.462,.094);
-shade.rotation.order='ZXY';shade.rotation.z=PI/2;shade.rotation.x=0;
-for(const side of [-1,1]){const end=mesh(lamp,new T.CircleGeometry(.10,48,-.17,3.48),new T.MeshStandardMaterial({color:'#145049',side:T.DoubleSide,roughness:.23}),side*.154,.462,.094);end.rotation.y=PI/2;}
-const lighttube=cyl(lamp,0,.454,.094,.018,.018,.242,new T.MeshBasicMaterial({color:'#fff3be'}));lighttube.rotation.z=PI/2;
-const bulb=new T.PointLight(0xffca80,.31,1.12,2);bulb.position.set(-.80,1.169,-.13);lights.add(bulb);
-// 陶瓷茶杯、金属笔、矮盆栽
-function mug(x,z){
- const g=group('Tea',props,x,.76,z,.48);
- shadow(g,0,.001,0,.213,.183);cyl(g,0,.006,0,.081,.078,.011,'#d7c7a9');
- cyl(g,0,.055,0,.047,.036,.082,'#efe8d4');cyl(g,0,.097,0,.047,.047,.003,'#ebd9b2');cyl(g,0,.0986,0,.044,.044,.001,'#6e3e21');
- mesh(g,new T.TorusGeometry(.026,.005,8,26),cream,.045,.057,0);
-}
-mug(-.412,-.352);
-function plant(x,y,z,size){
- const g=group('Plant',props,x,y,z);g.scale.setScalar(size);shadow(g,0,.001,0,.34,.34);
- cyl(g,0,.073,0,.086,.06,.142,cream);cyl(g,0,.142,0,.079,.08,.011,'#403423');
- for(let j=0;j<25;j++){
-  const a=rand()*2*PI,d=.036+rand()*.153,yy=.193+rand()*.24;
-  const end=[d*Math.cos(a),yy,d*Math.sin(a)];
-  link(g,[0,.139,0],end,.0019,'#435a30');
-  const leaf=ball(g,...end,.03+rand()*.017,.078,.008,['#506235','#26452e','#5c7535','#304c24','#586a3f'][j%5]);
-  leaf.rotation.order='YXZ';leaf.rotation.y=-a;leaf.rotation.z=-.33-rand()*1.1;leaf.rotation.x=rand()-.4;
- }
-}
-plant(-1.69,.91,-2.64,1.53);plant(.88,.85,-2.36,.7);
-const pen=group('Fountain_pen',props,.105,.773,.203,-.19);
-let shaft=cyl(pen,0,0,0,.006,.0056,.152,ink);shaft.rotation.x=PI/2;
-for(let z of [-.076,-.041,.064,.075])cyl(pen,0,0,z,.0062,.0062,.005,brass).rotation.x=PI/2;
-cyl(pen,0,0,.084,.002,.005,.012,brass).rotation.x=PI/2;
-box(pen,0,.006,-.056,.002,.003,.04,brass);shadow(pen,0,-.0066,0,.038,.222);
-for(let i=0;i<3;i++){const f=group('Reference_book',props,-.896,.761+i*.034,.212,rand()*.28);shadow(f,0,.001,0,.46,.465);slab(f,0,.016,0,.21,.032,.269,.006,i===0?'#68312b':'#344c40');box(f,.004,.016,0,.207,.023,.261,paper);if(i===2)surface(f,0,.034,0,.145,.035,tag(D.group+'实务',650,108),true,true,true)}
 // 证据实体和中文印刷层
 const pageTexture=()=>tex(900,1230,()=>{});
 function target(k,x,y,z,rot,h){
@@ -219,14 +102,18 @@ function target(k,x,y,z,rot,h){
  return g;
 }
 const phone=target('chat',-.427,.768,.126,.175,.794);
-shadow(phone,0,.0002,0,.234,.32);slab(phone,0,.009,0,.126,.015,.238,.016,'#192525');
+contact(phone,.126,.238,-.001);
+C.board(phone,0,.007,0,.128,.0165,.24,.017,.004,C.bronze('#706353'));
+C.board(phone,0,.0101,0,.125,.014,.237,.016,.003,C.glaze('#132724'));
+for(const z of [-.046,-.016])C.block(phone,-.0645,.01,z,.0028,.0038,.021,.001,steel);
 const sm=tex(512,1008,()=>{});
 surface(phone,0,.0176,0,.115,.219,sm,true,true);slab(phone,0,.0183,-.104,.042,.001,.008,.003,'#131f1c');
 const doc=target('contract',-.12,.768,.103,-.075,.805);
 const bank=target('bank',.29,.768,.12,.122,.797);
 for(let [i,g,w,d] of [[1,doc,.266,.369],[2,bank,.213,.291]]){
- shadow(g,.003,.0001,0,w*1.58,d*1.48);
- slab(g,0,.004,0,w+.028,.007,d+.027,.009,i===1?'#bd8656':'#858570');
+ contact(g,w+.028,d+.027,-.0012,.51);
+ C.board(g,0,.00345,0,w+.028,.009,d+.027,.009,.0019,C.paint(i===1?'#bc8355':'#758475',.61,0,C.pore));
+ for(let j=0;j<2;j++)box(g,.003,.0096+j*.0021,.001,w+.001,.00048,d+.002,'#cebb98');
  for(let n=0;n<4;n++){const page=box(g,(rand()-.5)*.009,.009+n*.0012,(rand()-.5)*.009,w,.001,d,paper);page.rotation.y=rand()*.024;}
  surface(g,0,.014,0,w,d,pageTexture(),true,true);
  slab(g,-w*.32,.016,-d*.5,.041,.003,.023,.002,ink);
@@ -237,12 +124,16 @@ for(let [i,g,w,d] of [[1,doc,.266,.369],[2,bank,.213,.291]]){
   for(let side of [-1,1])link(clip,[side*.013,.001,.006],[side*.007,.004,-.017],.0018,brass)
  }
 
- box(g,-w*.32,.018,-d*.493,.022,.001,.019,brass);
+ C.block(g,-w*.32,.018,-d*.493,.022,.002,.019,.0009,C.bronze());
+ const corner=new T.BufferGeometry(),x=w*.5,z=d*.5;
+ corner.setAttribute('position',new T.Float32BufferAttribute([x-.021,.01416,z,x,.01416,z-.021,x-.018,.0164,z-.018],3));
+ corner.computeVertexNormals();
+ mesh(g,corner,new T.MeshStandardMaterial({color:0xf4e5c4,side:T.DoubleSide,roughness:.89}),0,0,0,1,1,1,'Dogear');
 }
 const fol=target('report',.588,.77,.14,-.132,.812);
-shadow(fol,0,.0001,0,.36,.45);slab(fol,0,.006,0,.26,.012,.36,.012,'#904129');slab(fol,.004,.013,.004,.247,.009,.342,.007,paper);const interior=surface(fol,.004,.018,0,.244,.332,pageTexture(),true,true);
+contact(fol,.26,.36,-.003,.49);C.board(fol,0,.004,0,.26,.014,.36,.012,.003,C.paint('#88311a',.61,0,C.pore));slab(fol,.004,.013,.004,.247,.009,.342,.007,paper);const interior=surface(fol,.004,.018,0,.244,.332,pageTexture(),true,true);
 const cover=group('Cover_hinge',fol,-.130,.021,0);
-slab(cover,.131,.002,0,.263,.005,.36,.008,'#b25430');
+C.board(cover,.131,.002,0,.263,.005,.36,.008,.0019,C.paint('#b24926',.49,.015,C.pore,'ip'));
 surface(cover,.124,.005,-.059,.196,.089,tex(700,306,p=>{
  p.fillStyle='#f7dab0';p.fillRect(0,0,700,306);
  text(p,D.group+'    /    01',45,88,40);text(p,'初访工作底稿',43,200,74,'#273b31',700,true);p.fillRect(44,252,604,3)
@@ -254,14 +145,22 @@ const liningCard=surface(cover,.132,-.001,0,.241,.334,tex(384,540,p=>{
  p.fillStyle='#bd6141';p.fillRect(0,326,384,220)
 }),true,true);
 const memo=target('client',.07,.762,-.352,-.046,.799);
-shadow(memo,0,.001,0,.44,.27);slab(memo,0,.017,0,.305,.029,.181,.011,'#ceb689');
+contact(memo,.305,.181,-.0014,.65);
+C.board(memo,0,.003,0,.307,.009,.184,.011,.002,C.paint('#985633'));
+C.block(memo,0,.019,0,.299,.026,.176,.003,C.paint('#f8e6bc'));
+for(let j=0;j<3;j++)box(memo,0,.012+j*.006,0,.3,.0006,.177,'#d7bd8f');
 const transcript=surface(memo,0,.033,0,.296,.173,tex(800,467,()=>{}),true,true);
 for(let i=-6;i<=6;i++)mesh(memo,new T.TorusGeometry(.012,.0011,6,14),brass,i*.02,.028,-.086).rotation.y=PI/2;
+// The contact patch, live print and hinged report must stay independent.
+// Bind picking *after* batching the rigid pins, rings and layered stock:
+// a whole stack still moves and raycasts in its original parent space.
+for(const g of [memo,doc,bank,phone])batchStatic(T,g);
 for(let k in targets){const a=targets[k];a.g.traverse(o=>{if(o.isMesh&&o.name!=='Contact'){hits.push(o);o.userData.pick=k}})}
 // 灯光只用于美术层。法务业务由独立的 host 消息驱动。
 lights.position.set(6.84,0,-2.5);
-const spot=new T.PointLight(0xffdc9c,1.79,3.41,2);spot.position.set(.02,2.259,-1.678);lights.add(spot);
-const {home,phone:futurePhone,badge,notebook}=window.makeDawn({T,scene,group,box,ink,brass,oak,walnut,cream,slab,shadow,tex,text,mat,mesh,link,cyl,surface,ball,plane,PI,rand,tag});
+const spot=new T.PointLight(0xffda9f,1.12,3.14,2);spot.position.set(.252,2.216,-1.732);lights.add(spot);
+if(pause)await pause();
+const {home,phone:futurePhone,offer,badge,journal}=window.makeDawn({T,C,scene,group,box,ink,brass,oak,walnut,cream,slab,shadow,tex,text,mat,mesh,link,cyl,surface,ball,plane,PI,rand,tag});
 const inkBands={};
 for(const [n,k] of ['chat','contract','bank'].entries()){
  const tab=group('Excerpt_'+k,cover,.052+n*.071,.008,.081,.032*n);
@@ -272,9 +171,10 @@ const mark=k=>{if(inkBands[k]){inkBands[k].visible=true;window.studio.wake()}};
 const anchors={clientSeat:[-.05,.51,-.99],clientEye:[-.05,1.215,-.93],clientHands:[-.085,.784,-.5],mentorStand:[1.66,0,-.89],mentorEye:[1.66,1.57,-.89],listener:[.002,1.592,1.135]};
 for(const [name,posn] of Object.entries(anchors))group('Anchor_'+name,room,...posn);
 const presets={
- dawn:[[.025,1.18,.96],[0,.914,-.26],48],
+ dawn:[[.042,1.31,1.012],[0,.831,-.09],48],
  evening:[[.398,1.263,.961],[.301,.968,-.423],48,.159],
- jobs:[[.264,1.28,.738],[.214,.873,.023],44,.181],
+ jobs:[[-.274,1.247,.653],[-.231,.991,.253],43,.196],
+ journal:[[-.033,1.635,.408],[-.039,.779,.033],47],
  calling:[[.025,1.18,.96],[0,.914,-.26],48,.132],
  answer:[[-.445,1.125,.447],[-.445,.77,.159],43],
  overview:[[.073,1.485,1.57],[.071,.924,-.23],44,.102],
@@ -287,37 +187,46 @@ const presets={
  review:[[.083,1.502,1.524],[.04,.91,-.215],44,.168],
  compare:[[0,1.707,.516],[0,.774,.347],54,0]
 };
-const harbor=buildHarbor({T,scene,room,home,props,group,mesh,box,cyl,slab,tex,surface,link,rand,PI});
+if(pause)await pause();
+const harbor=await buildHarbor({T,C,scene,room,home,props,group,mesh,box,cyl,slab,tex,surface,link,rand,PI},pause);
+if(pause)await pause();
 const visitor=bindVisitor({T,room,group,tex,mesh,plane,link,ball,cyl});
-const J={visitor,harbor,T,camera,renderer,scene,room,home,lights,outside,futurePhone,targets,hits,anchors,presets,mark};
+const J={journal,visitor,harbor,T,camera,renderer,scene,room,home,lights,outside,futurePhone,offer,targets,hits,anchors,presets,mark};
 for(const a of Object.values(targets))a.g.traverse(o=>{o.castShadow=false});
 badge.traverse(o=>{o.castShadow=false});
 for(const x of [wall,shelf,outside,...props.children.filter(x=>x.isGroup&&!x.name.startsWith('Interact_')),...room.children.filter(o=>o.name==='Visitor_chair'),...home.getObjectByName('South_Window').children.filter(o=>o.isGroup&&o!==badge&&o!==futurePhone)])batchStatic(T,x);
-J.gestures=createBayGestures({T,group,mesh,box,ball,cyl,link,harbor,home,lamp,shade,lighttube,bulb,brass});
+// Let the table, prints and chairs write depth before the broad surfaces
+// behind them. Keep glass, decals and the sun's static shadow pass separate.
+for(const g of [wall,home.getObjectByName('Living_room_and_study')])g.traverse(o=>{
+ if(o.isMesh&&!o.renderOrder&&!o.material.transparent&&o.material.depthWrite)o.renderOrder=1
+});
+J.gestures=createBayGestures({T,group,mesh,box,ball,cyl,link,harbor,home,lamp,shade,lighttube,bulb,brass,halo,pool});
 J.hotspot=(ray,mode)=>{
- const object=mode==='work'?lamp:badge;
- if(ray.intersectObject(object,true).some(a=>a.object.name!=='Contact'))return mode==='work'?'lamp':'job:0';
+ if(mode==='work'&&ray.intersectObject(lamp,true).some(a=>a.object.name!=='Contact'))return 'lamp';
  return ''
 };
 const handoff=dressDesk(Object.assign(J,{D,inkBands,props,tex,text,cover,interior,transcript}));
-const bind=J.bind;J.bind=api=>{bind(api);api.badge=badge};
-J.stage=(id,prev,opt)=>{
- const move=handoff(id,prev,opt);
- if(id==='answer')futurePhone.updateCall();
- const start=badge.position.y,r=badge.rotation.x,b=badge.rotation.y,c=badge.rotation.z,on=id==='jobs';
- const roll=on&&opt.reverse?PI:0,lift=Math.abs(roll-c)/PI;
- const turnArc=Math.min(lift*.092,Math.max(0,1.013-start));
- const contact=badge.getObjectByName('Contact');
- return (s,t)=>{
-  move(s,t);
-  badge.position.y=T.MathUtils.lerp(start,on?.89:.74,s)+Math.sin(PI*s)*turnArc;
-  badge.rotation.x=T.MathUtils.lerp(r,on?.74:0,s);
-  badge.rotation.y=T.MathUtils.lerp(b,on?-.07:-.23,s);
-  badge.rotation.z=T.MathUtils.lerp(c,roll,s);
-  contact.visible=badge.position.y<.742
+const bind=J.bind;J.bind=api=>{
+ bind(api);api.badge=badge;api.offer=offer;api.journal=journal;
+ api.lateDesk=cfg=>createLateDesk({T,C,scene,home,harbor:harbor.root,futurePhone,badge,group,mesh,cyl,tex,PI},cfg);
+ if(initial&&!api.reduced()&&entryGate.wantsStory){
+  api.firstTide=createTide(api,ORBI_CINEMA);
+  api.firstTide.prepare()
  }
 };
-window.directStudio(J);
+J.stage=(id,prev,opt)=>{
+ const move=handoff(id,prev,opt),handset=offer.stage(id),diary=journal.turnTo(id);
+ // If a user reverses directly from the open diary to the phone,
+ // wait until its cover is clear of the handset (and vice versa).
+ const lifting=id==='jobs'&&journal.opening>0,flipping=id==='journal'&&futurePhone.position.y>.742;
+ const delay=s=>T.MathUtils.smoothstep(s,.42,1);
+ return (s,t)=>{
+  move(s,t);
+  handset(lifting?delay(s):flipping?Math.min(1,s*1.89):s);
+  diary(flipping?delay(s):lifting?Math.min(1,s*1.89):s)
+ }
 };
-try{window.buildStudio()}catch(error){console.error(error);document.body.classList.add('unavailable')}
+if(pause)await pause();
+return window.directStudio(J,pause);
+};
 })();

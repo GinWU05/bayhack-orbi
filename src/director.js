@@ -1,14 +1,16 @@
 // One camera clock. A cut always starts at the current pose, never at a stale destination.
-window.directStudio = function(J) {
+window.directStudio = async function(J,pause) {
   const {T, camera, renderer, scene, home, room, lights, outside, futurePhone, targets, hits, anchors, presets, mark} = J;
   const el=renderer.domElement,v=a=>new T.Vector3(...a),ray=new T.Raycaster(),cursor=new T.Vector2();
   // Keep the full 1080p buffer on the target desktops; bound supersampling on HiDPI.
   const ratio=()=>Math.min(1.6,devicePixelRatio||1,Math.sqrt(2138400/Math.max(1,innerWidth*innerHeight)));
   const media=matchMedia('(prefers-reduced-motion:reduce)');
-  const reduced=()=>media.matches || document.body.classList.contains('still');
+  const reduced=window.entryGate?.reduced||(()=>media.matches||document.body.classList.contains('still'));
   const clamp=(n,a=0,b=1)=>Math.max(a,Math.min(n,b)), smooth=t=>t*t*(3-2*t);
   let life=false,pinsDirty=true;
-  const modes=new Set(['dawn','answer','calling','pet','outfit','jobs']);
+  const pinRects=new Map(),pins=document.getElementById('pins');
+  let crossing=null;
+  const modes=new Set(['dawn','answer','calling','pet','outfit','jobs','journal']);
   const pos=v(presets.dawn[0]), aim=v(presets.dawn[1]);
   let fov=presets.dawn[2], shift=0, mode='dawn', config={}, enabled=false, drag, hovered='', ts=0;
   let yaw=0,pitch=0,zoom=1,readZoom=1,dirty=true,raf=0,disposed=false,lost=false;
@@ -55,7 +57,7 @@ window.directStudio = function(J) {
   function project() {
     if(enabled&&mode==='work'&&pinsDirty){
       pinsDirty=false;
-      const rects=[];
+      const rects=[];pinRects.clear();crossing=null;
       for(const [k,o] of Object.entries(targets)){
         const b=document.getElementById('pin-'+k);
         if(!b)continue;
@@ -68,7 +70,7 @@ window.directStudio = function(J) {
           && Math.abs(a.x)<.99&&Math.abs(a.y)<.99
           && !rects.some(r=>rect.l<r.r+3&&rect.r>r.l-3&&rect.b>r.t&&rect.t<r.b)
           && !active.has('camera')&&pick(x,y)===k;
-        if(on)rects.push(rect);
+        if(on){rects.push(rect);pinRects.set(k,rect)}
         b.style.left=x+'px';b.style.top=by+'px';b.style.visibility=on?'visible':'hidden';
         b.classList.toggle('above',k==='client');
       }
@@ -81,13 +83,18 @@ window.directStudio = function(J) {
     camera.position.copy(pos);camera.fov=fov;camera.aspect=innerWidth/innerHeight;camera.lookAt(aim);
     camera.setViewOffset(innerWidth,innerHeight,Math.round(shift*innerWidth),0,innerWidth,innerHeight);
     camera.updateProjectionMatrix();camera.updateMatrixWorld(true);
-    const still=reduced(),stroll=walking(mode);
+    const still=reduced()||!!window.cinema?.frozen,stroll=walking(mode);
     const now=performance.now(),changing=J.harbor.update(now,camera,still,stroll);
+    J.offer.update(now,mode,still);
     const gestures=J.gestures.update(now,camera,still);
     const seated=J.visitor.update(now,camera,mode,still);
     life=!still&&(stroll||home.visible||changing||seated||gestures);
     J.beforeRender?.(mode);
-    renderer.render(scene,camera);project();
+    const film=window.cinema;
+    if(!film||!film.render(api,mode,now))renderer.render(scene,camera);
+    if(film?.resting)life=false;
+    else if(film?.animating)life=true;
+    project();
   }
   function goal(id) {
     const a=J.pose?.(id,config)||presets[id], p=v(a[0]),l=v(a[1]);
@@ -95,6 +102,16 @@ window.directStudio = function(J) {
     const drawer=document.getElementById('drawer'), width=drawer.offsetWidth||Math.min(440,innerWidth*.34);
     const side=['work','dawn','overview','calling','evening'].includes(id)?0:(width+innerWidth*.03)/innerWidth/2;
     let f=a[2]+narrow*(id==='work'?35:19);
+    // The unfolded folder is 53 cm wide. Fit both leaves inside the
+    // unobstructed part of a narrow desktop, before deliberate wheel zoom.
+    if(id==='report'){
+      const free=Math.max(290,innerWidth*.943-width);
+      f=Math.max(f,2*Math.atan2(.56*innerHeight,1.422*free)*180/Math.PI)
+    }
+    if(id==='journal'){
+      const squeeze=clamp((1.56-innerWidth/innerHeight)*2.8);
+      l.x+=.028*squeeze;f+=6*squeeze
+    }
     if(id==='work'){
       const sp=new T.Spherical().setFromVector3(p.sub(l));
       sp.radius*=zoom;sp.theta+=yaw;sp.phi+=pitch;
@@ -103,7 +120,19 @@ window.directStudio = function(J) {
     if(targets[id]||id==='compare')f*=readZoom;
     const mount=modes.has(id)?home:room;
     p.add(mount.position);l.add(mount.position);
-    return {p,l,f,shift:a[3]??side};
+    const mailShift=.224+.148*Math.max(0,1.52-innerWidth/innerHeight);
+    if(id==='jobs'){
+      // Frame the whole case, not just its lit glass. On a short desktop
+      // the header and the chat control can project over its rounded ends.
+      const depth=p.distanceTo(l)-.022;
+      const left=innerWidth*(.5-mailShift)-.084*innerHeight/(2*depth*Math.tan(f*Math.PI/360));
+      const top=document.querySelector('header>span').getBoundingClientRect().bottom;
+      const chat=document.getElementById('companion').getBoundingClientRect();
+      const edge=Math.max(top,left<chat.right+5?innerHeight-chat.top:0)+6;
+      const clear=Math.max(220,innerHeight-2*edge);
+      f=Math.max(f,2*Math.atan2(.156*innerHeight,depth*clear)*180/Math.PI)
+    }
+    return {p,l,f,shift:id==='jobs'?mailShift:a[3]??side};
   }
   // Position the same camera in world coordinates. Crossing an entrance never changes scenes.
   const walking=id=>id==='harbor'||id==='study'||id==='lobby';
@@ -135,14 +164,25 @@ window.directStudio = function(J) {
     }
     wake()
   }
+  function trackItem(x,y){
+    const key=pick(x,y);
+    // The floating label sits a few cm away from the mesh. Keep it visible
+    // across the gap without making that gap clickable or hiding new hits.
+    const q=crossing;
+    if(!key&&q&&x>=q.l&&x<=q.r&&y>=q.t&&y<=q.b){el.style.cursor='grab';return}
+    setHover(key);
+    const r=enabled&&mode==='work'&&pinRects.get(key);
+    if(r)crossing={l:Math.min(r.l,x)-5,r:Math.max(r.r,x)+5,t:Math.min(r.t,y)-5,b:Math.max(r.b,y)+5}
+  }
   function setHover(key) {
+    crossing=null;
     if(key!==hovered) {
       if(hovered)document.getElementById('pin-'+hovered)?.classList.remove('touch');
       hovered=key;
       if(key)document.getElementById('pin-'+key)?.classList.add('touch');
       J.hover?.(key,mode);
     }
-    const cursor=key?'pointer':enabled?'grab':'default',label=key==='lamp'?J.gestures.label('lobby')+' · F':'';
+    const cursor=key?'pointer':enabled?'grab':'default',label=key==='lamp'?J.gestures.label('lobby')+' · F':key==='journal'?'翻开见习手记':key==='offer'?'查看手机邮件':key==='offer:details'?'查看邮件或安排':'';
     if(el.style.cursor!==cursor)el.style.cursor=cursor;
     if(el.title!==label)el.title=label;
   }
@@ -168,7 +208,7 @@ window.directStudio = function(J) {
     if(!ms||reduced())render();
   }
   function resize() {
-    pinsDirty=true;
+    pinsDirty=true;setHover('');
     renderer.setPixelRatio(ratio()); renderer.setSize(innerWidth,innerHeight);
     cancel('camera',true);
     if(walking(mode)){render();return}
@@ -177,11 +217,12 @@ window.directStudio = function(J) {
   function pick(x,y) {
     if(walking(mode))return '';
     ray.setFromCamera(cursor.set(x/innerWidth*2-1,1-y/innerHeight*2),camera);
-    if(mode==='dawn'||mode==='calling') {
-      const list=ray.intersectObject(futurePhone,true).filter(a=>a.object.name!=='Contact'&&a.object.visible);
-      return list.length?'future':J.hotspot?.(ray,mode)||'';
+    if(mode==='dawn'||mode==='calling'||mode==='jobs'){
+      const hit=ray.intersectObject(futurePhone,true).some(a=>a.object.name!=='Contact'&&a.object.visible);
+      if(!hit&&mode==='dawn'&&document.body.dataset.diary==='ready'&&
+          ray.intersectObject(J.journal.lid,true).length)return 'journal';
+      return hit?(mode==='jobs'?'offer:details':'offer'):''
     }
-    if(mode==='jobs')return J.hotspot?.(ray,mode)||'';
     if((mode!=='compare'&&(!enabled||mode!=='work'))||active.has('camera'))return '';
     const first=ray.intersectObjects(hits,false).find(a=>{
       let o=a.object;
@@ -207,7 +248,7 @@ window.directStudio = function(J) {
         yaw=clamp(drag.yaw-dx*.0019,-.36,.36);pitch=clamp(drag.pitch-dy*.0011,-.21,.14);
         go('work',true);el.style.cursor='grabbing';
       }
-    }else if(!active.has('camera'))setHover(pick(e.clientX,e.clientY));
+    }else if(!active.has('camera'))trackItem(e.clientX,e.clientY);
   }
   function upEvent(e) {
     if(!drag||drag.id!==e.pointerId)return;
@@ -215,8 +256,9 @@ window.directStudio = function(J) {
     const key=pick(e.clientX,e.clientY);setHover(key);
     if(d.moved||!key||d.key!==key||Math.hypot(e.clientX-d.x,e.clientY-d.y)>6)return;
     if(key==='lamp')J.gestures.trigger('lobby');
-    else if(key==='future')window.answerCall?.();
-    else if(key.startsWith('job:'))mode==='jobs'?window.flipJob?.():window.chooseJob?.(Number(key.slice(4)));
+    else if(key==='journal')window.openJournal?.();
+    else if(key==='offer')window.chooseJob?.(0);
+    else if(key==='offer:details')window.offerDetails?.();
     else window.legalPick?.(key);
   }
   function magnify(delta) {
@@ -231,44 +273,104 @@ window.directStudio = function(J) {
   function enable(v) {pinsDirty=true;enabled=!!v;if(!v)stopDrag();setHover('')}
   function reset() {yaw=pitch=0;zoom=1;go('work')}
   function dispose() {
-    disposed=true;stopDrag();disposers.forEach(f=>f());cancelAnimationFrame(raf);for(const id of [...active.keys()])cancel(id);
+    window.cinema?.dispose();disposed=true;stopDrag();disposers.forEach(f=>f());cancelAnimationFrame(raf);for(const id of [...active.keys()])cancel(id);
     const used=new Set();
     scene.traverse(o=>{
       if(o.geometry)used.add(o.geometry);
+      if(o.isInstancedMesh)used.add(o);
       if(o.isLight)o.shadow?.dispose();
       if(o.material)for(const m of [].concat(o.material)){
         used.add(m);for(const x of Object.values(m))if(x?.isTexture)used.add(x);
       }
     });
-    used.forEach(o=>o.dispose());J.destroy?.();renderer.dispose();renderer.forceContextLoss();el.remove();
+    used.forEach(o=>o.dispose());J.harbor.dispose?.();J.destroy?.();renderer.dispose();renderer.forceContextLoss();el.remove();
   }
-  listen(el,'pointerdown',down);listen(el,'pointermove',move);listen(el,'pointerup',upEvent);
-  listen(el,'pointerleave',()=>setHover(''));listen(el,'pointercancel',stopDrag);
-  listen(el,'lostpointercapture',()=>drag=null);listen(window,'blur',stopDrag);
-  listen(el,'wheel',e=>{if(!e.ctrlKey){magnify(e.deltaY*.00075);e.preventDefault()}},{passive:false});
-  listen(el,'webglcontextlost',e=>{e.preventDefault();lost=true;cancelAnimationFrame(raf);raf=0;window.feedback?.('正在恢复三维画面，笔记仍保留。')});
-  listen(el,'webglcontextrestored',()=>{lost=false;renderer.shadowMap.needsUpdate=true;wake()});
-  listen(window,'resize',resize);listen(media,'change',wake);
-  const api=window.studio={scene,room,home,futurePhone,renderer,camera,targets,presets,anchors,walk,gestures:J.gestures,barriers:J.harbor.blocks,doors:J.harbor.doors,route:J.harbor.path,nod:()=>{J.visitor.nod();wake()},mark,dispose,go,enable,reset,render,
+  const api={scene,room,home,futurePhone,renderer,camera,targets,presets,anchors,walk,gestures:J.gestures,shiftTime:J.harbor.shiftTime,barriers:J.harbor.blocks,doors:J.harbor.doors,route:J.harbor.path,nod:()=>{J.visitor.nod();wake()},mark,dispose,go,enable,reset,render,
     magnify,animate,cancel,wake,project,reduced,hit:pick,get mode(){return mode},get moving(){return active.size>0}};
   J.bind?.(api);
-  renderer.shadowMap.needsUpdate=true;
   renderer.setPixelRatio(ratio());renderer.setSize(innerWidth,innerHeight);
-  // Heavy canvas uploads and initial shader compilation belong to entry, never the first doorway.
+  if(pause)await pause();
+  // Queue shader links *before* texture transfers. Chrome can compile in
+  // parallel; never synchronously query every link on the first colour pass.
+  // Don't expose a half-initialized scene to input, resize or external hosts.
+  const compilation=pause?renderer.compileAsync(scene,camera):null;
+  if(pause)await pause();
   const warm=new Set();
   scene.traverse(o=>{
     if(!o.isMesh)return;
     const t=o.material?.map;
-    if(t&&!warm.has(t)){renderer.initTexture(t);warm.add(t)}
+    if(t)warm.add(t)
   });
-  renderer.compile(scene,camera);
+  let start=performance.now();
+  for(const t of warm){
+    renderer.initTexture(t);
+    if(pause&&performance.now()-start>28){await pause();start=performance.now()}
+  }
+  warm.clear();
+  if(compilation){
+    await compilation;
+    // First use of the depth shader can still block behind every pending
+    // texture upload. Hand input back to the menu while the GPU catches up.
+    const gl=renderer.getContext();
+    if(gl.fenceSync&&!gl.isContextLost()){
+      const sync=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
+      if(sync){
+        const limit=performance.now()+1200;
+        gl.flush();
+        try{
+          while(performance.now()<limit&&!gl.isContextLost()&&!document.hidden&&
+                gl.clientWaitSync(sync,0,0)===gl.TIMEOUT_EXPIRED)
+            await new Promise(requestAnimationFrame)
+        }finally{gl.deleteSync(sync)}
+      }
+    }
+  }else renderer.compile(scene,camera);
+  listen(el,'pointerdown',down);listen(el,'pointermove',move);listen(el,'pointerup',upEvent);
+  listen(el,'pointerleave',e=>{
+    if(!hovered||e.relatedTarget?.id!=='pin-'+hovered)setHover('')
+  });
+  listen(pins,'pointerout',e=>{
+    if(e.relatedTarget!==el&&!pins.contains(e.relatedTarget))setHover('')
+  });
+  listen(el,'pointercancel',stopDrag);
+  listen(el,'lostpointercapture',()=>drag=null);listen(window,'blur',stopDrag);
+  listen(el,'wheel',e=>{if(!e.ctrlKey){magnify(e.deltaY*.00075);e.preventDefault()}},{passive:false});
+  listen(el,'webglcontextlost',e=>{e.preventDefault();lost=true;cancelAnimationFrame(raf);raf=0;window.feedback?.('正在恢复三维画面，笔记仍保留。')});
+  // The sun's static map was baked before any room/frustum culling.
+  // On a restored context the first visible pass can be a fullscreen
+  // ripple or the night desk with the entire street hidden. Neither
+  // should get to replace the map with a shadowless one.
+  const daylight=new Set();
+  scene.traverseVisible(o=>{
+    if(o.isMesh&&o.castShadow)
+      for(let n=o;n&&n!==scene&&!daylight.has(n);n=n.parent)daylight.add(n)
+  });
+  listen(el,'webglcontextrestored',()=>{
+    const hidden=[],clip=renderer.getScissor(new T.Vector4()),enabled=renderer.getScissorTest();
+    try{
+      for(const n of daylight)if(!n.visible){hidden.push(n);n.visible=true}
+      renderer.setScissorTest(true);renderer.setScissor(0,0,2,2);
+      renderer.shadowMap.needsUpdate=true;
+      renderer.render(scene,camera)
+    }finally{
+      for(const n of hidden)n.visible=false;
+      renderer.setScissor(clip);renderer.setScissorTest(enabled);
+      lost=false;wake()
+    }
+  });
+  listen(window,'resize',resize);listen(media,'change',wake);
+  window.studio=api;
+  renderer.shadowMap.needsUpdate=true;
+  if(renderer.getPixelRatio()!==ratio()||el.clientWidth!==innerWidth||el.clientHeight!==innerHeight){
+    renderer.setPixelRatio(ratio());renderer.setSize(innerWidth,innerHeight)
+  }
   renderer.setScissorTest(true);renderer.setScissor(0,0,2,2);
   for(const mount of [home,room]){
     camera.position.set(mount.position.x,1.6,mount.position.z+2.32);
     camera.lookAt(mount.position.x,1,mount.position.z-.46);
     renderer.render(scene,camera)
   }
-  renderer.setScissorTest(false);warm.clear();
+  renderer.setScissorTest(false);
   if(!document.body.dataset.phase||document.body.dataset.phase==='launch'){
     walk('harbor',0,1.58,10.35,0,.105,true);render()
   }

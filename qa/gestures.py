@@ -22,8 +22,11 @@ def test(p,base,width,src=False):
     p.keyboard.down('ArrowDown');p.wait_for_function('walker.pose.pitch<-.157');p.keyboard.up('ArrowDown')
     shot('01-shorebirds')
     p.click('#gesture')
-    shot('02-takeoff',790)
+    # Check the actual airborne pose before blocking on PNG capture. Encoding
+    # on a busy machine can outlast the entire flight.
+    p.wait_for_function('studio.gestures.birds.every(b=>b.body.position.y>.4)',timeout=3800)
     check('studio.gestures.birds.every(b=>b.body.position.y>.4)')
+    shot('02-takeoff',120)
     guide(p,4);shot('03-bell',394);f()
     p.wait_for_timeout(140)
     check('Math.abs(studio.gestures.bowl.rotation.z)>.1')
@@ -33,19 +36,34 @@ def test(p,base,width,src=False):
     check('studio.gestures.open&&studio.gestures.curtains[1].position.x>.3')
     key('e');p.wait_for_timeout(870);f();p.wait_for_timeout(150);f();p.wait_for_timeout(672)
     shot('07-dawn')
-    p.click('#skip');p.wait_for_timeout(840)
-    assert clickmesh('Career_pass',0,.016,0)=='job:0'
-    shot('08-edge',170);shot('09-rear',554)
-    check("Math.abs(studio.badge.rotation.z-Math.PI)<.001")
-    act(p,'flip-0-0');p.wait_for_timeout(106)
-    a=p.evaluate('studio.badge.rotation.z')
-    act(p,'flip-0-1')
-    b=p.evaluate('studio.badge.rotation.z')
-    assert 0<a<math.pi and abs(a-b)<.99,(a,b)
-    p.wait_for_timeout(655)
-    for i in (1,2,3,4,0):act(p,'job-'+str(i))
-    p.wait_for_timeout(738)
-    check('Math.abs(studio.badge.rotation.z)<.001')
+    assert clickmesh('FuturePhone',0,.022,0)=='offer'
+    p.wait_for_function("studio.offer.read && !studio.moving")
+    shot('08-mail')
+    assert clickmesh('FuturePhone',0,.022,0)=='offer:details'
+    check("studio.offer.expanded && !studio.offer.accepted")
+    shot('09-agenda')
+    act(p,'agenda')
+    check("!studio.offer.expanded && Math.abs(studio.futurePhone.rotation.x-1)<.001")
+    # Interrupt the lowering gesture inside a browser frame (no cross-process click delay).
+    a,b,c=p.evaluate("""async ()=>{
+      const f=studio.futurePhone, original=f.position.y;
+      document.querySelector('[data-a=home]').click();
+      await new Promise(resolve=>{
+        function step(){if(f.position.y<original-.002||!studio.moving)resolve();else requestAnimationFrame(step)}
+        requestAnimationFrame(step)
+      });
+      const pose=f.position.clone(),q=f.quaternion.clone();
+      document.querySelector('#skip').click();
+      return [pose.y,f.position.distanceTo(pose),q.angleTo(f.quaternion)]
+    }""")
+    assert .737<a<.991 and b<1e-6 and c<1e-5,(a,b,c)
+    p.wait_for_function("!studio.moving")
+    for i in (1,2,3,4,0):
+        act(p,'job-'+str(i))
+        check("studio.offer.index==="+str(i))
+    check("Math.abs(studio.futurePhone.position.y-.991)<1e-5 && !studio.offer.accepted")
+    act(p,'home');p.wait_for_function('!studio.moving')
+    check("Math.abs(studio.futurePhone.position.y-.737)<1e-5 && studio.futurePhone.getObjectByName('Contact').visible")
     p.click('#leave');guide(p,3);shot('10-lit',507);p.click('#gesture')
     p.wait_for_timeout(86);check('!studio.gestures.lit&&studio.gestures.pull.scale.y>1')
     shot('11-off',384)
@@ -59,7 +77,7 @@ def test(p,base,width,src=False):
     key('c');p.wait_for_selector('#conversation')
     p.fill('#sayText','fffw');key('f');check('studio.gestures.lit')
     key('Escape')
-    print('PASS street, bell, curtain, physical badge front/back + interruption, lamp, editor capture',width,flush=True)
+    print('PASS street, bell, curtain, physical handset, mail, schedule and interrupted pickup, lamp, editor capture',width,flush=True)
 if __name__=='__main__':
     w=int(sys.argv[1]) if len(sys.argv)>1 else 1440
     with desktop(size=(w,{1280:720,1440:900,1920:1080}[w])) as (p,base):

@@ -32,9 +32,10 @@
  const rig=new CharacterAnimationController(),canvas=document.createElement('canvas');
  canvas.setAttribute('aria-hidden','true');pet.appendChild(canvas);
  const draw=createOrbiSkin(canvas,rig,ORBI_ART),prefers=matchMedia('(prefers-reduced-motion:reduce)');
- const reduced=()=>prefers.matches||document.body.classList.contains('still');
+ const reduced=window.entryGate?.reduced||(()=>prefers.matches||document.body.classList.contains('still'));
  const metrics={frames:0,longFrames:0,overBudget:0,worstMs:0,heapBytes:0,frameMs:new Float32Array(600),
   cpuMs:new Float32Array(600),switchMs:new Float32Array(128),switchCount:0,commandMaxMs:0};
+ let arrival=null,helloUntil=0;
  let quiet=false,away=false,focus=false,idle,raf=0,last=0,ack=0,mode='harbor',moving=false;
  const pointer={x:0,y:0,seen:false},probe=new THREE.Vector3(),other=new THREE.Vector3();
  // Analytic critically damped screen-space follow. Moving the anchor cannot teleport a joint.
@@ -70,14 +71,15 @@
    return
   }
   if(pet.hidden)pet.hidden=false;
-  if(pointer.seen&&!rig.reduced){
+  if(arrival!==null)cmd('look',.16*Math.sin(arrival*4.3),-.88*Math.min(1,Math.max(0,(arrival-.42)*2.26)));
+  else if(pointer.seen&&!rig.reduced){
    const y=pointer.y-py.x+size.x*.41,x=pointer.x-px.x,damp=Math.min(1,size.x*2.2/Math.max(1,Math.hypot(x,y)));
    cmd('look',Math.tanh(x/130)*damp,Math.tanh(y/130)*damp)
   }else cmd('look',0,0);
   rig.command('glide',Math.tanh(px.v/1450),Math.tanh(py.v/1070));
   rig.update(dt);draw();
   const style=pet.style;
-  if(px.v||py.v||size.v||!style.transform||!style.opacity||opacity.v)
+  if(arrival!==null||px.v||py.v||size.v||!style.transform||!style.opacity||opacity.v)
    style.transform='translate3d('+(px.x-120)+'px,'+(py.x-212)+'px,0) scale('+(size.x/240)+')';
   if(opacity.v||+style.opacity!==opacity.x)style.opacity=opacity.x;
   const n=metrics.frames++%600;
@@ -88,6 +90,22 @@
   if(ack){metrics.switchMs[metrics.switchCount++%128]=performance.now()-ack;ack=0}
   raf=requestAnimationFrame(frame)
  }
+ // Grow the existing rig from the one projected sesame. The shadow and
+ // contact point are part of this rig, not a second character in the film.
+ function entrance(age){
+  if(age===null){
+   if(arrival!==null&&arrival>1.03)helloUntil=performance.now()+2050;
+   arrival=null;return
+  }
+  if(away)return;
+  helloUntil=0;arrival=age;
+  const f=Math.min(1,age/.251),grow=f*f*(3-2*f);
+  const impact=Math.max(0,age-.178),jump=Math.max(0,Math.sin(impact*9.14))*.137*Math.exp(-impact*3.27);
+  const bounce=Math.sin(impact*18)*Math.exp(-impact*4.29);
+  const set=(channel,value)=>{channel.x=channel.target=value;channel.v=0};
+  set(px,innerWidth*.642);set(py,innerHeight*(.837-.127*(1-grow)-jump));
+  set(size,innerHeight*.198*grow*(1-.084*bounce));set(opacity,Math.min(1,f*2));start()
+ }
  function project(next,camera,isMoving){
   mode=next;moving=isMoving;
   const W=innerWidth,H=innerHeight;
@@ -95,12 +113,22 @@
   const meeting=mode==='overview'||mode==='work'||mode==='review'||mode==='client'||mode==='evening';
   const roam=mode==='harbor'||mode==='lobby'||mode==='study';
   const launch=document.body.dataset.phase==='launch'||!document.body.dataset.phase;
+  if(arrival!==null){pet.style.pointerEvents='none';pet.tabIndex=-1;return}
   let x=0,y=0,w=0,show=true;
   const origin=home?studio.home.position:studio.room.position;
-  if(focus){x=W*.309;y=H*.708;w=Math.min(H*.46,W*.287)}
+  if(focus){
+   // Use actual space beside the conversation, including its wider profile.
+   // The panel stays on the right when the desktop window is resized.
+   const free=$('conversation').offsetLeft||W*.45;
+   w=Math.min(H*.46,W*.287,free*.81);
+   x=Math.min(W*.309,free-w*.53-14);
+   y=H*.524+w*.396
+  }
   else if(roam){
    x=W-116;y=H*.97-49;w=Math.min(H*.18,166);
-   if(!launch&&!moving&&!quiet&&!reduced()&&window.walker?.ahead(probe)){
+   if(!launch&&performance.now()<helloUntil&&!window.walker?.guiding&&window.walker?.pose.z===10.35){
+    x=W*.642;y=H*.837;w=H*.198
+   }else if(!launch&&!moving&&!quiet&&!reduced()&&window.walker?.ahead(probe)){
     other.copy(probe);other.y+=.818;probe.project(camera);other.project(camera);
     const ground=(1-probe.y)*.5;
     if(probe.z>0&&probe.z<1&&Math.abs(probe.x)<.751&&ground>.55&&ground<.827){
@@ -109,9 +137,19 @@
    }
   }
   else if(home||meeting&&mode!=='client'){
-   const dx=home?.018:.507,dy=home?.786:.767,dz=home?-.011:-.314,d=mode==='jobs'?.274:home?.392:mode==='evening'?.467:.41;
+   const narrow=Math.max(0,1.54-W/H),mail=mode==='jobs';
+   const dx=mail?.061:home?.018:mode==='overview'?.495-.206*narrow:.507;
+   const dy=home?.786:.767,dz=home?-.011:-.314;
+   const d=mail?Math.max(.137,.217-narrow*.185):home?.392:mode==='evening'?.467:.41;
    probe.set(dx,dy,dz).add(origin).project(camera);other.set(dx+d,dy,dz).add(origin).project(camera);
    x=(probe.x+1)*W*.5;y=(1-probe.y)*H*.5;w=Math.abs(probe.x-other.x)*W*.5;
+   if(mail||mode==='overview'||mode==='review'||mode==='evening'){
+    const right=W-(document.getElementById('drawer').offsetWidth||0)-.03*W;
+    if(mail){
+     const left=W*(.276-.148*Math.max(0,1.52-W/H))+.223*H;
+     w=Math.min(w,Math.max(0,(right-left-15)*.93));x=Math.min(right-w*.534-10,Math.max(left+w*.53,x))
+    }else x=Math.min(right-w*.55-12,x)
+   }
    show=probe.z<1&&w>30&&w<.75*H&&x-w*.35>0&&x+w*.35<W&&y-w*.70>0&&y<H;
   }else show=false;
   show=show&&!away&&!launch;
@@ -152,7 +190,7 @@
   else if(opacity.x||opacity.target)start()
  });
  window.orbi={
-  project,controller:rig,stats:metrics,wear:s=>cmd('wear',s||'idle'),move:(v,dir)=>cmd('walk',v,dir),
+  project,entrance,controller:rig,stats:metrics,wear:s=>cmd('wear',s||'idle'),move:(v,dir)=>cmd('walk',v,dir),
   react,sleep,expression,clock,focus(on){focus=on;refresh()},
   get quiet(){return quiet},get away(){return away},
   hide(){document.body.classList.add('quiet');away=true;panel.hidden=true;refresh()},

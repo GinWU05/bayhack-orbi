@@ -1,13 +1,14 @@
 // First-person outdoor and indoor locomotion in metres. Number keys trace paths; no teleport.
-window.createWalk=function({enter,canMove}){
+window.createWalk=function({enter,canMove,onPose}){
  const $=id=>document.getElementById(id),keys=new Set(),held=k=>keys.has(k)?1:0;
  const panel=$('roam'),near=$('near'),place=$('place'),pin=$('needle'),route=$('route'),goal=$('destination');
  const map=$('map').querySelector('svg'),routeTrace=$('routeTrace');
  const {sin,cos,atan2,hypot,min,max,abs,exp,PI}=Math;
- const point={x:0,z:10.35,yaw:0,pitch:.105};
+ const point={x:0,z:10.35,yaw:0,pitch:.105},observed={...point};
  const spots=[
-  [-6.84,-2.375,'窗边书屋',-.31],[0,8.77,'湾畔街区',.01],[6.84,-1.117,'湾畔律所',-.328],[0,-11.48,'望海栈桥',-.012]
+  [-6.84,-2.375,'我的家',-.31],[0,8.77,'湾畔街区',.01],[6.84,-1.117,'湾畔律所',-.328],[0,-11.48,'望海栈桥',-.012]
  ];
+ let marked=0,travelled=0;
  let freeLook=false,along=false,friendX=0,friendZ=0;
  let active=false,area='harbor',drag=null,vx=0,vz=0,last=0,stride=0,nearby='',running=0;
  let travel=null,current=0,arrival=null,pace=0,stood=0,stuck=0,field=makeFootpaths(studio.barriers,studio.doors);
@@ -49,12 +50,18 @@ window.createWalk=function({enter,canMove}){
   }
   studio.walk(area,x,1.58+rise,z,yaw,pitch);
   if(!active)return;
+  // The footstep signal is distance-throttled. It can precede the final
+  // turn or glide, and is silent while looking around. Mark real changes
+  // here; journey coalesces writes and flushes the latest pose on pagehide.
+  if(x!==observed.x||z!==observed.z||yaw!==observed.yaw||pitch!==observed.pitch){
+   Object.assign(observed,point);onPose?.()
+  }
   activity();
   pin.setAttribute('transform','translate('+x+' '+z+') rotate('+yaw*57.29578+')');
-  const label=area==='lobby'?'湾畔律所　/　会谈室':area==='study'?'窗边书屋':z< -7.5?'望海栈桥':z< -3?'沿江步道':'湾畔街区';
+  const label=area==='lobby'?'湾畔律所　/　会谈室':area==='study'?'我的家':z< -7.5?'望海栈桥':z< -3?'沿江步道':'湾畔街区';
   if(place.textContent!==label)place.textContent=label;
   let id='',text='';
-  if(area==='study'&&abs(x+6.84)<1.24&&z< -1.676&&z> -3.26){id='home';text='拿起窗边的工牌'}
+  if(area==='study'&&abs(x+6.84)<1.24&&z< -1.676&&z> -3.26){id='home';text=document.body.dataset.diary==='ready'?'窗边 · 见习手记':studio.offer.accepted?'查看手机 · 实习安排':'查看手机 · 实习邮件'}
   else if(area==='lobby'&&abs(x-6.84)<1.266&&z< -.45&&z> -2.12){id='sit';text='入座 · 初访工作台'}
   else if(area==='harbor'&&z< -10.33){id='pier';text='在海边和 Orbi 聊聊'}
   if(id!==nearby){nearby=id;near.textContent=id?'E　'+text:''}
@@ -97,7 +104,7 @@ window.createWalk=function({enter,canMove}){
   const a=point;
   if(hypot(vx,vz)<.14)return;
   const co=cos(a.yaw),si=sin(a.yaw);
-  const b=a.x+si*3.82+co*1.079,z=a.z-co*3.82+si*1.079;
+  const b=a.x+si*3.82+co*1.37,z=a.z-co*3.82+si*1.37;
   if(!field.clear(a.x,a.z,b,z)){along=false;return}
   if(z<1.68&&abs(b)>3||a.z<1.53&&abs(a.x)>3){
    along=false;return
@@ -165,6 +172,11 @@ window.createWalk=function({enter,canMove}){
    }
   }
   const distance=hypot(x-a.x,z-a.z),oldStep=Math.floor(stride/PI);stride+=distance*3.82;
+  travelled+=distance;
+  if(travelled>.062)$('walkHelp').hidden=true;
+  if(distance>0&&(!marked||now-marked>550)){
+   marked=now;window.dispatchEvent(new Event('orbit:step'))
+  }
   if(Math.floor(stride/PI)!==oldStep)footfall(oldStep%2,area!=='harbor'||a.z< -7?'wood':'tile');
   if(hypot(vx,vz)<.016&&!forward&&!right)vx=vz=0;
   beside();orbi.move(min(1,hypot(vx,vz)/3.4),right||turn*.45);
@@ -178,7 +190,7 @@ window.createWalk=function({enter,canMove}){
   else window.feedback?.(area==='harbor'?'门会自动打开。进屋靠近桌子，再按 E。':'走到窗边或会谈桌前，再按 E。')
  }
  function show(){
-  stop();cancel();active=true;panel.hidden=false;nearby='';near.hidden=true;update()
+  marked=0;stop();cancel();active=true;panel.hidden=false;nearby='';near.hidden=true;update()
  }
  function leave(){along=false;active=false;panel.hidden=true;cancel();stop()}
  function guide(n,done=null){
@@ -220,17 +232,17 @@ window.createWalk=function({enter,canMove}){
   const g=p.matrixTransform(map.getScreenCTM().inverse()),x=g.x,z=g.y;
   if(abs(abs(x)-6.84)<3.22&&z<.97&&z> -5.6)return guide(x<0?1:3);
   if(abs(x)<2&&z< -7.5)return guide(4);
-  if(!field.can(x,z,false)){window.feedback?.('这里走不到。点道路、书屋、律所或栈桥。');return}
+  if(!field.can(x,z,false)){window.feedback?.('这里走不到。点道路、家、律所或栈桥。');return}
   trace([x,z,'标记处',-.104])
  });
  route.onclick=()=>{cancel();stop();update()};
  document.addEventListener('keydown',e=>{
-  if(!active||!canMove()||e.altKey||e.metaKey||e.ctrlKey||e.target.matches('input,textarea,select'))return;
+  if(!active||!canMove()||e.altKey||e.metaKey||e.ctrlKey||e.isComposing||e.target.matches('input,textarea,select,[contenteditable]'))return;
   if(['KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.code)){
    e.preventDefault();if(travel){cancel();stop()}keys.add(e.code);loop()
   }
   if(e.repeat)return;
-  if(e.code==='KeyE')use();
+  if(e.code==='KeyE'){e.preventDefault();use()}
   if(e.code==='KeyF'&&!travel)gesture();
   if(e.code==='Space'){e.preventDefault();orbi.react(false,false)}
   if(/^Digit[1-4]$/.test(e.code))guide(+e.code.slice(-1));
@@ -261,6 +273,14 @@ window.createWalk=function({enter,canMove}){
  $('stage').addEventListener('pointercancel',stop);
  near.onclick=use;
  for(const b of document.querySelectorAll('[data-zone]'))b.onclick=()=>guide(+b.dataset.zone);
- return {show,leave,stop,resume,guide,update,ahead,rebind:()=>{field=makeFootpaths(studio.barriers,studio.doors)},
+ function valid(q){
+  return q&&[q.x,q.z,q.yaw,q.pitch].every(Number.isFinite)&&abs(q.pitch)<=1.242&&abs(q.yaw)<1e6&&field.can(q.x,q.z,false)
+ }
+ function relocate(q){
+  const {x,z,yaw,pitch}=valid(q)?q:{x:0,z:10.35,yaw:0,pitch:.105};
+  Object.assign(point,{x,z,yaw,pitch});along=false;freeLook=!!q;
+  marked=travelled=0;$('walkHelp').hidden=!!q
+ }
+ return {show,leave,stop,resume,guide,update,ahead,valid,relocate,rebind:()=>{field=makeFootpaths(studio.barriers,studio.doors)},
   get pose(){return point},get nearby(){return nearby},get area(){return area},get active(){return active},get guiding(){return !!travel}}
 };
