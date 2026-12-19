@@ -19,14 +19,14 @@ window.PairVisit=(()=>{
    for(const row of rows){
     const s=RotationSave.restore(row?.s);
     if(!s?.letterId||s.stage!=='journal'||!/^\d{4}-\d{2}-\d{2}$/.test(row.date)||
-       typeof row.stamp!=='string'||row.stamp.length>80||out.some(x=>x.s.letterId===s.letterId))return null;
+       typeof row.stamp!=='string'||row.stamp.length>80||out.some(x=>x.s.letterId===s.letterId))continue;
     out.push({s,profile:OpeningCard.clean(row.profile),date:row.date,stamp:row.stamp})
    }
    return out
   }catch{return null}
  }
  function pack({s,profile,stamp,date}){
-  return {s:{track:s.track,id:'END',stage:'journal',letterId:s.letterId,survey:s.survey,replies:s.replies,
+  return {s:{track:s.track,id:'END',stage:'journal',letterId:s.letterId,survey:s.survey,feel:s.feel,replies:s.replies,
    visits:s.visits,visitOffset:s.visitOffset,confirm:s.confirm,path:s.path.map(({id,answer})=>({id,answer:{keys:answer.keys,feel:answer.feel}}))},
    profile:OpeningCard.clean(profile),date,stamp}
  }
@@ -41,7 +41,7 @@ window.PairVisit=(()=>{
  const find=rows=>rows?.find(r=>r.s.letterId===source?.s.letterId);
  function refresh(){
   const reports=read();
-  $('archiveButton').hidden=!reports?.length;
+  $('archiveButton').hidden=false;
   const btn=document.querySelector('#postSheet [data-store-letter]');
   if(btn&&source){
    btn.textContent=find(reports)?'已存本机 · 管理记忆':'保存到本机，日后继续';
@@ -99,7 +99,12 @@ window.PairVisit=(()=>{
  }
  function library(){
   const reports=read()||[];
-  if(!reports.length){refresh();return}
+  if(!reports.length){
+   show('archive',header('我的报告','仅当前浏览器可见')+
+    '<p>还没有保存到本机的报告。</p><p>完成一轮体验后，在片尾「小饼的来信 → 更多 ▾」里点「保存到本机，日后继续」，报告就会显示在这里。</p>'+
+    '<div class="pairActions"><button type="button" class="primary" data-pair="close">知道了</button></div>');
+   return
+  }
   if(reports.length===1){host.open(reports[0]);return}
   show('archive',header('我的报告','仅当前浏览器可见 · 选择一封来信继续')+
    '<div class="pairShelf">'+reports.map(({s,date})=>'<button data-pair="read" data-report="'+s.letterId+'">'+
