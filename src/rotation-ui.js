@@ -31,7 +31,7 @@ window.RotationUI=(()=>{
   if(s.view)return '选中文字点「摘录」，读完回到工作。';
   if(s.stage==='play'){
    if(s.mode==='brief')return '听完带教的介绍，点绿色按钮开始。';
-   if(s.mode==='echo')return s.track==='M'?'可以选感受，或直接继续。':'读完结果，点下方按钮继续。';
+   if(s.mode==='echo')return '读完结果，点下方按钮继续。';
    return '点选你想试的做法。'
   }
   return GuideNotes.hints[s.stage]||'点右下角的小饼。'
@@ -46,14 +46,14 @@ window.RotationUI=(()=>{
    bar(s?btn('intro','开场小记','under'):'',primary('close','知道了'))
  }
  function pulse(s){
-  return '<div class="pulse"><p>此刻的感受 <small>可跳过 · 再点取消</small></p>'+
+  return '<div class="pulse"><p>今天的感受问卷 <small>可跳过 · 再点取消</small></p>'+
    maFeel.map(([name,ask,...values],i)=>'<fieldset><legend>'+e(ask)+'</legend><div>'+values.map((label,n)=>
-    btn('pulse:'+i+':'+n,label,'pulseBtn','aria-pressed="'+(s.draft.feel[i]===n)+'"')).join('')+'</div></fieldset>').join('')+'</div>'
+    btn('pulse:'+i+':'+n,label,'pulseBtn','aria-pressed="'+(s.feel[i]===n)+'"')).join('')+'</div></fieldset>').join('')+'</div>'
  }
  function feedback(s){
   const a=R.feedback(s),last=s.id.endsWith('08');
   return head(s.id+'　/　'+scenes[s.id].short,last?'收工之前':'接下来')+
-   para(a.text,'response')+(s.track==='M'?pulse(s):para(a.transition,'carry'))+
+   para(a.text,'response')+para(a.transition,'carry')+
    bar(primary('next',last?'收好文件':s.track==='M'?'继续':'下一幕'))
  }
  function clipTray(s){
@@ -121,13 +121,9 @@ window.RotationUI=(()=>{
  }
  function maReview(s){
   if(!s.path.length)return para('这次还没有亲自做过的选择。可以从时间线回到现场。');
-  const prompts=R.questions(s);
-  return prompts.map(({id,power,prompt,choice},i)=>{
-   const key='review:'+id,tag=window.CareerAtlas?.pattern?.(s,power);
-   return '<details class="talkBack" '+(!i?'open':'')+'><summary>'+e(id+'　'+scenes[id].short)+'</summary>'+
-    para('你选了“'+choice+'”','carry')+field(key,prompt,s.replies[id],'说说或写下你的感受…',2)+dictate(key)+
-    (tag?.repeat?'<label class="affirm"><input type="checkbox" name="confirm:'+power+'" '+(s.confirm[power]?'checked':'')+'>这两次我确实都更愿意'+e(tag.repeat)+'</label>':'')+'</details>'
-  }).join('')
+  return pulse(s)+
+   field('self_note','你对今天实习体验感受如何？',s.survey.self_note,'写下或说出你今天实习的真实感受…',3)+
+   dictate('self_note')
  }
  function panel(s,papers,pendingIntro=false){
   const t=tracks[s.track];

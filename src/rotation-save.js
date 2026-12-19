@@ -50,6 +50,8 @@ window.RotationSave=(()=>{
     }
     s.survey.self_note=text(q.survey?.self_note)
    }else{
+    s.feel=s.feel.map((_,i)=>[0,1,2].includes(q.feel?.[i])?q.feel[i]:null);
+    s.survey.self_note=text(q.survey?.self_note);
     for(const {id,power} of R.questions(s)){
      s.replies[id]=text(q.replies?.[id]);
      if(q.confirm?.[power]===true)s.confirm[power]=true

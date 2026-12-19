@@ -5,7 +5,7 @@ window.RotationCore=(()=>{
  const emptySurvey=()=>({...Object.fromEntries(survey.map(row=>[row[5],null])),anchor_favorite:'',anchor_drain:'',self_note:''});
  function fresh(){
   return {stage:'morning',track:'',id:'',view:'',mode:'task',path:[],draft:blank(),first:null,gaps:[],
-   survey:emptySurvey(),replies:{},confirm:{},visits:[],visitOffset:0,letterId:'',walk:false,pose:null}
+   survey:emptySurvey(),feel:Array(5).fill(null),replies:{},confirm:{},visits:[],visitOffset:0,letterId:'',walk:false,pose:null}
  }
  function to(s,id,introduce=false){
   s.id=id;s.view='';s.mode=introduce?'brief':'task';s.draft=blank();s.first=null
@@ -39,7 +39,7 @@ window.RotationCore=(()=>{
   if(s.track===kind){
    out.path=structuredClone(submitted(s).filter(a=>out.id==='END'||a.id<out.id));
    if(target==='reflect'&&s.id==='END'){
-    for(const key of ['survey','confirm','replies','visits','visitOffset','letterId'])out[key]=structuredClone(s[key])
+    for(const key of ['survey','feel','confirm','replies','visits','visitOffset','letterId'])out[key]=structuredClone(s[key])
    }
   }
   out.gaps=skipped(out);return out
@@ -72,7 +72,12 @@ window.RotationCore=(()=>{
   return {papers,traces,past}
  }
  function surveyLines(s){
-  if(s.track!=='L')return rules.questions(s).flatMap(q=>s.replies[q.id]?[q.prompt+' '+s.replies[q.id]]:[]);
+  if(s.track!=='L'){
+   const feels=rules.feelings(s);
+   const note=s.survey.self_note?['你对今天实习体验感受如何？ '+s.survey.self_note]:[];
+   const legacy=rules.questions(s).flatMap(q=>s.replies[q.id]?[q.prompt+' '+s.replies[q.id]]:[]);
+   return [...feels,...note,...legacy];
+  }
   const lines=survey.flatMap(([,name,,left,right,key])=>{
    const value=s.survey[key];return value==null?[]:[name+'：'+['',left,'偏低','一般','偏高',right][value]]
   });

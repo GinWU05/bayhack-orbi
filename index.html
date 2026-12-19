@@ -3195,7 +3195,7 @@ window.RotationCore=(()=>{
  const emptySurvey=()=>({...Object.fromEntries(survey.map(row=>[row[5],null])),anchor_favorite:'',anchor_drain:'',self_note:''});
  function fresh(){
   return {stage:'morning',track:'',id:'',view:'',mode:'task',path:[],draft:blank(),first:null,gaps:[],
-   survey:emptySurvey(),replies:{},confirm:{},visits:[],visitOffset:0,letterId:'',walk:false,pose:null}
+   survey:emptySurvey(),feel:Array(5).fill(null),replies:{},confirm:{},visits:[],visitOffset:0,letterId:'',walk:false,pose:null}
  }
  function to(s,id,introduce=false){
   s.id=id;s.view='';s.mode=introduce?'brief':'task';s.draft=blank();s.first=null
@@ -3229,7 +3229,7 @@ window.RotationCore=(()=>{
   if(s.track===kind){
    out.path=structuredClone(submitted(s).filter(a=>out.id==='END'||a.id<out.id));
    if(target==='reflect'&&s.id==='END'){
-    for(const key of ['survey','confirm','replies','visits','visitOffset','letterId'])out[key]=structuredClone(s[key])
+    for(const key of ['survey','feel','confirm','replies','visits','visitOffset','letterId'])out[key]=structuredClone(s[key])
    }
   }
   out.gaps=skipped(out);return out
@@ -3262,7 +3262,12 @@ window.RotationCore=(()=>{
   return {papers,traces,past}
  }
  function surveyLines(s){
-  if(s.track!=='L')return rules.questions(s).flatMap(q=>s.replies[q.id]?[q.prompt+' '+s.replies[q.id]]:[]);
+  if(s.track!=='L'){
+   const feels=rules.feelings(s);
+   const note=s.survey.self_note?['你对今天实习体验感受如何？ '+s.survey.self_note]:[];
+   const legacy=rules.questions(s).flatMap(q=>s.replies[q.id]?[q.prompt+' '+s.replies[q.id]]:[]);
+   return [...feels,...note,...legacy];
+  }
   const lines=survey.flatMap(([,name,,left,right,key])=>{
    const value=s.survey[key];return value==null?[]:[name+'：'+['',left,'偏低','一般','偏高',right][value]]
   });
@@ -3343,6 +3348,8 @@ window.RotationSave=(()=>{
     }
     s.survey.self_note=text(q.survey?.self_note)
    }else{
+    s.feel=s.feel.map((_,i)=>[0,1,2].includes(q.feel?.[i])?q.feel[i]:null);
+    s.survey.self_note=text(q.survey?.self_note);
     for(const {id,power} of R.questions(s)){
      s.replies[id]=text(q.replies?.[id]);
      if(q.confirm?.[power]===true)s.confirm[power]=true
@@ -13924,7 +13931,7 @@ window.RotationUI=(()=>{
   if(s.view)return '选中文字点「摘录」，读完回到工作。';
   if(s.stage==='play'){
    if(s.mode==='brief')return '听完带教的介绍，点绿色按钮开始。';
-   if(s.mode==='echo')return s.track==='M'?'可以选感受，或直接继续。':'读完结果，点下方按钮继续。';
+   if(s.mode==='echo')return '读完结果，点下方按钮继续。';
    return '点选你想试的做法。'
   }
   return GuideNotes.hints[s.stage]||'点右下角的小饼。'
@@ -13939,14 +13946,14 @@ window.RotationUI=(()=>{
    bar(s?btn('intro','开场小记','under'):'',primary('close','知道了'))
  }
  function pulse(s){
-  return '<div class="pulse"><p>此刻的感受 <small>可跳过 · 再点取消</small></p>'+
+  return '<div class="pulse"><p>今天的感受问卷 <small>可跳过 · 再点取消</small></p>'+
    maFeel.map(([name,ask,...values],i)=>'<fieldset><legend>'+e(ask)+'</legend><div>'+values.map((label,n)=>
-    btn('pulse:'+i+':'+n,label,'pulseBtn','aria-pressed="'+(s.draft.feel[i]===n)+'"')).join('')+'</div></fieldset>').join('')+'</div>'
+    btn('pulse:'+i+':'+n,label,'pulseBtn','aria-pressed="'+(s.feel[i]===n)+'"')).join('')+'</div></fieldset>').join('')+'</div>'
  }
  function feedback(s){
   const a=R.feedback(s),last=s.id.endsWith('08');
   return head(s.id+'　/　'+scenes[s.id].short,last?'收工之前':'接下来')+
-   para(a.text,'response')+(s.track==='M'?pulse(s):para(a.transition,'carry'))+
+   para(a.text,'response')+para(a.transition,'carry')+
    bar(primary('next',last?'收好文件':s.track==='M'?'继续':'下一幕'))
  }
  function clipTray(s){
@@ -14014,13 +14021,9 @@ window.RotationUI=(()=>{
  }
  function maReview(s){
   if(!s.path.length)return para('这次还没有亲自做过的选择。可以从时间线回到现场。');
-  const prompts=R.questions(s);
-  return prompts.map(({id,power,prompt,choice},i)=>{
-   const key='review:'+id,tag=window.CareerAtlas?.pattern?.(s,power);
-   return '<details class="talkBack" '+(!i?'open':'')+'><summary>'+e(id+'　'+scenes[id].short)+'</summary>'+
-    para('你选了“'+choice+'”','carry')+field(key,prompt,s.replies[id],'说说或写下你的感受…',2)+dictate(key)+
-    (tag?.repeat?'<label class="affirm"><input type="checkbox" name="confirm:'+power+'" '+(s.confirm[power]?'checked':'')+'>这两次我确实都更愿意'+e(tag.repeat)+'</label>':'')+'</details>'
-  }).join('')
+  return pulse(s)+
+   field('self_note','你对今天实习体验感受如何？',s.survey.self_note,'写下或说出你今天实习的真实感受…',3)+
+   dictate('self_note')
  }
  function panel(s,papers,pendingIntro=false){
   const t=tracks[s.track];
@@ -14330,7 +14333,8 @@ window.CareerLetter=(()=>{
   const highlight=atlas.axes.flatMap(x=>x.examples).find(x=>x.feel[2]===2);
   const cost=atlas.axes.flatMap(x=>x.examples).find(x=>x.feel[1]===2);
   const insight=R.insights(s)[0]||
-   (highlight?'你在「'+highlight.scene+'」时很投入。':'')+(cost?'「'+cost.scene+'」让你很累，下次留出一点恢复时间。':'')||
+   (highlight?'你在「'+highlight.scene+'」时很投入。':s.feel?.[2]===2?'你对今天的并购实务很有投入感。':'')+
+   (cost?'「'+cost.scene+'」让你很累，下次留出一点恢复时间。':s.feel?.[1]===2?'今天整体节奏让你觉得有点累，下次留出一点恢复时间。':'')||
    (s.path.length?'一次选择，只能说明那一刻你试了什么。再换个环境，看看哪些做法依然顺手。':'时间线里跳过的部分，不算成你的经历。');
   const next=current?current.action:atlas.plans[0].try;
   const note=[self?self+'。':'',opening,insight,current?'这次你补充了：“'+current.text+'”':'',current?.advice,
@@ -16470,9 +16474,9 @@ window.createFinale=function({voiceOff,saved,reduced,depart,settle}){
     d.keys=[b];ready();return;
    case 'pulse':case 'survey':{
     const isPulse=a==='pulse',n=+c;
-    if(isPulse?(s.mode!=='echo'||s.track!=='M'||!/[0-4]/.test(b)||![0,1,2].includes(n)):
+    if(isPulse?(s.stage!=='reflect'||s.track!=='M'||!/^[0-4]$/.test(b)||![0,1,2].includes(n)):
        (s.stage!=='reflect'||s.track!=='L'||!ROTATION_TEXT.survey.some(row=>row[5]===b)||![1,2,3,4,5].includes(n)))return;
-    const target=isPulse?d.feel:s.survey;
+    const target=isPulse?s.feel:s.survey;
     target[b]=target[b]===n?null:n;
     for(const bt of el.parentElement.children)bt.setAttribute('aria-pressed',String(bt===el&&target[b]!==null));
     remember();return

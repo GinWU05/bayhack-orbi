@@ -694,9 +694,9 @@
     d.keys=[b];ready();return;
    case 'pulse':case 'survey':{
     const isPulse=a==='pulse',n=+c;
-    if(isPulse?(s.mode!=='echo'||s.track!=='M'||!/[0-4]/.test(b)||![0,1,2].includes(n)):
+    if(isPulse?(s.stage!=='reflect'||s.track!=='M'||!/^[0-4]$/.test(b)||![0,1,2].includes(n)):
        (s.stage!=='reflect'||s.track!=='L'||!ROTATION_TEXT.survey.some(row=>row[5]===b)||![1,2,3,4,5].includes(n)))return;
-    const target=isPulse?d.feel:s.survey;
+    const target=isPulse?s.feel:s.survey;
     target[b]=target[b]===n?null:n;
     for(const bt of el.parentElement.children)bt.setAttribute('aria-pressed',String(bt===el&&target[b]!==null));
     remember();return

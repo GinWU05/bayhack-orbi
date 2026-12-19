@@ -14,7 +14,8 @@ window.CareerLetter=(()=>{
   const highlight=atlas.axes.flatMap(x=>x.examples).find(x=>x.feel[2]===2);
   const cost=atlas.axes.flatMap(x=>x.examples).find(x=>x.feel[1]===2);
   const insight=R.insights(s)[0]||
-   (highlight?'你在「'+highlight.scene+'」时很投入。':'')+(cost?'「'+cost.scene+'」让你很累，下次留出一点恢复时间。':'')||
+   (highlight?'你在「'+highlight.scene+'」时很投入。':s.feel?.[2]===2?'你对今天的并购实务很有投入感。':'')+
+   (cost?'「'+cost.scene+'」让你很累，下次留出一点恢复时间。':s.feel?.[1]===2?'今天整体节奏让你觉得有点累，下次留出一点恢复时间。':'')||
    (s.path.length?'一次选择，只能说明那一刻你试了什么。再换个环境，看看哪些做法依然顺手。':'时间线里跳过的部分，不算成你的经历。');
   const next=current?current.action:atlas.plans[0].try;
   const note=[self?self+'。':'',opening,insight,current?'这次你补充了：“'+current.text+'”':'',current?.advice,
