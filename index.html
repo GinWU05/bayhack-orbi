@@ -11042,7 +11042,7 @@ window.createMossVoiceClient = function (callbacks = {}) {
    action: 'response.create',
    event_id: 'txt_' + Date.now(),
    response: {
-    instructions: '请紧扣用户刚发来的文字消息，严格按第一阶段 10 题偏好小访谈规则回应：若已作答则轻快接住并顺滑进入下一题；若跑偏或模糊则温柔拉回当前题并复述 3 个简短口语选项；若 Q10 已结束则只回复固定收尾提示。',
+    instructions: '请紧扣用户刚发来的文字消息，严格按第一阶段 10 题偏好小访谈规则回应：若已作答则轻快接住并按「Q题号：……？A：……；B：……；C：……」格式顺滑进入下一题；若跑偏或模糊则温柔拉回当前题并按同样 Q/A/B/C 格式复述三个选项；若 Q10 已结束则只回复固定收尾提示。',
     interrupt: true,
    },
   });
@@ -11796,7 +11796,7 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
    if (!data.resumed && !greetTriggered) {
     greetTriggered = true;
     orbi.react(true);
-    const modeHint = '请严格按系统提示词中的「开场白（第一轮固定说）」开启第一阶段偏好小访谈，自然说出开场白并抛出 Q1 的三个简短口语选项，然后等对方回答。';
+    const modeHint = '请逐字照说系统提示词中的「开场白（第一轮逐字固定输出）」，不要额外寒暄或改写，务必保留 Q1 和 A、B、C 选项格式，然后等对方回答。';
     voice.triggerResponse(modeHint, { interrupt: false });
    }
   },
@@ -12473,8 +12473,8 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
 
  function liveMenu() {
   choices(
-   ['让 Orbi 接着问', () => voice.triggerResponse('请自然接话，严格按第一阶段偏好小访谈进度继续当前未完成的问题（只问 1 题、给 3 个简短口语选项）；若 Q10 已全部答完则说出固定收尾提示。', { interrupt: false })],
-   ['还有几题', () => voice.triggerResponse('用户询问当前访谈进度，请用一句话告知正在第几题、还差几题，并立刻接回当前题的 3 个简短口语选项；若 Q10 已答完则提醒直接开启下一段旅程。', { interrupt: true })],
+   ['让 Orbi 接着问', () => voice.triggerResponse('请自然接话，严格按第一阶段偏好小访谈进度继续当前未完成的问题（只问 1 题，必须明确带出 Q1–Q10 题号和 A、B、C 三个选项格式）；若 Q10 已全部答完则说出固定收尾提示。', { interrupt: false })],
+   ['还有几题', () => voice.triggerResponse('用户询问当前访谈进度，请用一句话告知正在第几题、还差几题，并立刻按「Q题号 + A、B、C 选项」格式接回当前题；若 Q10 已答完则提醒直接开启下一段旅程。', { interrupt: true })],
    ['查看我的档案', () => showProfileView('profile')],
    ['挂断并探索', skip]
   );
@@ -12535,7 +12535,7 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
   open();
   mode = nextMode || 'free';
   if (voice.active && voice.ready) {
-   voice.triggerResponse('请自然接回当前第一阶段偏好小访谈进度；若尚未答完 Q10 则复述当前题的 3 个简短口语选项，若已答完则说出固定收尾提示。', { interrupt: true });
+   voice.triggerResponse('请自然接回当前第一阶段偏好小访谈进度；若尚未答完 Q10 则按「Q题号 + A、B、C 选项」格式复述当前题，若已答完则说出固定收尾提示。', { interrupt: true });
    liveMenu();
   } else if (trigger) {
    await triggerProactiveInChat(trigger, extraNote);

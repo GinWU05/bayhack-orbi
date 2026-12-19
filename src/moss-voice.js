@@ -1105,7 +1105,7 @@ window.createMossVoiceClient = function (callbacks = {}) {
    action: 'response.create',
    event_id: 'txt_' + Date.now(),
    response: {
-    instructions: '请紧扣用户刚发来的文字消息，严格按第一阶段 10 题偏好小访谈规则回应：若已作答则轻快接住并顺滑进入下一题；若跑偏或模糊则温柔拉回当前题并复述 3 个简短口语选项；若 Q10 已结束则只回复固定收尾提示。',
+    instructions: '请紧扣用户刚发来的文字消息，严格按第一阶段 10 题偏好小访谈规则回应：若已作答则轻快接住并按「Q题号：……？A：……；B：……；C：……」格式顺滑进入下一题；若跑偏或模糊则温柔拉回当前题并按同样 Q/A/B/C 格式复述三个选项；若 Q10 已结束则只回复固定收尾提示。',
     interrupt: true,
    },
   });
