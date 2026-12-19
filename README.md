@@ -1,6 +1,6 @@
 # 第N种可能 · 湾畔律所
 
-**[双击 index.html 试玩](index.html)** · 桌面 Chrome / Edge。本地 PLAY.html 是同版入口。首页循环、3D 场景、剧本、工作纸、小饼指引和片尾短片都已内嵌。打开「减少动态」可省去移动和拆信动画。
+**[双击 index.html 试玩](index.html)** · 桌面 Chrome / Edge。首页循环、3D 场景、剧本、工作纸、小饼指引和片尾短片都已内嵌。打开「减少动态」可省去移动和拆信动画。
 
 ## 小饼和你的工作日
 
@@ -61,6 +61,66 @@ python start.py
 - 两份队友剧本副本在 `content/scripts/`，提取器只读取数据，不执行外来文本或演示页。`python -B -X utf8 tools/prepare_rotation.py --check` 检查原文摘要和编译物。换稿前核对来源、版本及选项结构，再更新提取器的 `PIN`，重新生成并按 [验收手册](qa/ACCEPTANCE.md) 复测。旧版本进度保留在旧键，不猜测题目映射。
 - 角色、工作图标和对话背景在 `art/orbi/pair/`，原始 SVG 作为参考留存，不注入运行页。`art/orbi/cinema/standby.mp4` 是开场原片同尺寸、同帧数的静音快启副本，原片和片尾片均保留。解码期间先用同一片源的八帧小饼动作衔接，视频播放立刻撤下这层，首页不再同时渲染另一套三维场景。系统「减少动态」开启时会保留静态画面，可用右上角恢复。
 - [结构化原文](content/rotation-scripts.js) 由 [提取器](tools/prepare_rotation.py) 生成。演出与人物对应 [rotation.js](content/rotation.js)，回音、条件、复盘在 [rotation-rules.js](content/rotation-rules.js)，材料节选和实物内容在 [rotation-props.js](content/rotation-props.js)。新案件需同步调整这三份数据与试走路径，不是任意 Markdown 自动导入。真实业务包须由业务方授权、脱敏、核验。
-- 锚点与槽位沿用 `client/chat/contract/bank/report`，对照使用 contract 与 bank。入口源码是 src/index.template。在当前目录运行 python tools/standalone.py 同时生成 index.html 和 PLAY.html，两份入口内容相同。不要手改生成物。旧模型与截图只作留档。
+- 锚点与槽位沿用 `client/chat/contract/bank/report`，对照使用 contract 与 bank。入口源码是 src/index.template。在当前目录运行 python tools/standalone.py 生成 index.html。不要手改生成物。旧模型与截图只作留档。
 - [bridge.js](src/bridge.js) 的 v1 事件名不变。到所选组时发一次 scene.enter（packId 为 ORBIT-L 或 ORBIT-M），另有 scene.focus / question / handoff / reflect / exit，载荷只用标识、位置、序号和数量。游戏事件不发送自由文字、音频或真实资料。小饼与 NPC 使用本地字幕、表情和环境音。队友的 [后端](backend/) 和 [技能](socratic-career-midwife/) 不由离线入口加载，真实语音、外部资料和报告服务待另行联调。
 - [验收命令](qa/ACCEPTANCE.md) · [实机记录和恢复方法](qa/rotation/RESULTS.md) · [Three.js 许可](vendor/THREE-LICENSE.txt)。
+
+## 目录结构
+
+```text
+bayhack-orbi/
+├── index.html                  # 单文件离线试玩入口（由 tools/standalone.py 构建）
+├── cover.jpg                   # 项目封面（16:9，供平台自动读取）
+├── start.py                    # 一键启动本机后端并打开浏览器的入口脚本
+├── Dockerfile / .dockerignore  # 容器化部署配置
+├── .env.example                # 脱敏环境变量示例（复制为 .env 使用）
+├── LICENSE                     # GPL v3.0 开源许可证
+├── PRODUCT_PLAN.md             # 产品方案文档
+├── SHA256SUMS                  # 构建与关键文件校验摘要
+├── src/                        # 前端源码（场景、交互、桥梁事件与页面模板）
+├── content/                    # 剧本原稿（scripts/）与编译后的结构化数据
+├── art/                        # 角色、图标、对话背景及开场/片尾视频资源
+├── vendor/                     # 内置第三方库（three.min.js、GLTFExporter.js 及 MIT 许可）
+├── backend/                    # FastAPI 后端（MOSS Live 语音桥接、DeepSeek 对话、岗位检索、EigenFlux、SQLite 存档）
+├── socratic-career-midwife/    # 服务端加载的对话与复盘 Skill 提示词目录
+├── tools/                      # 剧本提取与单文件打包脚本（prepare_rotation.py、standalone.py）
+├── docs/                       # 交接、内容与世界观文档
+└── qa/                         # 验收手册、截图记录与自动化检查脚本
+```
+
+## 依赖与外部服务
+
+- **离线体验**：只需现代桌面浏览器（Chrome / Edge），直接打开 `index.html`，无需安装后端依赖或配置密钥。
+- **本机服务环境**：Python 3.11 或 3.12（`Dockerfile` 使用 `python:3.12-slim`），依赖见 [backend/requirements.txt](backend/requirements.txt)：
+  - `fastapi>=0.115.0`、`uvicorn[standard]>=0.34.0`：Web 服务与静态托管
+  - `websockets>=14.0`：MOSS Live 实时语音 WebSocket 桥接
+  - `python-dotenv>=1.0.0`：读取根目录 `.env` 配置
+  - `httpx>=0.27.0`、`pydantic>=2.0.0`：外部 HTTP 请求与数据校验
+- **可选外部服务**（均通过 `.env` 配置，不提交到 Git）：
+  - **MOSS Live**（`MOSS_API_KEY` / `MOSS_API_KEYS`、`MOSS_REALTIME_URL`、`MOSS_MODEL`、`MOSS_VOICE_ID`）：全双工实时语音通话。未配置时可继续离线游玩并使用浏览器文字/本机录音。
+  - **DeepSeek API**（`DEEPSEEK_API_KEY`、`DEEPSEEK_BASE_URL`、`DEEPSEEK_MODEL`）：流式文字对话、画像提取、长期记忆与报告复盘。
+  - **岗位检索与 EigenFlux 交接**：通过后端可选路由提供，按需启用。
+- **容器启动（可选）**：
+
+```sh
+docker build -t bayhack-orbi .
+docker run --rm -p 8000:8000 --env-file .env bayhack-orbi
+```
+
+## 来源与授权
+
+- **本项目许可证**：根目录 [LICENSE](LICENSE) 采用 **GNU GPL v3.0**。
+- **开源组件**：
+  - `vendor/three.min.js`、`vendor/GLTFExporter.js`：Three.js（MIT License，见 [vendor/THREE-LICENSE.txt](vendor/THREE-LICENSE.txt)，与 GPL v3.0 兼容）。
+  - 后端 Python 依赖见 [backend/requirements.txt](backend/requirements.txt)（FastAPI、Uvicorn、WebSockets、python-dotenv、HTTPX、Pydantic，均以各自上游开源协议分发）。
+- **外部模型与服务**：运行时按用户自身密钥可选调用 MOSS Live（语音实时对话）、DeepSeek（文字对话与复盘）；无密钥时降级为本地交互。
+- **数据、素材与 AI 工具**：
+  - 案件剧本（`content/scripts/`）与界面美术资产由团队围绕本次赛事原创编写与整理。
+  - `index.html` 内嵌视频资源的元数据标记包含 `MiniMax AI` 生成来源，请以实际使用条款与赛事合规要求为准。
+  - 开发与文档整理过程中有使用 AI 辅助工具，代码、剧本与结果均经团队审阅并提交于 Git 历史中。
+
+## 开发记录
+
+- 仓库完整保留 Git 提交历史（`2026-12-18` 至 `2026-12-19`，当前共 31 次提交，包含 `GinWU`、`W-Jerry1112`、`居君` 等团队成员的合并记录）。
+- **既有/第三方部分**：`vendor/` 下的 Three.js 构建文件与 `backend/requirements.txt` 中的开源依赖库。
+- **赛事期间新增工作**：双线互动剧本与提取器（`content/`、`tools/prepare_rotation.py`）、单文件构建与 3D/2D 场景交互（`src/`、`art/`、`tools/standalone.py`）、MOSS Live 实时语音与 DeepSeek 后端（`backend/`、`start.py`、`Dockerfile`）、复盘技能目录（`socratic-career-midwife/`）以及岗位检索与 EigenFlux 交接流程。
