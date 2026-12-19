@@ -61,12 +61,12 @@
  <button id="route" hidden></button><button id="near" hidden></button><div id="walkHelp">点地图上的地点，小饼会带路</div>
 </div>
 <header id="shiftTop" hidden>
- <button id="clockBand" data-action="timeline" type="button" title="打开时间线 · T" aria-haspopup="dialog" aria-controls="dayLine" aria-expanded="false"><i></i><time id="homeTime">07:12</time><span><b id="where"></b><small id="when"></small></span><em>时间线 <kbd>T</kbd></em></button>
+ <div id="clockBand" aria-label="当前时间与地点"><i></i><time id="homeTime">07:12</time><span><b id="where"></b><small id="when"></small></span></div>
+ <nav id="dayLine" aria-label="时间线"></nav>
  <button id="undoJump" type="button" hidden data-action="undo-time" title="撤销跳转" aria-label="撤销跳转">↶</button>
  <button id="homeMemo" type="button" hidden data-action="memo">开场录音</button>
  <button id="checkIntro" data-action="intro" hidden>核对小记</button>
 </header>
-<dialog id="dayLine" hidden aria-label="时间线"></dialog>
 <div id="utilities">
  <div id="travelTools">
   <button id="leave" hidden data-action="explore" title="自由活动 · G">自由活动</button>

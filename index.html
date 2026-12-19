@@ -632,15 +632,9 @@ body[data-phase=launch] #pet{display:none}
 
 </style><style>
 /* Desktop additions: one clock, one conversation trigger and two letters. */
-#clockBand{pointer-events:auto;text-align:left;gap:.74em;padding-right:.8em}
+#clockBand{pointer-events:auto;text-align:left;gap:.74em;padding-right:1.05em;flex:none}
 #clockBand>span{border-left:1px solid #fff7cd65;padding-left:.8em;line-height:1.45}
-#clockBand em{display:inline-flex;align-items:center;gap:.25em;font-size:.92em;font-style:normal;font-weight:700;color:#fff4c4;background:#ffdf852b;border:1.5px solid #ffdf85b5;padding:.24em .68em;border-radius:16px;white-space:nowrap;box-shadow:0 2px 8px #0823202e;transition:background .16s,color .16s,border-color .16s}
-#clockBand em kbd{width:auto;min-width:1.35em;padding:0 .32em;margin:0 0 0 .12em;font:700 .82em/1.4 'Segoe UI',sans-serif;border-color:#ffebb08c;background:#fff4c424;color:inherit}
-#clockBand em:after{content:"";display:inline-block;width:.45em;height:.45em;border-right:2px solid currentColor;border-bottom:2px solid currentColor;rotate:45deg;vertical-align:.18em;margin:0 .12em 0 .28em}
-#clockBand:hover,#companion:hover{border-color:#fff0be;background:#245a52}
-#clockBand:hover em{color:#1c3d37;background:#ffdc7b;border-color:#fff2c6}
-body[data-phase=shift] #clockBand em{animation:timeNudge 2.2s .6s ease-in-out 2}
-@keyframes timeNudge{0%,100%{box-shadow:0 2px 8px #0823202e}50%{box-shadow:0 0 0 4px #ffdf8542,0 2px 10px #08232036}}
+#companion:hover{border-color:#fff0be;background:#245a52}
 /* One live character follows the player across cameras. The speech tip
    points at the character; controls on the paper never live underneath it. */
 :root{--petSize:clamp(96px,14vh,156px);--guideHeight:calc(var(--petSize) + 46px);--paperTop:calc(var(--top) + 4em)}
@@ -738,38 +732,40 @@ body[data-stage=mail] #drawer>.do{border-radius:0 0 11px 11px}
 .appointment small{display:block;font-weight:400}
 .appointment i{position:absolute;right:6%;top:48%;translate:0 -50%;rotate:-14deg;color:#b74a30;border:.14em solid;border-radius:50%;width:5.9em;aspect-ratio:1;display:grid;place-items:center;line-height:1.5;text-align:center;font:700 .83em/1.52 'SimSun','Microsoft YaHei',sans-serif;outline:1px solid;outline-offset:-5px}
 #drawer .introLink{margin-top:.6em}
-/* One continuous time ruler. Only the 3D scene remains behind its scrim. */
-#dayLine{position:fixed;inset:0;margin:0;padding:0;width:100vw;height:100vh;max-width:none;max-height:none;
- border:0;overflow:hidden;background:rgb(0 0 0 / .6);color:white;backdrop-filter:blur(4px)}
-#dayLine::backdrop{background:transparent}
-#dayLine[open]{display:grid;place-items:center;animation:clockShade .24s ease-out}
-body:has(#dayLine[open])>:not(#stage,#vignette,#dayLine){opacity:0!important;pointer-events:none!important}
-.timeList{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;width:94vw;isolation:isolate;
- font:500 clamp(14px,1.18vw,26px)/1.25 'Segoe UI',sans-serif;font-variant-numeric:tabular-nums;
- animation:clockOpen .43s cubic-bezier(.17,.76,.25,1)}
-.timeList button{position:relative;padding:0;background:transparent;color:inherit;height:8em;outline:0}
+/* Inline continuous time ruler seated directly in the top bar beside the clock. */
+#shiftTop{display:flex;gap:10px;align-items:center;max-width:calc(100vw - var(--gutter) * 2 - clamp(320px,31vw,500px))}
+#dayLine{pointer-events:auto;flex:1 1 auto;min-width:0;width:clamp(280px,38vw,700px);
+ padding:.24em 1.05em;border-radius:19px;color:#fffbee;overflow:visible;
+ background:linear-gradient(125deg,#123d3be6,#163432e8);border:1px solid #fff4d780;
+ box-shadow:0 4px 17px #152f322f;backdrop-filter:blur(13px)}
+.timeList{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(2.55em,1fr);width:100%;isolation:isolate;
+ font:500 clamp(10px,.74vw,12.5px)/1.15 'Segoe UI',sans-serif;font-variant-numeric:tabular-nums}
+.timeList button{position:relative;padding:0;background:transparent;color:inherit;height:3.9em;outline:0;min-width:0}
 .timeList button:before,.timeList button:after{content:"";position:absolute;left:50%;width:100%;pointer-events:none}
-.timeList button:before{height:1px;top:50%;background:#ffffffbe}
-.timeList button:after{top:calc(50% - .24em);height:.5em;
- background:linear-gradient(90deg,transparent calc(50% - .5px),#ffffff9e 0 calc(50% + .5px),transparent 0) 0 0/33.3333% 100%}
+.timeList button:before{height:1px;top:50%;background:#ffffff94}
+.timeList button:after{top:calc(50% - .22em);height:.44em;
+ background:linear-gradient(90deg,transparent calc(50% - .5px),#ffffff75 0 calc(50% + .5px),transparent 0) 0 0/33.3333% 100%}
 .timeList button:last-child:before,.timeList button:last-child:after{display:none}
-.timeList i,.timeList time{position:absolute;left:50%;transition:opacity .2s,scale .2s,filter .2s}
-.timeList i{top:50%;translate:-50% -50%;width:2px;height:1.7em;background:#fff;border-radius:2px;
- transform-origin:center}
-.timeList time{top:calc(50% + 1.48em);translate:-50% 0;z-index:1;white-space:nowrap;opacity:.91;
- text-shadow:0 2px 5px #0008;padding:.25em .18em}
-.timeList button:nth-child(odd) time{top:auto;bottom:calc(50% + 1.48em)}
+.timeList i,.timeList time{position:absolute;left:50%;transition:opacity .18s,scale .18s,filter .18s,color .18s}
+.timeList i{top:50%;translate:-50% -50%;width:1.6px;height:1.1em;background:#ffffffd9;border-radius:2px;transform-origin:center}
+.timeList time{top:calc(50% + .72em);translate:-50% 0;z-index:1;white-space:nowrap;opacity:.86;
+ text-shadow:0 1px 4px #000a;padding:.1em .12em}
+.timeList button:nth-child(odd) time{top:auto;bottom:calc(50% + .72em)}
+.timeList button[aria-current] i{background:#ffe594;scale:1 1.45;filter:drop-shadow(0 0 4px #ffe8a3cc)}
 .timeList button[aria-current] i:before{content:"";position:absolute;top:50%;left:50%;translate:-50% -50%;
- width:.46em;height:.46em;border-radius:50%;background:#fff;box-shadow:0 0 .65em .09em #fffc}
-.timeList button:is([aria-current],:focus-visible,:hover) i{scale:1 1.48;filter:drop-shadow(0 0 4px #fffa)}
-.timeList button:is([aria-current],:focus-visible,:hover) time{scale:1.18;opacity:1;font-weight:700}
-.timeList button:focus-visible time{text-decoration:underline;text-underline-offset:.34em;text-decoration-thickness:1px}
-@keyframes clockShade{from{opacity:0}}
-@keyframes clockOpen{from{opacity:0;transform:scaleX(.90)}}
-#shiftTop{display:flex;gap:6px;align-items:center}
-#undoJump,#homeMemo{pointer-events:auto;border-radius:2em;background:#ffefbf;border:1px solid #ffe097;color:#22433d;box-shadow:0 3px 9px #163e4029}
+ width:.44em;height:.44em;border-radius:50%;background:#fff;box-shadow:0 0 .55em .12em #ffea9e}
+.timeList button[aria-current] time{opacity:1;font-weight:700;color:#ffe699;scale:1.1}
+.timeList button:is(:focus-visible,:hover) i{scale:1 1.45;background:#ffe594;filter:drop-shadow(0 0 4px #fffa)}
+.timeList button:is(:focus-visible,:hover) time{scale:1.12;opacity:1;font-weight:700;color:#fff7d6}
+.timeList button:focus-visible time{text-decoration:underline;text-underline-offset:.25em;text-decoration-thickness:1px}
+#undoJump,#homeMemo{pointer-events:auto;flex:none;border-radius:2em;background:#ffefbf;border:1px solid #ffe097;color:#22433d;box-shadow:0 3px 9px #163e4029}
 #undoJump{font:700 1.3em 'Segoe UI',sans-serif;line-height:1.2;width:1.7em;height:1.7em;padding:0}
-#clockBand[aria-expanded=true] em,#undoJump:hover,#homeMemo:hover{background:#ffdb7e;color:#28382d}
+#undoJump:hover,#homeMemo:hover{background:#ffdb7e;color:#28382d}
+@media(max-width:1280px){
+ #shiftTop{gap:6px;max-width:calc(100vw - var(--gutter) * 2 - clamp(290px,33vw,420px))}
+ #dayLine{width:clamp(220px,34vw,460px);padding:.22em .7em;overflow-x:auto;scrollbar-width:none}
+ #dayLine::-webkit-scrollbar{display:none}
+}
 #travelTools{display:flex;align-items:center;gap:6px}
 body:not([data-phase=launch]) #travelTools #leave{background:#ffe194;color:#21463b;border:1px solid #ffefbe;font-weight:700}
 body:not([data-phase=launch]) #travelTools #leave:hover{background:#fff1c4}
@@ -939,7 +935,7 @@ body.watching>:not(#stage,#vignette,#post,#pairVisit,#logbook){visibility:hidden
 /* An uninterrupted view of the bay. A question, one voice and a way out. */
 #openingRoom{
  position:fixed;inset:0;isolation:isolate;margin:0;padding:0;box-sizing:border-box;
- border:0;border-radius:0;width:100vw;max-width:none;height:100vh;max-height:none;overflow:auto;
+ border:0;border-radius:0;width:100vw;max-width:none;height:100dvh;max-height:none;overflow-x:hidden;overflow-y:auto;
  color:#113e49;font:500 clamp(15px,1.88vh,24px)/1.52 "Microsoft YaHei UI","PingFang SC",sans-serif;
  background:radial-gradient(ellipse at 50% 51%,#fffef9 0%,#fffef8d1 25%,#fffcf300 62%),
  linear-gradient(180deg,#86cfdc 0%,#cceae4 33%,#ffe8b5 69%,#84c4c1 84%,#5cabb8 100%)
@@ -994,10 +990,20 @@ body.watching>:not(#stage,#vignette,#post,#pairVisit,#logbook){visibility:hidden
 .memoMeter{display:flex;gap:.29em;align-items:center;height:2.7em}
 .memoMeter i{display:block;width:.27em;height:.38em;border-radius:1em;background:#17766d}
 #memoHeard{margin:1.8vh auto 2.85vh;max-height:9vh;overflow:auto;overflow-wrap:anywhere}
-#openingRoom[data-screen=live] #roomLine{font-size:clamp(15px,2.05vh,20px);line-height:1.58;font-weight:500;letter-spacing:.01em;
- text-align:left;max-height:30vh;min-height:14vh;width:min(42em,100%);overflow-y:auto;overflow-wrap:anywhere;cursor:pointer;
- display:flex;flex-direction:column;gap:.65em;padding:.95em 1.15em;margin:1vh auto 1.4vh;
- background:#fffef7b8;border:1px solid #5798953d;border-radius:1em;box-shadow:0 .3em 1.2em #1646530f;animation:none}
+#openingRoom[data-screen=live]{overflow:hidden}
+#openingRoom[data-screen=live] .roomStage{height:100dvh;min-height:0;padding:clamp(58px,8.5dvh,86px) 3vw clamp(14px,2.5dvh,28px)}
+#openingRoom[data-screen=live] .voiceStar{--size:clamp(88px,15.5dvh,175px);margin:0 auto clamp(8px,1.8dvh,20px)}
+#openingRoom[data-screen=live] .roomStatus{margin-bottom:.8dvh}
+#openingRoom[data-screen=live] .roomFine{margin-top:1.1dvh}
+#openingRoom[data-screen=live] #roomLine{font-size:clamp(15px,1.95dvh,19px);line-height:1.56;font-weight:500;letter-spacing:.01em;
+ text-align:left;max-height:clamp(180px,35dvh,340px);min-height:120px;width:min(42em,100%);overflow-y:auto;overflow-wrap:anywhere;cursor:pointer;
+ display:flex;flex-direction:column;gap:.65em;padding:.9em 1.15em;margin:.6dvh auto 1dvh;
+ background:#fffef7b8;border:1px solid #5798953d;border-radius:1em;box-shadow:0 .3em 1.2em #1646530f;animation:none;
+ scrollbar-width:thin;scrollbar-color:#8cb2b080 transparent}
+#openingRoom[data-screen=live] #roomLine::-webkit-scrollbar{width:6px}
+#openingRoom[data-screen=live] #roomLine::-webkit-scrollbar-track{background:transparent;margin:8px 0}
+#openingRoom[data-screen=live] #roomLine::-webkit-scrollbar-thumb{background:#8cb2b080;border-radius:99px}
+#openingRoom[data-screen=live] #roomLine::-webkit-scrollbar-thumb:hover{background:#5d8e8cb8}
 #openingRoom[data-screen=quiz] .voiceStar{--size:14vh;margin-top:0;margin-bottom:2.8vh}
 .roomProgress{display:block;width:min(28em,88%);height:.55em;margin:0 auto 1.4vh;accent-color:#155965}
 .roomQuizChoices{display:grid;gap:.7em;width:min(34em,100%);margin:0 auto 2.2vh;text-align:left}
@@ -1307,9 +1313,14 @@ body:has(dialog[open]) :is(#mast,#playNow,#pet,.gleam,.shine) *{animation-play-s
 .reviewVoice button{background:#e7f0e3;color:#285d4b;border-radius:2em;padding:.3em .8em .3em .45em;white-space:nowrap;font-size:.88em;font-weight:600}
 .reviewVoice img{height:1.7em;width:1.7em;object-fit:contain;vertical-align:middle;margin-right:.1em}
 .reviewVoice small{font-size:.82em;line-height:1.5}
+#dayLine .timeList button:is(:focus-visible,:hover):before{z-index:0}
 #dayLine .timeList button:is(:focus-visible,:hover) time:after{
- content:attr(data-scene);display:block;font-size:max(.62em,11px);line-height:1.5;letter-spacing:0;color:#ffe4a3
+ content:attr(data-scene);position:absolute;left:50%;top:calc(100% + 4px);translate:-50% 0;
+ padding:2px 8px;border-radius:8px;background:#123935f2;border:1px solid #ffe4a380;
+ color:#ffe8a3;font-size:11px;font-weight:600;line-height:1.45;white-space:nowrap;
+ box-shadow:0 4px 12px #091d1b55;pointer-events:none;z-index:12
 }
+#dayLine .timeList button:nth-child(odd):is(:focus-visible,:hover) time:after{top:calc(100% + 2.6em)}
 @media (max-height:780px){
  .team img{width:4.25em}
  .team{padding:.69em .72em}
@@ -1490,12 +1501,12 @@ body:has(dialog[open]) :is(#mast,#playNow,#pet,.gleam,.shine) *{animation-play-s
  <button id="route" hidden></button><button id="near" hidden></button><div id="walkHelp">点地图上的地点，小饼会带路</div>
 </div>
 <header id="shiftTop" hidden>
- <button id="clockBand" data-action="timeline" type="button" title="打开时间线 · T" aria-haspopup="dialog" aria-controls="dayLine" aria-expanded="false"><i></i><time id="homeTime">07:12</time><span><b id="where"></b><small id="when"></small></span><em>时间线 <kbd>T</kbd></em></button>
+ <div id="clockBand" aria-label="当前时间与地点"><i></i><time id="homeTime">07:12</time><span><b id="where"></b><small id="when"></small></span></div>
+ <nav id="dayLine" aria-label="时间线"></nav>
  <button id="undoJump" type="button" hidden data-action="undo-time" title="撤销跳转" aria-label="撤销跳转">↶</button>
  <button id="homeMemo" type="button" hidden data-action="memo">开场录音</button>
  <button id="checkIntro" data-action="intro" hidden>核对小记</button>
 </header>
-<dialog id="dayLine" hidden aria-label="时间线"></dialog>
 <div id="utilities">
  <div id="travelTools">
   <button id="leave" hidden data-action="explore" title="自由活动 · G">自由活动</button>
@@ -14480,8 +14491,8 @@ window.Stationery=(()=>{
   return '<div class="timeList">'+ids.map(id=>{
    const target=ROTATION.scenes[id]?{...s,track:kind,mode:'task',stage:'play',id}:R.seek(s,kind,id);
    const time=U.time(target),day=ROTATION.scenes[id]?.day||'',title=id==='brief'?'前往未来矩阵':U.title(target),label=day+' '+time+' '+title;
-   return '<button type="button" data-action="seek:'+kind+':'+id+'" aria-label="'+e(label)+'" '+
-    (id===current?'aria-current="time" autofocus':'')+'><i></i><time data-scene="'+e(title)+'">'+e(time)+'</time></button>'
+   return '<button type="button" data-action="seek:'+kind+':'+id+'" title="'+e(label)+'" aria-label="'+e(label)+'" '+
+    (id===current?'aria-current="time"':'')+'><i></i><time data-scene="'+e(title)+'">'+e(time)+'</time></button>'
   }).join('')+'</div>'
  }
  function radar(traits){
@@ -14855,6 +14866,12 @@ window.createIntroRecorder=function({home,play,agent,profile,atTitle,wake,prepar
   const q=window.Internship?.questions?.[i];
   return q?'Q'+(i+1)+'：'+q[0]+'\nA：'+q[1]+'\nB：'+q[2]+'\nC：'+q[3]:''
  }
+ function scrollLogBottom(){
+  const log=$('roomLine');
+  if(!log)return;
+  log.scrollTop=log.scrollHeight;
+  requestAnimationFrame(()=>{if($('roomLine')===log)log.scrollTop=log.scrollHeight})
+ }
  function revealFull(){
   if(!active())return;
   if(room.dataset.screen==='live'){
@@ -14878,7 +14895,7 @@ window.createIntroRecorder=function({home,play,agent,profile,atTitle,wake,prepar
      caption({runId:fk,text:full,statusTag:'完整题面'},false);
      lockedRuns.add('a_'+fk)
     }
-    const log=$('roomLine');if(log)log.scrollTop=log.scrollHeight
+    scrollLogBottom()
    }
    return
   }
@@ -15219,8 +15236,9 @@ window.createIntroRecorder=function({home,play,agent,profile,atTitle,wake,prepar
   }
   const hint=log.querySelector('.roomLogHint');if(hint)hint.remove();
   const nearBottom=log.scrollHeight-log.scrollTop-log.clientHeight<80;
-  let rec=liveTurns.get(key);
+  let rec=liveTurns.get(key),isNew=false;
   if(!rec){
+   isNew=true;
    const el=document.createElement('p');
    el.className='roomTurn '+(mine?'roomTurnMine':'roomTurnAi');
    const who=document.createElement('b');who.className='roomTurnWho';who.textContent=mine?'你':'小饼';
@@ -15236,7 +15254,7 @@ window.createIntroRecorder=function({home,play,agent,profile,atTitle,wake,prepar
    rec.tag.textContent=data.statusTag||'';
    rec.tag.hidden=!data.statusTag
   }
-  if(nearBottom)log.scrollTop=log.scrollHeight
+  if(nearBottom||mine||isNew)scrollLogBottom()
  }
  function connected(ok){
   if(!active()||!live||ok||!$('roomMic'))return;
@@ -16078,7 +16096,7 @@ window.createFinale=function({voiceOff,saved,reduced,depart,settle}){
   if(activeDraft)activeDraft.elapsed=Math.min(3600000,activeDraft.elapsed+Math.max(0,Math.round(now-at)));
   at=now;activeDraft=null;
   if(!stop&&!menu&&s?.stage==='play'&&s.mode==='task'&&!s.view&&!s.walk&&!s.first&&
-    !document.hidden&&!dialog.open&&timePanel.hidden&&!agent?.open&&!ending.active)activeDraft=s.draft
+    !document.hidden&&!dialog.open&&!agent?.open&&!ending.active)activeDraft=s.draft
  }
  document.addEventListener('visibilitychange',()=>{dwell();if(document.hidden)remember(true)});
  window.addEventListener('pagehide',()=>{dwell(true);remember(true)});
@@ -16103,23 +16121,22 @@ window.createFinale=function({voiceOff,saved,reduced,depart,settle}){
   if(!menu){api?.wake();$('homeMemo').textContent=recorder.hasAudio?'回听录音':'开场录音'}
   dwell();scrolling()
  });
+ let lastTimelineKey='';
+ function renderTimeline(){
+  if(!s||menu)return;
+  const key=[s.track||s.clockTrack||'M',s.stage,s.id,s.mode].join(':');
+  if(key===lastTimelineKey&&timePanel.childElementCount)return;
+  lastTimelineKey=key;
+  timePanel.innerHTML=Stationery.timeline(s)
+ }
  function closeClock(){
-  if(timePanel.hidden)return;
-  timePanel.close();timePanel.hidden=true;$('clockBand').setAttribute('aria-expanded','false');
-  if(!menu&&s?.walk&&!dialog.open&&!agent?.open)walker.resume();
-  dwell()
+  if(timePanel.contains(document.activeElement))document.activeElement.blur()
  }
  function toggleClock(){
-  if(!timePanel.hidden){closeClock();return}
   if(dialog.open||ending.active||agent?.open||menu)return;
-  PairVoice.stop();dwell(true);walker.stop();$('toast').hidden=true;
-  timePanel.innerHTML=Stationery.timeline(s);
-  timePanel.hidden=false;timePanel.showModal();$('clockBand').setAttribute('aria-expanded','true');
+  renderTimeline();
+  (timePanel.querySelector('[aria-current]')||timePanel.querySelector('button'))?.focus({preventScroll:true})
  }
- timePanel.addEventListener('cancel',ev=>{ev.preventDefault();closeClock()});
- timePanel.addEventListener('click',ev=>{
-  if(!ev.target.closest('button'))closeClock()
- });
  dialog.addEventListener('click',event=>{
   if(event.target!==dialog)return;
   const r=dialog.getBoundingClientRect();
@@ -16208,6 +16225,7 @@ window.createFinale=function({voiceOff,saved,reduced,depart,settle}){
   $('undoJump').hidden=!undoPoint;
   $('homeMemo').hidden=s.walk||!['morning','mail'].includes(s.stage)||agent?.inCall===true;
   $('homeMemo').textContent=recorder.hasAudio?'回听录音':'开场录音';
+  renderTimeline();
   setTime(U.time(s));intro.updated()
  }
  function updateWalk(){
@@ -16626,8 +16644,7 @@ window.createFinale=function({voiceOff,saved,reduced,depart,settle}){
   walker.relocate(s.walk&&walker.valid(s.pose)?s.pose:atHome()?homePose:officePose);
   api.packKeys(!atHome()&&s.stage!=='homebound');
   if(s.walk)roam(false);else draw(true);
-  if(!['night','morning'].includes(s.stage))foley('paper');
-  $('clockBand').focus({preventScroll:true})
+  if(!['night','morning'].includes(s.stage))foley('paper')
  }
  function requestTime(kind,id){
   const same=s.stage===id||s.stage==='play'&&(s.track==='M'&&s.mode==='brief'?'brief':s.id)===id;
@@ -16794,18 +16811,13 @@ window.createFinale=function({voiceOff,saved,reduced,depart,settle}){
    dispatch(ev.key==='Home'?'title':'explore');return
   }
   if(agent?.open||ending.active||dialog.open)return;
-  if(!timePanel.hidden){
-   if(ev.key==='Escape'||ev.code==='KeyT'){
-    ev.preventDefault();ev.stopImmediatePropagation();closeClock();$('clockBand').focus();return
-   }
-   if(ev.code==='KeyC'||ev.key==='F1')closeClock();
-   else if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(ev.key)){
+  if(timePanel.contains(document.activeElement)){
+   if(ev.key==='Escape'){ev.preventDefault();closeClock();return}
+   if(['ArrowLeft','ArrowRight'].includes(ev.key)){
     const cells=[...timePanel.querySelectorAll('button')],index=cells.indexOf(document.activeElement);
-    const step={ArrowLeft:-1,ArrowRight:1,ArrowUp:-1,ArrowDown:1}[ev.key];
-    ev.preventDefault();ev.stopImmediatePropagation();cells[index+step]?.focus();return
+    const step=ev.key==='ArrowLeft'?-1:1;
+    ev.preventDefault();cells[index+step]?.focus();return
    }
-   else if(!['Tab','Enter',' '].includes(ev.key)){ev.stopImmediatePropagation();return}
-   else{ev.stopImmediatePropagation();return}
   }
   if(ev.key==='F1'){ev.preventDefault();dispatch('help');return}
   if(!menu&&s&&ev.code==='KeyT'){ev.preventDefault();dispatch('timeline');return}
@@ -16925,7 +16937,7 @@ window.createFinale=function({voiceOff,saved,reduced,depart,settle}){
    entryGate.setMotion(!api.reduced());
    if(menu)cinema.menu();else if(walker?.guiding&&api.reduced())jump()
   };
-  walker=window.walker=createWalk({enter:landed,canMove:()=>!menu&&!!s?.walk&&timePanel.hidden&&!dialog.open&&!agent?.open,onPose:updateWalk});
+  walker=window.walker=createWalk({enter:landed,canMove:()=>!menu&&!!s?.walk&&!dialog.open&&!agent?.open,onPose:updateWalk});
   ensureAgent();
   $('post').addEventListener('ask-guide',()=>{
    if(s?.stage!=='journal')return;

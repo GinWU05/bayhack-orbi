@@ -40,9 +40,14 @@
 .reviewVoice button{background:#e7f0e3;color:#285d4b;border-radius:2em;padding:.3em .8em .3em .45em;white-space:nowrap;font-size:.88em;font-weight:600}
 .reviewVoice img{height:1.7em;width:1.7em;object-fit:contain;vertical-align:middle;margin-right:.1em}
 .reviewVoice small{font-size:.82em;line-height:1.5}
+#dayLine .timeList button:is(:focus-visible,:hover):before{z-index:0}
 #dayLine .timeList button:is(:focus-visible,:hover) time:after{
- content:attr(data-scene);display:block;font-size:max(.62em,11px);line-height:1.5;letter-spacing:0;color:#ffe4a3
+ content:attr(data-scene);position:absolute;left:50%;top:calc(100% + 4px);translate:-50% 0;
+ padding:2px 8px;border-radius:8px;background:#123935f2;border:1px solid #ffe4a380;
+ color:#ffe8a3;font-size:11px;font-weight:600;line-height:1.45;white-space:nowrap;
+ box-shadow:0 4px 12px #091d1b55;pointer-events:none;z-index:12
 }
+#dayLine .timeList button:nth-child(odd):is(:focus-visible,:hover) time:after{top:calc(100% + 2.6em)}
 @media (max-height:780px){
  .team img{width:4.25em}
  .team{padding:.69em .72em}

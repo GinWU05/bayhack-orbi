@@ -1,13 +1,7 @@
 /* Desktop additions: one clock, one conversation trigger and two letters. */
-#clockBand{pointer-events:auto;text-align:left;gap:.74em;padding-right:.8em}
+#clockBand{pointer-events:auto;text-align:left;gap:.74em;padding-right:1.05em;flex:none}
 #clockBand>span{border-left:1px solid #fff7cd65;padding-left:.8em;line-height:1.45}
-#clockBand em{display:inline-flex;align-items:center;gap:.25em;font-size:.92em;font-style:normal;font-weight:700;color:#fff4c4;background:#ffdf852b;border:1.5px solid #ffdf85b5;padding:.24em .68em;border-radius:16px;white-space:nowrap;box-shadow:0 2px 8px #0823202e;transition:background .16s,color .16s,border-color .16s}
-#clockBand em kbd{width:auto;min-width:1.35em;padding:0 .32em;margin:0 0 0 .12em;font:700 .82em/1.4 'Segoe UI',sans-serif;border-color:#ffebb08c;background:#fff4c424;color:inherit}
-#clockBand em:after{content:"";display:inline-block;width:.45em;height:.45em;border-right:2px solid currentColor;border-bottom:2px solid currentColor;rotate:45deg;vertical-align:.18em;margin:0 .12em 0 .28em}
-#clockBand:hover,#companion:hover{border-color:#fff0be;background:#245a52}
-#clockBand:hover em{color:#1c3d37;background:#ffdc7b;border-color:#fff2c6}
-body[data-phase=shift] #clockBand em{animation:timeNudge 2.2s .6s ease-in-out 2}
-@keyframes timeNudge{0%,100%{box-shadow:0 2px 8px #0823202e}50%{box-shadow:0 0 0 4px #ffdf8542,0 2px 10px #08232036}}
+#companion:hover{border-color:#fff0be;background:#245a52}
 /* One live character follows the player across cameras. The speech tip
    points at the character; controls on the paper never live underneath it. */
 :root{--petSize:clamp(96px,14vh,156px);--guideHeight:calc(var(--petSize) + 46px);--paperTop:calc(var(--top) + 4em)}
@@ -105,38 +99,40 @@ body[data-stage=mail] #drawer>.do{border-radius:0 0 11px 11px}
 .appointment small{display:block;font-weight:400}
 .appointment i{position:absolute;right:6%;top:48%;translate:0 -50%;rotate:-14deg;color:#b74a30;border:.14em solid;border-radius:50%;width:5.9em;aspect-ratio:1;display:grid;place-items:center;line-height:1.5;text-align:center;font:700 .83em/1.52 'SimSun','Microsoft YaHei',sans-serif;outline:1px solid;outline-offset:-5px}
 #drawer .introLink{margin-top:.6em}
-/* One continuous time ruler. Only the 3D scene remains behind its scrim. */
-#dayLine{position:fixed;inset:0;margin:0;padding:0;width:100vw;height:100vh;max-width:none;max-height:none;
- border:0;overflow:hidden;background:rgb(0 0 0 / .6);color:white;backdrop-filter:blur(4px)}
-#dayLine::backdrop{background:transparent}
-#dayLine[open]{display:grid;place-items:center;animation:clockShade .24s ease-out}
-body:has(#dayLine[open])>:not(#stage,#vignette,#dayLine){opacity:0!important;pointer-events:none!important}
-.timeList{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;width:94vw;isolation:isolate;
- font:500 clamp(14px,1.18vw,26px)/1.25 'Segoe UI',sans-serif;font-variant-numeric:tabular-nums;
- animation:clockOpen .43s cubic-bezier(.17,.76,.25,1)}
-.timeList button{position:relative;padding:0;background:transparent;color:inherit;height:8em;outline:0}
+/* Inline continuous time ruler seated directly in the top bar beside the clock. */
+#shiftTop{display:flex;gap:10px;align-items:center;max-width:calc(100vw - var(--gutter) * 2 - clamp(320px,31vw,500px))}
+#dayLine{pointer-events:auto;flex:1 1 auto;min-width:0;width:clamp(280px,38vw,700px);
+ padding:.24em 1.05em;border-radius:19px;color:#fffbee;overflow:visible;
+ background:linear-gradient(125deg,#123d3be6,#163432e8);border:1px solid #fff4d780;
+ box-shadow:0 4px 17px #152f322f;backdrop-filter:blur(13px)}
+.timeList{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(2.55em,1fr);width:100%;isolation:isolate;
+ font:500 clamp(10px,.74vw,12.5px)/1.15 'Segoe UI',sans-serif;font-variant-numeric:tabular-nums}
+.timeList button{position:relative;padding:0;background:transparent;color:inherit;height:3.9em;outline:0;min-width:0}
 .timeList button:before,.timeList button:after{content:"";position:absolute;left:50%;width:100%;pointer-events:none}
-.timeList button:before{height:1px;top:50%;background:#ffffffbe}
-.timeList button:after{top:calc(50% - .24em);height:.5em;
- background:linear-gradient(90deg,transparent calc(50% - .5px),#ffffff9e 0 calc(50% + .5px),transparent 0) 0 0/33.3333% 100%}
+.timeList button:before{height:1px;top:50%;background:#ffffff94}
+.timeList button:after{top:calc(50% - .22em);height:.44em;
+ background:linear-gradient(90deg,transparent calc(50% - .5px),#ffffff75 0 calc(50% + .5px),transparent 0) 0 0/33.3333% 100%}
 .timeList button:last-child:before,.timeList button:last-child:after{display:none}
-.timeList i,.timeList time{position:absolute;left:50%;transition:opacity .2s,scale .2s,filter .2s}
-.timeList i{top:50%;translate:-50% -50%;width:2px;height:1.7em;background:#fff;border-radius:2px;
- transform-origin:center}
-.timeList time{top:calc(50% + 1.48em);translate:-50% 0;z-index:1;white-space:nowrap;opacity:.91;
- text-shadow:0 2px 5px #0008;padding:.25em .18em}
-.timeList button:nth-child(odd) time{top:auto;bottom:calc(50% + 1.48em)}
+.timeList i,.timeList time{position:absolute;left:50%;transition:opacity .18s,scale .18s,filter .18s,color .18s}
+.timeList i{top:50%;translate:-50% -50%;width:1.6px;height:1.1em;background:#ffffffd9;border-radius:2px;transform-origin:center}
+.timeList time{top:calc(50% + .72em);translate:-50% 0;z-index:1;white-space:nowrap;opacity:.86;
+ text-shadow:0 1px 4px #000a;padding:.1em .12em}
+.timeList button:nth-child(odd) time{top:auto;bottom:calc(50% + .72em)}
+.timeList button[aria-current] i{background:#ffe594;scale:1 1.45;filter:drop-shadow(0 0 4px #ffe8a3cc)}
 .timeList button[aria-current] i:before{content:"";position:absolute;top:50%;left:50%;translate:-50% -50%;
- width:.46em;height:.46em;border-radius:50%;background:#fff;box-shadow:0 0 .65em .09em #fffc}
-.timeList button:is([aria-current],:focus-visible,:hover) i{scale:1 1.48;filter:drop-shadow(0 0 4px #fffa)}
-.timeList button:is([aria-current],:focus-visible,:hover) time{scale:1.18;opacity:1;font-weight:700}
-.timeList button:focus-visible time{text-decoration:underline;text-underline-offset:.34em;text-decoration-thickness:1px}
-@keyframes clockShade{from{opacity:0}}
-@keyframes clockOpen{from{opacity:0;transform:scaleX(.90)}}
-#shiftTop{display:flex;gap:6px;align-items:center}
-#undoJump,#homeMemo{pointer-events:auto;border-radius:2em;background:#ffefbf;border:1px solid #ffe097;color:#22433d;box-shadow:0 3px 9px #163e4029}
+ width:.44em;height:.44em;border-radius:50%;background:#fff;box-shadow:0 0 .55em .12em #ffea9e}
+.timeList button[aria-current] time{opacity:1;font-weight:700;color:#ffe699;scale:1.1}
+.timeList button:is(:focus-visible,:hover) i{scale:1 1.45;background:#ffe594;filter:drop-shadow(0 0 4px #fffa)}
+.timeList button:is(:focus-visible,:hover) time{scale:1.12;opacity:1;font-weight:700;color:#fff7d6}
+.timeList button:focus-visible time{text-decoration:underline;text-underline-offset:.25em;text-decoration-thickness:1px}
+#undoJump,#homeMemo{pointer-events:auto;flex:none;border-radius:2em;background:#ffefbf;border:1px solid #ffe097;color:#22433d;box-shadow:0 3px 9px #163e4029}
 #undoJump{font:700 1.3em 'Segoe UI',sans-serif;line-height:1.2;width:1.7em;height:1.7em;padding:0}
-#clockBand[aria-expanded=true] em,#undoJump:hover,#homeMemo:hover{background:#ffdb7e;color:#28382d}
+#undoJump:hover,#homeMemo:hover{background:#ffdb7e;color:#28382d}
+@media(max-width:1280px){
+ #shiftTop{gap:6px;max-width:calc(100vw - var(--gutter) * 2 - clamp(290px,33vw,420px))}
+ #dayLine{width:clamp(220px,34vw,460px);padding:.22em .7em;overflow-x:auto;scrollbar-width:none}
+ #dayLine::-webkit-scrollbar{display:none}
+}
 #travelTools{display:flex;align-items:center;gap:6px}
 body:not([data-phase=launch]) #travelTools #leave{background:#ffe194;color:#21463b;border:1px solid #ffefbe;font-weight:700}
 body:not([data-phase=launch]) #travelTools #leave:hover{background:#fff1c4}

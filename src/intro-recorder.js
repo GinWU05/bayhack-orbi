@@ -25,6 +25,12 @@ window.createIntroRecorder=function({home,play,agent,profile,atTitle,wake,prepar
   const q=window.Internship?.questions?.[i];
   return q?'Q'+(i+1)+'：'+q[0]+'\nA：'+q[1]+'\nB：'+q[2]+'\nC：'+q[3]:''
  }
+ function scrollLogBottom(){
+  const log=$('roomLine');
+  if(!log)return;
+  log.scrollTop=log.scrollHeight;
+  requestAnimationFrame(()=>{if($('roomLine')===log)log.scrollTop=log.scrollHeight})
+ }
  function revealFull(){
   if(!active())return;
   if(room.dataset.screen==='live'){
@@ -48,7 +54,7 @@ window.createIntroRecorder=function({home,play,agent,profile,atTitle,wake,prepar
      caption({runId:fk,text:full,statusTag:'完整题面'},false);
      lockedRuns.add('a_'+fk)
     }
-    const log=$('roomLine');if(log)log.scrollTop=log.scrollHeight
+    scrollLogBottom()
    }
    return
   }
@@ -389,8 +395,9 @@ window.createIntroRecorder=function({home,play,agent,profile,atTitle,wake,prepar
   }
   const hint=log.querySelector('.roomLogHint');if(hint)hint.remove();
   const nearBottom=log.scrollHeight-log.scrollTop-log.clientHeight<80;
-  let rec=liveTurns.get(key);
+  let rec=liveTurns.get(key),isNew=false;
   if(!rec){
+   isNew=true;
    const el=document.createElement('p');
    el.className='roomTurn '+(mine?'roomTurnMine':'roomTurnAi');
    const who=document.createElement('b');who.className='roomTurnWho';who.textContent=mine?'你':'小饼';
@@ -406,7 +413,7 @@ window.createIntroRecorder=function({home,play,agent,profile,atTitle,wake,prepar
    rec.tag.textContent=data.statusTag||'';
    rec.tag.hidden=!data.statusTag
   }
-  if(nearBottom)log.scrollTop=log.scrollHeight
+  if(nearBottom||mine||isNew)scrollLogBottom()
  }
  function connected(ok){
   if(!active()||!live||ok||!$('roomMic'))return;

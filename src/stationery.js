@@ -25,8 +25,8 @@ window.Stationery=(()=>{
   return '<div class="timeList">'+ids.map(id=>{
    const target=ROTATION.scenes[id]?{...s,track:kind,mode:'task',stage:'play',id}:R.seek(s,kind,id);
    const time=U.time(target),day=ROTATION.scenes[id]?.day||'',title=id==='brief'?'前往未来矩阵':U.title(target),label=day+' '+time+' '+title;
-   return '<button type="button" data-action="seek:'+kind+':'+id+'" aria-label="'+e(label)+'" '+
-    (id===current?'aria-current="time" autofocus':'')+'><i></i><time data-scene="'+e(title)+'">'+e(time)+'</time></button>'
+   return '<button type="button" data-action="seek:'+kind+':'+id+'" title="'+e(label)+'" aria-label="'+e(label)+'" '+
+    (id===current?'aria-current="time"':'')+'><i></i><time data-scene="'+e(title)+'">'+e(time)+'</time></button>'
   }).join('')+'</div>'
  }
  function radar(traits){

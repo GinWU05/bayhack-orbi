@@ -1,7 +1,7 @@
 /* An uninterrupted view of the bay. A question, one voice and a way out. */
 #openingRoom{
  position:fixed;inset:0;isolation:isolate;margin:0;padding:0;box-sizing:border-box;
- border:0;border-radius:0;width:100vw;max-width:none;height:100vh;max-height:none;overflow:auto;
+ border:0;border-radius:0;width:100vw;max-width:none;height:100dvh;max-height:none;overflow-x:hidden;overflow-y:auto;
  color:#113e49;font:500 clamp(15px,1.88vh,24px)/1.52 "Microsoft YaHei UI","PingFang SC",sans-serif;
  background:radial-gradient(ellipse at 50% 51%,#fffef9 0%,#fffef8d1 25%,#fffcf300 62%),
  linear-gradient(180deg,#86cfdc 0%,#cceae4 33%,#ffe8b5 69%,#84c4c1 84%,#5cabb8 100%)
@@ -56,10 +56,20 @@
 .memoMeter{display:flex;gap:.29em;align-items:center;height:2.7em}
 .memoMeter i{display:block;width:.27em;height:.38em;border-radius:1em;background:#17766d}
 #memoHeard{margin:1.8vh auto 2.85vh;max-height:9vh;overflow:auto;overflow-wrap:anywhere}
-#openingRoom[data-screen=live] #roomLine{font-size:clamp(15px,2.05vh,20px);line-height:1.58;font-weight:500;letter-spacing:.01em;
- text-align:left;max-height:30vh;min-height:14vh;width:min(42em,100%);overflow-y:auto;overflow-wrap:anywhere;cursor:pointer;
- display:flex;flex-direction:column;gap:.65em;padding:.95em 1.15em;margin:1vh auto 1.4vh;
- background:#fffef7b8;border:1px solid #5798953d;border-radius:1em;box-shadow:0 .3em 1.2em #1646530f;animation:none}
+#openingRoom[data-screen=live]{overflow:hidden}
+#openingRoom[data-screen=live] .roomStage{height:100dvh;min-height:0;padding:clamp(58px,8.5dvh,86px) 3vw clamp(14px,2.5dvh,28px)}
+#openingRoom[data-screen=live] .voiceStar{--size:clamp(88px,15.5dvh,175px);margin:0 auto clamp(8px,1.8dvh,20px)}
+#openingRoom[data-screen=live] .roomStatus{margin-bottom:.8dvh}
+#openingRoom[data-screen=live] .roomFine{margin-top:1.1dvh}
+#openingRoom[data-screen=live] #roomLine{font-size:clamp(15px,1.95dvh,19px);line-height:1.56;font-weight:500;letter-spacing:.01em;
+ text-align:left;max-height:clamp(180px,35dvh,340px);min-height:120px;width:min(42em,100%);overflow-y:auto;overflow-wrap:anywhere;cursor:pointer;
+ display:flex;flex-direction:column;gap:.65em;padding:.9em 1.15em;margin:.6dvh auto 1dvh;
+ background:#fffef7b8;border:1px solid #5798953d;border-radius:1em;box-shadow:0 .3em 1.2em #1646530f;animation:none;
+ scrollbar-width:thin;scrollbar-color:#8cb2b080 transparent}
+#openingRoom[data-screen=live] #roomLine::-webkit-scrollbar{width:6px}
+#openingRoom[data-screen=live] #roomLine::-webkit-scrollbar-track{background:transparent;margin:8px 0}
+#openingRoom[data-screen=live] #roomLine::-webkit-scrollbar-thumb{background:#8cb2b080;border-radius:99px}
+#openingRoom[data-screen=live] #roomLine::-webkit-scrollbar-thumb:hover{background:#5d8e8cb8}
 #openingRoom[data-screen=quiz] .voiceStar{--size:14vh;margin-top:0;margin-bottom:2.8vh}
 .roomProgress{display:block;width:min(28em,88%);height:.55em;margin:0 auto 1.4vh;accent-color:#155965}
 .roomQuizChoices{display:grid;gap:.7em;width:min(34em,100%);margin:0 auto 2.2vh;text-align:left}
