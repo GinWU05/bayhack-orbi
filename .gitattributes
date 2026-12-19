@@ -1,0 +1,8 @@
+# Identical checkout bytes on Windows, macOS and Linux, including the offline bundle.
+* text=auto eol=lf
+# Keep legacy measurement records and binary art byte-exact.
+qa/metrics/*.json -text
+*.glb binary
+*.mp4 binary
+*.png binary
+*.jpg binary

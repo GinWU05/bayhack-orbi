@@ -15,7 +15,7 @@ def test(p,base,width,src=False):
         }""",[name,x,y,z])
         p.mouse.click(*result[:2])
         return result[2]
-    p.goto(base+('index.html' if src else 'PLAY.html'))
+    p.goto(base+'index.html')
     p.wait_for_function('window.studio && studio.gestures')
     shot('00-start',355)
     start(p,False);p.wait_for_timeout(875)

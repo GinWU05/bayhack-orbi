@@ -9,7 +9,7 @@ with desktop() as (p,base):
    }})
   }
  })""")
- p.goto(base+('index.html' if 'src' in sys.argv else 'PLAY.html'))
+ p.goto(base+'index.html')
  p.wait_for_function('window.sampleLayout && window.studio')
  data=p.evaluate(Path('qa/solids.js').read_text('utf8'))
  print(json.dumps(data,ensure_ascii=False)[:1328],flush=True)

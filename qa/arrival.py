@@ -52,7 +52,7 @@ def run(p,base,entry,label):
 if __name__=='__main__':
     ap=argparse.ArgumentParser()
     ap.add_argument('label',choices=['before-css','trial-css','checked'])
-    ap.add_argument('--entry',default='index.html',choices=['index.html','PLAY.html'])
+    ap.add_argument('--entry',default='index.html',choices=['index.html'])
     args=ap.parse_args()
     with desktop(size=(1024,810)) as (p,base):
         run(p,base,args.entry,args.label)

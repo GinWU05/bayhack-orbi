@@ -35,6 +35,12 @@ class LocalPreview(ThreadingHTTPServer):
 class Handler(http.server.SimpleHTTPRequestHandler):
     def log_message(self,*args):pass
     def do_GET(self):
+        if self.path=='/source-preview':
+            # Tests can hold individual scripts; the real game only serves the compiled index.
+            page=(ROOT/'src/index.template').read_bytes()
+            self.send_response(200); self.send_header('Content-Type','text/html; charset=utf-8')
+            self.send_header('Content-Length',str(len(page)))
+            self.end_headers(); self.wfile.write(page); return
         if self.path=='/lifecycle-away':
             page=b'<!doctype html><meta charset=utf-8><link rel=icon href="data:,"><title>History cache check</title>'
             self.send_response(200);self.send_header('Content-Type','text/html')

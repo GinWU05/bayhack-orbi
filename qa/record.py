@@ -61,7 +61,7 @@ def clocked_start(p,base):
  # Install the browser test clock before page load. No game variable or asset is replaced.
  t=datetime.datetime(2026,12,18,7,12,tzinfo=datetime.timezone.utc)
  p.clock.install(time=t);p.clock.pause_at(t+datetime.timedelta(seconds=15))
- p.goto(base+'PLAY.html')
+ p.goto(base+'index.html')
  p.clock.run_for(350)
  deadline=time.monotonic()+65
  while not p.evaluate('!!window.cinema && !!window.studio && studio.renderer.info.render.calls>0'):
@@ -188,14 +188,14 @@ if __name__=='__main__':
    print('PASS clocked startup with a real WebGL frame, no recording')
   elif '--verify-only' in sys.argv:
    # Exercise the published controls in real time without encoding any media.
-   p.goto(base+'PLAY.html')
+   p.goto(base+'index.html')
    p.wait_for_function("!!window.cinema && !!window.studio",timeout=75000)
    script(p)
    assert p.evaluate('studio.offer.accepted')
    if 'walk' in sys.argv:assert p.evaluate("walker.nearby==='pier'")
    print('PASS existing',script.__name__,'desktop inputs, no recording')
   elif 'live' in sys.argv:
-   p.goto(base+'PLAY.html')
+   p.goto(base+'index.html')
    p.wait_for_function("window.studio && studio.renderer.info.render.calls>0")
    p.wait_for_timeout(530)
    capture(p,lambda:script(p),name)

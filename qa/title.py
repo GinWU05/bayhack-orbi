@@ -40,7 +40,7 @@ WATCH="""(()=>{
 
 def check_media():
     """Compare the four packaged sources, not browser-decoded pixels."""
-    data=(ROOT/'PLAY.html').read_bytes()
+    data=(ROOT/'index.html').read_bytes()
     assets={}
     for name,prefix,end in (
         ('cinema/V01.mp4',b'<script id="standbyBytes" type="application/octet-stream">',b'</script>'),
@@ -99,14 +99,14 @@ def exercise(p,base,channel,assets):
     p.on('request',lambda r:requests.append(r.url[:260]) if not r.url.startswith(('blob:','data:')) else None)
     p.set_default_timeout(55000)
     p.add_init_script(WATCH)
-    p.goto(base+'PLAY.html',wait_until='domcontentloaded')
+    p.goto(base+'index.html',wait_until='domcontentloaded')
     p.wait_for_function("!!window.cinema && cinema.status.where==='title'")
     if edge:
         assert p.is_visible('#entryPoster') and not p.locator('video').count()
         assert p.get_attribute('#still','aria-pressed')=='true'
         p.click('#still')
     menu(p)
-    cfg=dict(device=device(p),entry='PLAY.html',sha256=hashlib.sha256((ROOT/'PLAY.html').read_bytes()).hexdigest(),
+    cfg=dict(device=device(p),entry='index.html',sha256=hashlib.sha256((ROOT/'index.html').read_bytes()).hexdigest(),
              systemReduce=edge,assets=assets,windows=[measure(p)])
     assert p.evaluate("titleProbe.original===document.querySelector('video') && titleProbe.made===1")
     cfg['timings']=p.evaluate("""()=>({paints:performance.getEntriesByType('paint').map(x=>[x.name,x.startTime]),
@@ -199,7 +199,7 @@ def exercise(p,base,channel,assets):
         events:titleProbe.events,mediaErrors:titleProbe.errors,transfers:cinema.status.transfers})""")
     cfg.update(errors=errors,localRequests=requests)
     assert cfg['result']['urls']==[cfg['result']['transfers']]*2 and not cfg['result']['mediaErrors']
-    assert requests==[base+'PLAY.html'] and not errors,(requests,errors)
+    assert requests==[base+'index.html'] and not errors,(requests,errors)
     save(REPORT/'metrics'/(channel+'.json'),cfg)
     print('PASS',channel,'standby, controls, transfer, return, native URL cleanup',cfg['result']['urls'],flush=True)
 
@@ -207,7 +207,7 @@ def background():
     """Real page lifecycle, not a synthetic visibility event or test animation."""
     with desktop(size=(1440,900),http=True,history_cache=True) as (p,base):
         p.set_default_timeout(38000)
-        p.goto(base+'index.html')
+        p.goto(base+'source-preview')
         p.wait_for_function("!!window.cinema")
         menu(p)
         p.evaluate("""()=>{

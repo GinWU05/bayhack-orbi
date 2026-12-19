@@ -3,7 +3,7 @@ from desktop import desktop,snap,save,act,guide,ROOT
 import argparse
 ap=argparse.ArgumentParser()
 ap.add_argument('name')
-ap.add_argument('--entry',default='PLAY.html')
+ap.add_argument('--entry',default='index.html')
 ap.add_argument('--probe',action='store_true')
 args=ap.parse_args()
 dest=ROOT/'.qa-local/rounds'/args.name

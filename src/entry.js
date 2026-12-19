@@ -78,11 +78,15 @@ window.entryGate=(()=>{
   get wantsStory(){return !pending||pending.kind==='play'},
   bind(fn){
    document.querySelector('#launch [data-chosen]')?.removeAttribute('data-chosen');
-   dispatch=fn;
+   dispatch=input=>{
+    fn(input);
+    if(input.kind==='play'||input.kind==='resume')window.entryVoice.begin()
+   };
    const p=pending;pending=null;
-   if(p)fn(p)
+   if(p)dispatch(p)
   },
   unavailable(){
+   window.entryVoice.cancel();
    take()?.dispose();
    $('entryPoster').hidden=false;$('startupError').hidden=false;
    document.body.classList.add('unavailable')

@@ -3,8 +3,11 @@ from pathlib import Path
 import re, sys, base64, hashlib
 from cinema import LIST, catalog
 root=Path(__file__).resolve().parent.parent
-out=Path(sys.argv[1]) if len(sys.argv)>1 else root/'PLAY.html'
-page=(root/'index.html').read_text(encoding='utf8')
+out=Path(sys.argv[1]) if len(sys.argv)>1 else root/'index.html'
+# Never use the compiled page as a template: two builds must be byte-identical.
+page=(root/'src/index.template').read_text(encoding='utf8')
+if out.resolve() == (root/'src/index.template').resolve():
+    raise ValueError('Refusing to overwrite the template')
 def baked(name,mime):
     global page
     data=base64.b64encode((root/name).read_bytes()).decode('ascii')
@@ -27,6 +30,8 @@ def replace_js(m):
 page=re.sub(r'<script src="([^"]+)"></script>',replace_js,page)
 page=page.replace('<link rel="stylesheet" href="src/app.css">','<style>\n'+(root/'src/app.css').read_text(encoding='utf8')+'\n</style>')
 page+='\n<!-- Three.js r160.1 and GLTFExporter (classic script conversion).\n'+(root/'vendor/THREE-LICENSE.txt').read_text(encoding='utf8')+' -->'
+if re.search(r'<script\s+src=|<link rel="stylesheet" href=',page):
+    raise ValueError('Unpacked dependencies left in page')
 out.write_bytes(page.encode('utf8'))
 b=out.read_bytes()
 assert b==page.encode('utf8')

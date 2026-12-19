@@ -5,7 +5,7 @@ height={1280:720,1440:900,1920:1080}[width]
 source='src' in sys.argv
 dest=Path('.qa-local/roam') if source else Path('qa/shots/bay-'+str(width))
 with desktop(size=(width,height)) as (p,base):
-    p.goto(base+('index.html' if source else 'PLAY.html'))
+    p.goto(base+'index.html')
     p.wait_for_function("!!window.cinema")
     print('first',p.locator('body').get_attribute('data-phase'),p.locator('button:visible').all_text_contents())
     assert set(p.locator('button:visible').evaluate_all('els=>els.map(e=>e.id)'))=={'playNow','jobsStart','freeStart','mute','still'}

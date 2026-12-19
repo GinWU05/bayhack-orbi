@@ -1,6 +1,26 @@
 # 第N种可能 · Orbi 的湾畔手记
 
-**电脑端：双击 [PLAY.html](PLAY.html)**，用支持 WebGL 的 Chrome 或 Edge 运行。单文件含原版待机视频、标题和按钮、Three.js、角色、场景及练习资料；无需启动服务器、开麦或登录。开发时打开 [index.html](index.html)，保留同目录资源。
+## 下载与启动（电脑端）
+
+[下载 main 完整 ZIP](https://github.com/GinWU05/bayhack-orbi/archive/refs/heads/main.zip)，**全部解压**后在含有 `start.py` 的目录打开终端。GitHub 文件预览和 Raw 页面不是游戏。已有克隆可先在干净的 `main` 上运行 `git pull --ff-only`。
+
+**使用 MOSS 语音（推荐）**：Python 3.11 或 3.12。首次安装依赖：
+
+```sh
+python -m pip install -r backend/requirements.txt
+```
+
+在项目根目录复制 `.env.example` 为 `.env`（已有配置不要覆盖），填写自己的 `MOSS_API_KEY` 或 `MOSS_API_KEYS`，也可只用环境变量。不要把密钥放进页面或提交到 Git。再运行：
+
+```sh
+python start.py
+```
+
+浏览器会自动打开 [本机游戏](http://127.0.0.1:8000/)。如果端口被占用，运行 `python start.py --port 8001`。终端保持开启，按 Ctrl+C 停止服务。也可以运行 `python start.py --no-browser` 后手动打开终端显示的网址。
+
+- 首页不会主动录音。默认勾选「开始时启用 MOSS 语音」，点击「开始体验」或「继续旅程」并允许麦克风，Orbi 会通过本机后端用 MOSS 打招呼。取消勾选可安静体验；通话中可关麦、开麦或挂断。记忆和档案的授权独立于语音。
+- 缺少密钥、网络或麦克风权限不阻塞游戏。只想本地玩，用 Chrome / Edge 直接双击 **`index.html`** 即可。只有这一个游戏入口；视频、标题、按钮、Three.js 和本地练习已内嵌。文件模式不会自动连接后端。
+- 确认两台电脑的版本：在解压目录运行 `python tools/verify.py`。它会核对源码、资源、后端和入口。个人密钥、SQLite、浏览器内的本地进度和授权不随代码发布。
 
 ![第N种可能：右下角开始体验](qa/title/shots/welcome-1080.png)
 
@@ -17,18 +37,6 @@
 | --- | --- |
 | ![录用邮件](qa/shots/art/internship/05-offer.png) | ![接收交办](qa/shots/art/internship/09-mentor.png) |
 | ![对照两份原文](qa/shots/art/day/04-compare.png) | ![复盘](qa/shots/art/day/10-reflection.png) |
-
-## 可选的队友语音服务
-
-后端工程位于独立目录 [backend/](backend/)，技能目录位于 [socratic-career-midwife/](socratic-career-midwife/)：
-
-```bash
-cp .env.example .env   # 在仓库根目录填入 MOSS_API_KEY
-pip install -r backend/requirements.txt
-python3 backend/server.py
-```
-
-浏览器打开 `http://127.0.0.1:8000`，进入湾畔后按 **C** 打开 Orbi 对话框，点「语音与服务」，确认地址后点「连接服务」。只有决定使用语音时才点「开始语音对话」。连接、开启语音、允许保存对话与授权使用练习记录是不同的操作。本版只用本机模拟服务验证交接，真实服务与音频未联调。
 
 ## 先走一圈
 
@@ -51,4 +59,4 @@ python3 backend/server.py
 - [首页与实习实测](qa/title/RESULTS.md) · [复现命令](qa/ACCEPTANCE.md) · [文件校验](SHA256SUMS)
 - [场景与动画](docs/06_WORLD.md) · [事件与兼容性](docs/04_HANDOFF.md) · [情景包](docs/05_CONTENT.md) · [可选镜头接口](art/orbi/cinema/README.md)
 - 本版不覆盖原版静态 GLB、旧演示录像及 QA 原图。它们只用于对照，不作为新版场景输入。真实角色仍来自旧版资产。Three.js 和本地导出器的许可见 [THREE-LICENSE.txt](vendor/THREE-LICENSE.txt)。
-- 在此目录运行 `node tools/orbi.cjs`、`python tools/cinema.py`、`python tools/standalone.py PLAY.html`。修改源文件再构建，不要直接编辑生成的 PLAY.html。
+- 在此目录运行 `node tools/orbi.cjs`、`python tools/cinema.py`、`python tools/standalone.py`。页面结构在 `src/index.template`，修改源文件再构建，不要直接编辑生成的 `index.html`。

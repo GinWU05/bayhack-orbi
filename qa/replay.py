@@ -6,7 +6,7 @@ BASE=ROOT/'.qa-local/replay'
 def stage(compare):
     base=BASE/'isolated'
     base.mkdir(parents=True,exist_ok=True)
-    path=base/'PLAY.html'
+    path=base/'index.html'
     cmd=[sys.executable,'-B','tools/standalone.py',str(path)]
     check=subprocess.run(cmd,capture_output=True)
     print('build',cmd,'exit',check.returncode,check.stdout.decode('utf8','replace'),check.stderr.decode('utf8','replace'))
@@ -14,7 +14,7 @@ def stage(compare):
     readback(path)
     assert list(base.iterdir())==[path]
     if compare:
-        assert path.read_bytes()==(ROOT/'PLAY.html').read_bytes(),'Non-reproducible build or stale PLAY.html'
+        assert path.read_bytes()==(ROOT/'index.html').read_bytes(),'Non-reproducible build or stale index.html'
     return path
 
 def check(p,path,restore):
@@ -104,7 +104,7 @@ def check(p,path,restore):
     for k in ('programs','geometry','textures'):
         assert len({x[k] for x in metrics[1:]})==1,(k,metrics)
     assert not errors,errors
-    assert len(urls)==1 and urls[0].endswith('/PLAY.html'),urls
+    assert len(urls)==1 and urls[0].endswith('/index.html'),urls
     # Inspect the first live camera after the interrupted and uninterrupted paths.
     p.add_style_tag(content='body > :not(#stage):not(script){visibility:hidden!important}')
     p.emulate_media(reduced_motion='reduce')

@@ -3,7 +3,7 @@ from desktop import *
 
 def test(p,base,w,src):
  dest=Path('.qa-local/nav' if src else 'qa/shots/nav-'+str(w))
- p.goto(base+('index.html' if src else 'PLAY.html'))
+ p.goto(base+'index.html')
  start(p,False)
  def check(test):
   assert p.evaluate(test),(test,p.evaluate("({area:walker.area,pose:walker.pose,toast:document.querySelector('#toast').textContent})"))

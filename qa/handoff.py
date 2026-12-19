@@ -118,7 +118,7 @@ def test(p,base,entry):
 
 if __name__=='__main__':
     args=argparse.ArgumentParser()
-    args.add_argument('--entry',choices=('index.html','PLAY.html'),default='PLAY.html')
+    args.add_argument('--entry',choices=('index.html',),default='index.html')
     opts=args.parse_args()
     with desktop(size=(1024,810)) as (p,base):
         errors=[]

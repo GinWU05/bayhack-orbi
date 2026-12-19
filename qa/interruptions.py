@@ -4,7 +4,7 @@ from desktop import desktop,act,snap,save,device,ROOT
 from route import selection
 ap=argparse.ArgumentParser()
 ap.add_argument('name')
-ap.add_argument('--entry',default='PLAY.html',choices=('PLAY.html','index.html'))
+ap.add_argument('--entry',default='index.html',choices=('index.html',))
 ap.add_argument('--probe',action='store_true')
 opts=ap.parse_args()
 out=ROOT/'.qa-local/rounds'/opts.name

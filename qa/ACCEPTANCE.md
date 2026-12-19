@@ -1,5 +1,11 @@
 # 《第N种可能》电脑端验收
 
+## 单入口与后端
+
+先 `python tools/verify.py` 核对原始下载，再安装 `backend/requirements.txt` 和 Python Playwright。使用本机 Chrome 或 Edge。
+`python -B qa/launch.py chrome` 或 `python -B qa/launch.py msedge` 在临时副本中实际启动 Python 服务，使用本地模拟 WebSocket 与浏览器测试麦克风。验证缺密钥、关闭语音、权限拒绝、取消等待、接通、问候、音频上行、关麦和挂断。无需真实密钥；真实 MOSS 音色和网络质量需另测。
+只有 `index.html` 用于发布；源模板 `src/index.template` 由 `tools/standalone.py` 打包，验收服务的 `/source-preview` 只用于拆分源脚本的时序测试。
+
 ## 待机首页专项
 
 在项目目录用 PowerShell 运行。当前 V01 已提供，V02–V05 未提供；正式剧情空槽不得探测。首屏使用真实影片，不以视频代替游戏内的三维场景。
@@ -7,7 +13,7 @@
 ```powershell
 $env:ORBI_TITLE_QA='1'
 python -B tools/cinema.py --no-inspect
-python -B tools/standalone.py PLAY.html
+python -B tools/standalone.py
 python -B qa/title.py chrome
 python -B qa/title.py msedge
 python -B qa/title.py source
@@ -15,7 +21,7 @@ python -B qa/startup.py welcome
 python -B qa/loading.py
 python -B qa/replay.py
 python -B qa/film_test.py fallback
-python -B qa/shift.py tryTitleDay --entry PLAY.html
+python -B qa/shift.py tryTitleDay --entry index.html
 python -B qa/offer.py tryTitleOffer --standalone --first person
 python -B qa/interruptions.py tryTitleInterruptions
 ```
@@ -26,7 +32,7 @@ python -B qa/interruptions.py tryTitleInterruptions
 
 ## 入口与复现
 
-运行时不需要 Node、Python、账号或服务器。在启用 WebGL 的电脑上双击根目录的 **PLAY.html**。也可打开 index.html 保留同目录资源运行。断网检查浏览器控制台、资源请求与导出文件。若现场用本机服务，只在项目目录运行 `python -m http.server 5173 --bind 127.0.0.1`，浏览器访问 http://127.0.0.1:5173/index.html 。
+运行时不需要 Node、Python、账号或服务器。在启用 WebGL 的电脑上双击根目录的 **index.html**。语音联调改用 python start.py。断网检查浏览器控制台、资源请求与导出文件。若现场用本机服务，只在项目目录运行 `python -m http.server 5173 --bind 127.0.0.1`，浏览器访问 http://127.0.0.1:5173/index.html 。
 
 修改后从项目根目录执行以下命令。推荐 Node 22+ 和 Python 3.10+，实机脚本另需 Python Playwright 和本机 Chrome。只有合成解码测试和可选录制需要 FFmpeg/ffprobe；首页播放与 42 秒程序版不需要。单文件只能从源码重建。更新默认包前须确认资料可以公开；演示和回归统一用虚构 LD-01。
 
@@ -38,7 +44,7 @@ node qa/persistence.cjs
 node qa/rig.cjs
 node tools/orbi.cjs
 python tools/cinema.py --no-inspect
-python tools/standalone.py PLAY.html
+python tools/standalone.py
 python qa/stage.py play
 python qa/world.py 1440 src
 python qa/route.py 1440 1280 1920
@@ -68,13 +74,13 @@ python -B -u qa/suite.py recheck gallery journey package core desktop
 python -B -u qa/suite.py timing artperf playback performance --timing-name final
 ```
 
-- `gallery` 从 index.html 生成 26 个无界面机位和绘制量分布，从 PLAY.html 采集序章。原始美术参考图与私有对照册不在仓库内。
+- `gallery` 从 index.html 生成 26 个无界面机位和绘制量分布，从 index.html 采集序章。原始美术参考图与私有对照册不在仓库内。
 - 异常路径：`python qa/interruptions.py verified` 覆盖长按确认、刚接受 Offer 就聊天、取消并回看、修改未交期间对照上一稿与 TXT；`python qa/continuity.py verified` 在日程页、半程、抵达后检查续玩与唯一报到。栈桥收步转向后刷新比对 x/z/yaw/pitch；在仅拖动视角、不放开鼠标时检查存档，另查松键滑停与转身后立刻刷新。用 `python qa/window_fit.py verified` 检查 8 组电脑窗口的 80 个界面状态、主要控件中心、双件对照操作区、聊天遮挡及三维手机屏幕边界。`python qa/targets.py verified` 用真实指针逐个从案头 5 件物品移过桌面空隙，点击浮签（3 种窗口）。`python qa/edges.py verified` 测双击开始、Esc 单层返回、补件顺序、拒绝写入存储和两种 TXT 的内容。
-- `journey` 包含真实点选、先听与先看、首日交办到回家、1024×810 窄窗口、续玩、五次完整进出、无加载层首屏与提前操作、本地服务模拟。单独复查：`python qa/offer.py internship --standalone --first person`、`python qa/shift.py day --entry PLAY.html`、`python qa/journey_test.py session doors`。`qa/arrival.py` 还在 960×640 至 1920×1080 实测欢迎文字与箭头的鼠标命中。`python qa/desktop_scale.py scaling` 按 125%、150%、200% 像素比以及 2560×1080 超宽电脑窗口采样，检查机身避让图层、绘制缓冲上限、缩放前后的射线命中。这是浏览器桌面参数仿真，非多台电脑的测试。
-- `package` 先用 `node qa/persistence.cjs` 模拟存档写入失败、恢复、撤回、另一页停止保存和 v1 兼容，再用 `qa/startup.py ready --driver` 定位首屏、长任务与 WebGL 首次编译（带诊断，不用来报 FPS），再用 `qa/record.py --clock-only` 验证模拟时钟下也会等到第一帧而非假设固定时延。接着运行 `qa/arrival.py checked --entry PLAY.html`、`qa/replay.py`。独立复建文件必须逐字节等于交付的 PLAY.html；在空文件夹离线打开，测试五轮入场/跳过、不重复接管、上下文丢失与恢复。恢复前后比较房檐投影内外各一块真实画布像素，不单看“渲染恢复”事件。若设备未提供 WEBGL_lose_context，请将恢复一项记为未测，使用 `--skip-restore` 另测正常回看。另有同帧可见性检查和两条原演示操作序列（仅输入，不录制）。
+- `journey` 包含真实点选、先听与先看、首日交办到回家、1024×810 窄窗口、续玩、五次完整进出、无加载层首屏与提前操作、本地服务模拟。单独复查：`python qa/offer.py internship --standalone --first person`、`python qa/shift.py day --entry index.html`、`python qa/journey_test.py session doors`。`qa/arrival.py` 还在 960×640 至 1920×1080 实测欢迎文字与箭头的鼠标命中。`python qa/desktop_scale.py scaling` 按 125%、150%、200% 像素比以及 2560×1080 超宽电脑窗口采样，检查机身避让图层、绘制缓冲上限、缩放前后的射线命中。这是浏览器桌面参数仿真，非多台电脑的测试。
+- `package` 先用 `node qa/persistence.cjs` 模拟存档写入失败、恢复、撤回、另一页停止保存和 v1 兼容，再用 `qa/startup.py ready --driver` 定位首屏、长任务与 WebGL 首次编译（带诊断，不用来报 FPS），再用 `qa/record.py --clock-only` 验证模拟时钟下也会等到第一帧而非假设固定时延。接着运行 `qa/arrival.py checked --entry index.html`、`qa/replay.py`。独立复建文件必须逐字节等于交付的 index.html；在空文件夹离线打开，测试五轮入场/跳过、不重复接管、上下文丢失与恢复。恢复前后比较房檐投影内外各一块真实画布像素，不单看“渲染恢复”事件。若设备未提供 WEBGL_lose_context，请将恢复一项记为未测，使用 `--skip-restore` 另测正常回看。另有同帧可见性检查和两条原演示操作序列（仅输入，不录制）。
 - `python qa/visibility.py bundle` 在 3 种桌面尺寸、46 个机位/尺寸组合里，对同一帧分别绘制裁剪、全部树叶与栈桥索引、恢复裁剪三次。比较 GPU 读回的颜色：任意像素 RGB 分量相差超过 2/255 就失败；同时检查临时索引不带进阴影或导出通道。
-- `playback` 先执行 `fallback`，用真实时钟在 PLAY.html 完整跑约 42 秒，仅剧情缺片。然后 `decoder` 只做本机解码回归；没有 FFmpeg 时可用 `fallback` 代替 `playback` 单测无片。`qa/opening.py` 可手动指定剧情秒数，不拿暂停截图当帧率。`decoder` 对应 `python qa/film_test.py fixtures short backup charts`，需要 FFmpeg、ffprobe；只在忽略目录里制作视频测试图卡，不是故事镜头。未提供正式片时不要改空清单或把图卡放进 art。
-- `artperf` 分别运行 `qa/artcheck.py native --performance 2`、`qa/artcheck.py bundle --entry PLAY.html --performance 2`。采用与本轮基准一致的 1080p、DPR 1、键盘 1 → 3 → 4 → 2，两轮不截屏。分别记录浏览器 rAF、主场景渲染间隔、CPU 提交、调用、三角形和纹理数。`qa/budget.py` 统计单一机位，计入实例数量与索引裁剪。`qa/cost.py` 和 `qa/warm.py` 仅用于定位成本。
+- `playback` 先执行 `fallback`，用真实时钟在 index.html 完整跑约 42 秒，仅剧情缺片。然后 `decoder` 只做本机解码回归；没有 FFmpeg 时可用 `fallback` 代替 `playback` 单测无片。`qa/opening.py` 可手动指定剧情秒数，不拿暂停截图当帧率。`decoder` 对应 `python qa/film_test.py fixtures short backup charts`，需要 FFmpeg、ffprobe；只在忽略目录里制作视频测试图卡，不是故事镜头。未提供正式片时不要改空清单或把图卡放进 art。
+- `artperf` 分别运行 `qa/artcheck.py native --performance 2`、`qa/artcheck.py bundle --entry index.html --performance 2`。采用与本轮基准一致的 1080p、DPR 1、键盘 1 → 3 → 4 → 2，两轮不截屏。分别记录浏览器 rAF、主场景渲染间隔、CPU 提交、调用、三角形和纹理数。`qa/budget.py` 统计单一机位，计入实例数量与索引裁剪。`qa/cost.py` 和 `qa/warm.py` 仅用于定位成本。
 - 若浏览器不是 chrome 通道或电脑没有硬件加速，另存结果并单列设备。检查任务完成、实际次数和长帧，不能仅看退出码。单文件与源码版的展示图、QA 脚本与证据文件不依赖后端。
 
 ## 首局人工复查
@@ -94,7 +100,7 @@ python -B -u qa/suite.py timing artperf playback performance --timing-name final
 | 回家 | 18:00 复盘后可向 Orbi 反馈，不自动评分。核对两处挂钟、街区光照和手机时间。点手记看最近已交版本与待补项，合上可回看早上的邮件；重载不得重复发入座或交件事件。 |
 | 换包 | 在家中载入 content/template.json，实物文字和正文均更新。取消、无效结构、越界 quote 不更改现有内容。长文可定位，HTML 仅显示为文本。刷新恢复示例。 |
 | 附件 | 仅使用自制测试 PNG、JPEG、PDF；可关闭返回，PDF 只测容器与返回，不保证每种浏览器解码。错误类型拒绝，内容不充作证据原文。 |
-| 模型 | qa/check.cjs 检查静态模型锚点；qa/models.py 从运行中的 PLAY.html 导出副本至 .qa-local/export-check/，检查原点、内嵌图和节点，不改 art/ 原件。 |
+| 模型 | qa/check.cjs 检查静态模型锚点；qa/models.py 从运行中的 index.html 导出副本至 .qa-local/export-check/，检查原点、内嵌图和节点，不改 art/ 原件。 |
 
 ## 采集口径
 

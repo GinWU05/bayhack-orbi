@@ -41,10 +41,10 @@ def scene(p,base,width,play=True):
  if play:
   clean=ROOT/'.qa-local'/'single'
   clean.mkdir(exist_ok=True,parents=True)
-  shutil.copyfile(ROOT/'PLAY.html',clean/'PLAY.html')
-  assert (clean/'PLAY.html').read_bytes()==(ROOT/'PLAY.html').read_bytes()
-  assert list(clean.iterdir())==[clean/'PLAY.html']
-  p.goto((clean/'PLAY.html').as_uri())
+  shutil.copyfile(ROOT/'index.html',clean/'index.html')
+  assert (clean/'index.html').read_bytes()==(ROOT/'index.html').read_bytes()
+  assert list(clean.iterdir())==[clean/'index.html']
+  p.goto((clean/'index.html').as_uri())
  else:p.goto(base+'index.html')
  start(p)
  print(device(p))

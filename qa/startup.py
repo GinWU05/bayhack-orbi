@@ -4,7 +4,7 @@ from desktop import desktop,save,device
 ap=argparse.ArgumentParser()
 ap.add_argument('name')
 ap.add_argument('--driver',action='store_true')
-ap.add_argument('--entry',default='PLAY.html',choices=('PLAY.html','index.html'))
+ap.add_argument('--entry',default='index.html',choices=('index.html',))
 opt=ap.parse_args()
 with desktop(size=(1440,900)) as (p,base):
     p.add_init_script("""(()=>{

@@ -16,7 +16,7 @@ def read_glb(path):
  assert a.get('matrix',[0]*16)[12:15]==[0,0,0]
  return data
 with desktop() as (p,base):
- p.goto(base+'PLAY.html')
+ p.goto(base+'index.html')
  p.wait_for_function('window.exportLegalModel && window.studio')
  files=Path('.qa-local/export-check')
  files.mkdir(parents=True,exist_ok=True)

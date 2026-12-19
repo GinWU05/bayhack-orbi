@@ -2,7 +2,7 @@
 from desktop import *
 dest='qa/shots/character'
 with desktop() as (p,base):
- p.goto(base+('PLAY.html' if 'play' in sys.argv else 'index.html'));start(p)
+ p.goto(base+'index.html');start(p)
  p.set_default_timeout(15000)
  def frame(a,t=950):
   snap(p,dest,a,t)

@@ -499,3 +499,19 @@ body[data-diary=ready] #cover h1 svg{display:none}
  #conversation,#conversation.wide{padding:18px 21px;max-width:62vw}
  #conversation .agentTitle .vstatus em{max-width:14vw}
 }
+
+/* Keep the voice indicator visible outside the conversation, including the prologue. */
+#voiceChoice,#voiceDock{
+ position:fixed;z-index:23;right:2.65vw;display:flex;align-items:center;gap:9px;
+ padding:7px 13px;border:1px solid #fffbda80;border-radius:28px;color:#fff9e6;
+ background:#052955ec;box-shadow:0 3px 9px #01234135;font-size:14px;line-height:1.45
+}
+#voiceChoice{top:calc(4.8vh + clamp(42px,6.3vh,90px));cursor:pointer}
+#voiceChoice input{width:16px;height:16px;accent-color:#ffb824;cursor:pointer;margin:0}
+#voiceChoice:focus-within,#voiceDock button:focus-visible{outline:3px solid #ffc54a;outline-offset:3px}
+#voiceDock{top:2.5vh;right:50%;transform:translateX(50%);padding:5px 6px 5px 13px}
+#voiceDock button{background:#fff4d6;border-radius:20px;color:#123754;font-weight:600;padding:4px 11px}
+#voiceDock #liveEnd{background:#b43326;color:white}
+#voiceDock #liveStatus{white-space:nowrap}
+body:not([data-phase=launch]) #voiceChoice,body.showingFilm #voiceChoice,body.unavailable #voiceChoice,
+body.chatting #voiceDock,body:has(#launch[hidden]) #voiceChoice{display:none}

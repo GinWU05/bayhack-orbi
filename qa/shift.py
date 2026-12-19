@@ -175,7 +175,7 @@ def exercise(p,base,entry,out,walk_back):
 if __name__=='__main__':
     ap=argparse.ArgumentParser()
     ap.add_argument('label')
-    ap.add_argument('--entry',default='index.html',choices=('index.html','PLAY.html'))
+    ap.add_argument('--entry',default='index.html',choices=('index.html',))
     ap.add_argument('--width',type=int,default=1440)
     ap.add_argument('--height',type=int,default=900)
     ap.add_argument('--auto-return',action='store_true')

@@ -3,7 +3,7 @@ from route import *
 from playwright.sync_api import expect
 def run(p,base):
  p.set_default_timeout(14500)
- p.goto(base+'PLAY.html');start(p)
+ p.goto(base+'index.html');start(p)
  wait=p.wait_for_timeout
  def go(name):act(p,name)
  def key(k):p.keyboard.press(k)

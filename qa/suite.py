@@ -10,7 +10,7 @@ groups={
  'desktop':{k+str(w):py(k,w) for w,h in W for k in ('world','stroll','gestures','navigation')},
  'journey':{
     'internship':py('offer','internship','--standalone','--first','person'),
-    'day':py('shift','day','--entry','PLAY.html'),
+    'day':py('shift','day','--entry','index.html'),
     'narrow-mail':py('offer','tryMailFinal','--first','material','--width',1024,'--height',810,'--standalone'),
     'narrow-day':py('shift','tryDayFinal','--width',1024,'--height',810,'--auto-return'),
     'resume':py('journey_test','session'),'doors':py('journey_test','doors'),
@@ -22,9 +22,9 @@ groups={
     'stills':py('artcheck','final','--width',1672),
     'budget':py('budget','final'),
     'opening':py('opening','opening',1.2,7,9,10.6,12.8,15.7,17.1,18.1,22.7,25.75,27.5,
-                  29.55,31,34,36.8,38.14,39.2,41,'--width',1280,'--entry','PLAY.html')},
+                  29.55,31,34,36.8,38.14,39.2,41,'--width',1280,'--entry','index.html')},
  'package':{'persistence':['node','qa/persistence.cjs'],'cold':py('startup','ready','--driver'),'clock':py('record','--clock-only'),
-            'arrival':py('arrival','checked','--entry','PLAY.html'),
+            'arrival':py('arrival','checked','--entry','index.html'),
             'replay':py('replay'),
             'visibility':py('visibility','bundle'),
             'greet-input':py('record','--verify-only'),
@@ -32,7 +32,7 @@ groups={
  'playback':{'fallback':py('film_test','fallback'),
              'decoder':py('film_test','fixtures','short','backup','charts')},
  'artperf':{'source-1080':py('artcheck','native','--performance',2),
-            'standalone-1080':py('artcheck','bundle','--entry','PLAY.html','--performance',2)},
+            'standalone-1080':py('artcheck','bundle','--entry','index.html','--performance',2)},
  'performance':{k+str(w):py(k,'audit',*([w] if k=='walkperf' else ['chrome',w,h]))
     for w,h in W for k in ('walkperf','perf')},
 }
@@ -70,7 +70,7 @@ if __name__=='__main__':
   isolate='0' if any(test in groups[g] for g in ('journey','gallery','playback','package','artperf')) else '1'
   env['ORBI_QA_ISOLATE']=isolate
   print(test,' '.join(cmd),flush=True)
-  entry_sha=hashlib.sha256((ROOT/'PLAY.html').read_bytes()).hexdigest()
+  entry_sha=hashlib.sha256((ROOT/'index.html').read_bytes()).hexdigest()
   sample=load_sample()
   started=time.monotonic()
   try:
@@ -86,8 +86,8 @@ if __name__=='__main__':
   if sample and last:
    idle,kernel,user=[b-a for a,b in zip(sample,last)]
    if kernel+user:info['wholeHostCPUPercent']=round(100*(1-idle/(kernel+user)),2)
-  if entry_sha!=hashlib.sha256((ROOT/'PLAY.html').read_bytes()).hexdigest():
-   rc=125;info['exit']=rc;info['stderr']+='\nPLAY.html changed during this test'
+  if entry_sha!=hashlib.sha256((ROOT/'index.html').read_bytes()).hexdigest():
+   rc=125;info['exit']=rc;info['stderr']+='\nindex.html changed during this test'
   row=json.dumps(info,ensure_ascii=False).encode('utf8')+b'\n'
   with logfile.open('ab') as f:f.write(row)
   data=logfile.read_bytes()

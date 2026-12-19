@@ -8,7 +8,7 @@ def report(series):
              median=round(statistics.median(a),3),p95=p(.95),p99=p(.99),maximum=p(1),over25=sum(v>25 for v in a),over33=sum(v>33.4 for v in a),over50=sum(v>50 for v in a))
 def run(p,base,width,label):
  t=time.perf_counter()
- p.goto(base+'PLAY.html')
+ p.goto(base+'index.html')
  p.wait_for_function("window.studio && studio.renderer.info.render.calls>0")
  cold=(time.perf_counter()-t)*1000
  data={'device':device(p),'method':'file offline. rAF timestamps, main scene draw starts (no compositing passes) and Orbi command-to-next-draw; no screenshots, DPR=1. renderer info does not include driver buffers. Heap as exposed by performance.memory. Long frames >33.4 ms, over-budget >25.','entryMs':round(cold,1),'street':stats(p)}

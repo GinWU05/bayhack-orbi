@@ -373,6 +373,7 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
 
  const voice = window.createMossVoiceClient({
   onStateChange: snap => {
+   window.entryVoice.update(snap);
    syncVoiceControls(snap);
    if (snap.callActive && snap.bridgeReady) liveMenu();
    else if (!snap.callActive && !panel.hidden && profileView.hidden) idleMenu();
@@ -380,7 +381,10 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
   onUserTranscript: upsertUserBubble,
   onAssistantTranscript: upsertAssistantBubble,
   onSystemNote: systemNote,
-  onAlert: showAlert,
+  onAlert: info => {
+   window.entryVoice.failed(info.message);
+   showAlert(info.message, info);
+  },
   onClearAlert: clearAlert,
   onVoiceChanged: voiceId => {
    if (voiceSelect && voiceId) voiceSelect.value = voiceId;
@@ -390,7 +394,9 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
     greetTriggered = true;
     orbi.react(true);
     const uname = snapshot?.user?.display_name || '';
-    const modeHint = mode === 'post_game'
+    const modeHint = introCall
+     ? '你是游戏中的 Orbi。用一句简短轻松的中文欢迎玩家来到湾畔，提醒可以直接和你说话。不要追问个人信息。'
+     : mode === 'post_game'
      ? '用户刚完成职业试玩并进入下班复盘，请结合上下文里的最近游戏行为，温暖开启复盘对话（2-4句，只问1个问题）。'
      : mode === 'pre_game'
       ? '用户在家收到律所实习邮件，请结合已知画像温暖引导他怎么开始试玩（2-4句，只问1个问题）。'
@@ -433,13 +439,22 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
   }
  }
 
- // File copies also work without a server. Only an explicit connect action
- // activates the upstream companion; the title, mailbox and case never do.
+ // A hosted launch uses the same client, meters and call controls as the chat.
+ // No profile, draft or gameplay context is attached to an opening call.
+ let introCall = false;
+ window.entryVoice.bind(voice, async probe => {
+  if (voice.active || voice.closing) return;
+  introCall = true;
+  greetTriggered = false;
+  $('voiceBar').hidden = false;
+  const started = await voice.start({mode:'pre_game'});
+  if (started && !bootstrapped && !connect.disabled) connectBackend(probe);
+ });
  const profile={name:'',stage:'',aim:''};
  const connect=$('connectAgent');
  const ready=()=>bootstrapped&&navigator.onLine!==false;
  let pendingConsent=false,shareGame=false;
- const mayShare=()=>ready()&&!pendingConsent&&shareGame&&snapshot?.user?.consent?.game===true&&window.LESSON===window.BUNDLED_LESSON;
+ const mayShare=()=>ready()&&!pendingConsent&&shareGame&&snapshot?.user?.consent?.game===true&&!!window.LESSON&&window.LESSON===window.BUNDLED_LESSON;
  function localState(){
   if(voice.active)return;
   $('voiceBar').hidden=true;
@@ -486,14 +501,15 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
   if(voice.active)voice.stop({sendClose:true});
   showChatView();localState();idleMenu()
  }
- connect.onclick=async()=>{
-  if(bootstrapped){disconnect();return}
+ connect.onclick=()=>bootstrapped?disconnect():connectBackend();
+ async function connectBackend(checked){
+  if(bootstrapped || connect.disabled)return;
   if(navigator.onLine===false){localState();backendHint.textContent='当前离线，可以继续在本机完成练习。';return}
   const id=++linking;
   connect.disabled=true;apiBaseInput.disabled=true;
   backendHint.textContent='正在检查 '+voice.getApiBase()+' …';
   try{
-   const probe=await refreshBackendHealth();
+   const probe=checked||await refreshBackendHealth();
    if(!probe?.ok||id!==linking)return;
    const hello=await bootstrapAgent(id);
    if(id!==linking)return;
@@ -505,7 +521,7 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
    $('profileLabel').textContent='我的档案';
    connect.textContent='断开服务';
    if(llmConfigured)box.placeholder='直接打字和 Orbi 聊…';
-   mode='free';idleMenu()
+   mode='free';if (voice.ready) liveMenu();else idleMenu()
   }catch{
    localState();backendHint.textContent='没有连接成功，可检查服务地址。'
   }finally{
@@ -608,6 +624,7 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
    settingsBox.hidden=false;cfgBtn.setAttribute('aria-expanded','true');localState();return
   }
   showChatView();
+  introCall = false;
   greetTriggered = false;
   if (mode === 'first') mode = 'free';
   const sceneText = mayShare()?context().greet:'';
@@ -1314,6 +1331,7 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
    return;
   }
   open();
+  if (voice.active) { if (voice.ready) liveMenu(); return; }
   if (mode === 'first') {
    greeting();
   } else {
@@ -1434,7 +1452,7 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
   }
  }, true);
 
- // Merely opening the game must not probe an API or initialize remote memory.
+ // No service requests at rest. Only Start / Resume or a manual connection initiates one.
  localState();
  window.addEventListener('offline',()=>{if(bootstrapped||connect.disabled)disconnect()});
 

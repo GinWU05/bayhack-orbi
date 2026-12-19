@@ -1,6 +1,8 @@
 # 第N种可能 · 待机首页实测
 
-[双击运行](../../PLAY.html)　·　[项目说明](../../README.md)　·　[复测步骤](../ACCEPTANCE.md)
+> 下文是原版首页的历史测量，入口名称已统一；当时的哈希不是当前版本校验值。当前发布请执行 `python tools/verify.py`。
+
+[双击运行](../../index.html)　·　[项目说明](../../README.md)　·　[复测步骤](../ACCEPTANCE.md)
 
 ![第N种可能，1080p 实机待机画面](shots/welcome-1080.png)
 
@@ -23,7 +25,7 @@ Windows，Intel Arc / ANGLE D3D11，Chrome 与 Edge 159，浏览器独立测试�
 | 电池 · 首次启动 | 首次内容绘制 1532 ms。同一台机器上将场景分批让出改为后台优先级，首次 playing 由 5264 ms 提前到 2278 ms。同期三维初始化仍有竞争，稳定段前累计 26 帧丢弃；不把稳定段零丢帧当成从启动起零丢帧。 |
 | 冷启动 | 本机服务器暂扣 Three.js，主页先播、按钮可点、无加载层。依次键盘改选自由探索、选岗、开始，放行后仅最后一次生效。MP4 分段请求仅 V01。 |
 | Edge | 系统减少动态时首帧静止，可主动恢复播放；按 Enter 启动，Esc 进入街区，回首页后可直接探索。 |
-| 独立重建 | 空目录仅 PLAY.html，内容与交付版一致。重复进入 5 次，保留一套相机与场景，每次接管后只有一个 Orbi、零个视频元素。12.8 秒暂停态丢失并恢复 WebGL，阴影采样一致。 |
+| 独立重建 | 空目录仅 index.html，内容与交付版一致。重复进入 5 次，保留一套相机与场景，每次接管后只有一个 Orbi、零个视频元素。12.8 秒暂停态丢失并恢复 WebGL，阴影采样一致。 |
 | 电池 · 1080p 程序序章 | 1920×1080，自然播放 41.9666 秒，27.97 FPS，间隔中位数 35.7 ms、P95 36.6 ms、最长 55.3 ms。等待帧 0、动态链接着色程序 0、接管 1 次。这组是实时程序演出，不是原片帧率，未达到 60 FPS。 |
 
 ## 交接验证
@@ -37,7 +39,7 @@ Windows，Intel Arc / ANGLE D3D11，Chrome 与 Edge 159，浏览器独立测试�
 
 | 项目内相对路径 | 字节 | SHA-256 |
 | --- | ---: | --- |
-| [PLAY.html](../../PLAY.html) | 39117941 | `2e31076eaeaf8f30f56ffa1131c09ba65547be30838a28d09e8bab7593e63f44` |
+| [index.html](../../index.html) | 39117941 | `2e31076eaeaf8f30f56ffa1131c09ba65547be30838a28d09e8bab7593e63f44` |
 | [art/orbi/cinema/V01.mp4](../../art/orbi/cinema/V01.mp4) | 24760858 | `7ed9f7d91c2abb469d2f83f998f41f5b39ed0029bf6c10b222709fa5f91f4050` |
 | [art/orbi/cinema/V01-cover.jpg](../../art/orbi/cinema/V01-cover.jpg) | 235964 | `958c33e2b79748e8d038800b12bbcfd4cd73ceb65dca357d3c7c5c73d4b7dbfc` |
 | [art/orbi/title/wordmark.png](../../art/orbi/title/wordmark.png) | 1612364 | `7564ca96247ddd3c0e9582f23ad170de9cf3c53f2bc562213ced6c45b35163e7` |

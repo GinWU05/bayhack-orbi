@@ -74,7 +74,7 @@ CHECK="""pose=>{
 if __name__=='__main__':
  ap=argparse.ArgumentParser()
  ap.add_argument('label')
- ap.add_argument('--entry',choices=('index.html','PLAY.html'),default='PLAY.html')
+ ap.add_argument('--entry',choices=('index.html',),default='index.html')
  args=ap.parse_args()
  assert args.label.isalnum()
  errors=[]

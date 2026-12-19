@@ -3,7 +3,7 @@ from desktop import desktop,save,act,ROOT,snap
 import argparse
 ap=argparse.ArgumentParser()
 ap.add_argument('name')
-ap.add_argument('--entry',default='PLAY.html',choices=('index.html','PLAY.html'))
+ap.add_argument('--entry',default='index.html',choices=('index.html',))
 ap.add_argument('--probe',action='store_true')
 opts=ap.parse_args()
 result={'entry':opts.entry,'cases':[],'issues':[]}

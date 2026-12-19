@@ -366,6 +366,7 @@ function buildCinema(){
 }
 $('returnBay').onclick=()=>{
  if(phase!=='roam'||agent.open)return;
+ window.entryVoice.cancel();
  hush();journey.mark();journey.stash();walker.leave();futurePort.cancel();
  state('launch');orbi.expression();orbi.wear('');cinema.menu()
 };

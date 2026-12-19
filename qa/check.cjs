@@ -6,7 +6,7 @@ for(let p of ['content/example.json','content/template.json']){
  if(p.includes('example'))assert.deepStrictEqual(q,LESSON);
  const bad=structuredClone(q);bad.evidence[0].quote=999;assert.throws(()=>validateCase(bad))
 }
-const tags=fs.readFileSync('index.html','utf8').matchAll(/(?:src|href)="([^"]+)"/g);
+const tags=fs.readFileSync('src/index.template','utf8').matchAll(/(?:src|href)="([^"]+)"/g);
 for(const [,f] of tags)assert(fs.existsSync(f),f);
 for(let p of ['art/dawn.glb','art/meeting.glb']){
  const b=fs.readFileSync(p);assert.equal(b.toString('utf8',0,4),'glTF');assert.equal(b.readUInt32LE(4),2);

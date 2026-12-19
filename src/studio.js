@@ -11,7 +11,21 @@ const pause=initial?()=>window.scheduler?.postTask?.(()=>{},{priority:'backgroun
  new Promise(resolve=>setTimeout(resolve,0)):null;
 const T=THREE,D=LESSON, PI=Math.PI;
 let seed=1718; const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
-const scene=new T.Scene(),renderer=new T.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance',preserveDrawingBuffer:false});
+// Some integrated GPUs only allow a default, non-MSAA context. Reuse the
+// successful canvas instead of allocating a second context for the same scene.
+function createRenderer(){
+ const canvas=document.createElement('canvas');
+ for(const type of ['webgl2','webgl','experimental-webgl']){
+  for(const antialias of [true,false]){
+   const options={alpha:true,stencil:true,antialias,powerPreference:antialias?'high-performance':'default'};
+   let context;
+   try{context=canvas.getContext(type,options)}catch{continue}
+   if(context)return new T.WebGLRenderer({canvas,context,...options})
+  }
+ }
+ throw new Error('WebGL unavailable')
+}
+const scene=new T.Scene(),renderer=createRenderer();
 renderer.outputColorSpace=T.SRGBColorSpace;
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;
 renderer.setClearColor(0xcad8da);document.querySelector('#stage').appendChild(renderer.domElement);

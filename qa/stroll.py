@@ -11,7 +11,7 @@ def test(p,base,w,source):
   p.wait_for_function(until,timeout=4500)
   up(button);wait(342)
  def button(name):p.get_by_role('button',name=name,exact=True).click()
- p.goto(base+('index.html' if source else 'PLAY.html'))
+ p.goto(base+'index.html')
  p.wait_for_function("window.studio && studio.renderer.info.render.calls>0")
  p.click('#freeStart');p.wait_for_function('walker.active')
  p.click('#companion');button('我的信息');button('填写称呼')

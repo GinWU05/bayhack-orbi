@@ -10,7 +10,7 @@ def cold(p,base):
     p.on('response',lambda r:errors.append((r.url,r.status)) if r.status>=400 else None)
     p.on('request',lambda r:requests.append(r.url) if r.url.lower().endswith('.mp4') else None)
     p.route('**/vendor/three.min.js',lambda r:held.append(r))
-    p.goto(base+'index.html',wait_until='commit')
+    p.goto(base+'source-preview',wait_until='commit')
     p.wait_for_function("window.entryGate && document.querySelector('#playNow')")
     p.wait_for_function("document.getElementById('entryPoster').naturalWidth>0")
     assert len(held)==1 and p.evaluate('!window.THREE && !window.studio')
@@ -45,6 +45,7 @@ def cold(p,base):
     # This delay belongs only to the test, not to the application.
     p.wait_for_timeout(1700)
     paint('menu')
+    p.uncheck('#voiceOpt')  # Test the static preview without a backend.
     p.locator('#mute').focus()
     p.keyboard.press('Enter')
     assert p.inner_text('#mute')=='开声音'

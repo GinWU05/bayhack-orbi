@@ -438,12 +438,12 @@ window.createMossVoiceClient = function (callbacks = {}) {
    this.workletUrl = null;
   }
 
-  async start() {
+  async start(current) {
    if (this.stream) return;
    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     throw new Error('当前浏览器环境不支持麦克风采集，请通过 http://127.0.0.1:8000 或 HTTPS 打开页面。');
    }
-   this.stream = await navigator.mediaDevices.getUserMedia({
+   const stream = await navigator.mediaDevices.getUserMedia({
     audio: {
      echoCancellation: true,
      noiseSuppression: true,
@@ -452,10 +452,17 @@ window.createMossVoiceClient = function (callbacks = {}) {
     },
     video: false,
    });
+   // The permission prompt can outlive a cancellation or an entire game.
+   if (!current()) {
+    stream.getTracks().forEach(track => track.stop());
+    return;
+   }
+   this.stream = stream;
 
    const AC = window.AudioContext || window.webkitAudioContext;
    this.ctx = new AC();
    if (this.ctx.state === 'suspended') await this.ctx.resume();
+   if (!current()) return;
 
    this.source = this.ctx.createMediaStreamSource(this.stream);
    this.silentGain = this.ctx.createGain();
@@ -465,6 +472,7 @@ window.createMossVoiceClient = function (callbacks = {}) {
     const blob = new Blob([WORKLET_CODE], { type: 'application/javascript' });
     this.workletUrl = URL.createObjectURL(blob);
     await this.ctx.audioWorklet.addModule(this.workletUrl);
+    if (!current()) return;
     this.node = new AudioWorkletNode(this.ctx, 'pcm16-downsampler', {
      numberOfInputs: 1,
      numberOfOutputs: 1,
@@ -517,11 +525,12 @@ window.createMossVoiceClient = function (callbacks = {}) {
     this.stream.getTracks().forEach(t => t.stop());
     this.stream = null;
    }
-   if (this.ctx && this.ctx.state !== 'closed') {
-    try { await this.ctx.close(); } catch {}
-   }
+   const ctx = this.ctx;
    this.ctx = null;
    state.micLevel = 0;
+   if (ctx && ctx.state !== 'closed') {
+    try { await ctx.close(); } catch {}
+   }
   }
  }
 
@@ -912,6 +921,12 @@ window.createMossVoiceClient = function (callbacks = {}) {
 
   ws.onmessage = ev => {
    if (state.ws !== ws) return;
+   if (state.closing) {
+    if (typeof ev.data === 'string') {
+     try { if (JSON.parse(ev.data).action === 'session.closed') finalizeClosedCall(); } catch {}
+    }
+    return;
+   }
    if (ev.data instanceof ArrayBuffer) {
     player.enqueuePcmBinary(ev.data);
     return;
@@ -947,7 +962,13 @@ window.createMossVoiceClient = function (callbacks = {}) {
   };
  }
 
+ let attempt = 0;
  function finalizeClosedCall() {
+  ++attempt;
+  mic.stop();
+  player.stopAllLocal();
+  stopHeartbeat();
+  clearReconnectTimer();
   if (state.closeFallbackTimer) {
    clearTimeout(state.closeFallbackTimer);
    state.closeFallbackTimer = null;
@@ -967,6 +988,8 @@ window.createMossVoiceClient = function (callbacks = {}) {
 
  async function start(meta = {}) {
   if (state.callActive || state.closing) return false;
+  const ticket = ++attempt;
+  const current = () => ticket === attempt && state.callActive && !state.closing;
   state.sessionMeta = { ...meta };
   emit('onClearAlert');
 
@@ -988,8 +1011,12 @@ window.createMossVoiceClient = function (callbacks = {}) {
 
   try {
    await player.ensureReady();
-   await mic.start();
+   if (!current()) return false;
+   await mic.start(current);
+   if (!current()) return false;
+   openWebSocket({ isReconnect: false });
   } catch (err) {
+   if (!current()) return false;
    let friendly = `无法启动麦克风：${err?.message || err}`;
    if (err?.name === 'NotAllowedError') {
     friendly = '麦克风权限被拒绝，请在浏览器地址栏允许访问麦克风后重试。';
@@ -1001,11 +1028,12 @@ window.createMossVoiceClient = function (callbacks = {}) {
    return false;
   }
 
-  openWebSocket({ isReconnect: false });
   return true;
  }
 
  async function stop({ sendClose = true, finalState = 'disconnected', customSub = '' } = {}) {
+  const ticket = ++attempt;
+  state.closing = true;
   clearReconnectTimer();
   stopHeartbeat();
 
@@ -1014,6 +1042,7 @@ window.createMossVoiceClient = function (callbacks = {}) {
   state.currentTurnId = '';
 
   await mic.stop();
+  if (ticket !== attempt) return;
   player.stopAllLocal();
 
   if (sendClose && state.ws && state.ws.readyState === WebSocket.OPEN) {
@@ -1044,6 +1073,7 @@ window.createMossVoiceClient = function (callbacks = {}) {
  function toggleMute() {
   if (!state.callActive || !state.bridgeReady || state.closing) return false;
   state.muted = !state.muted;
+  mic.stream?.getAudioTracks().forEach(track => { track.enabled = !state.muted; });
   sendJson({ action: 'mic_state', enabled: !state.muted });
   setVoiceState(state.muted ? 'muted' : (player.activeCount > 0 ? 'ai_speaking' : 'listening'));
   return state.muted;
@@ -1134,7 +1164,7 @@ window.createMossVoiceClient = function (callbacks = {}) {
   const base = getApiBase();
   try {
    const res = await fetch(`${base}/api/health`, {
-    method: 'GET',
+    method: 'GET', redirect: 'error', cache: 'no-store',
     signal: AbortSignal.timeout ? AbortSignal.timeout(5000) : undefined,
    });
    if (!res.ok) throw new Error(`HTTP ${res.status}`);

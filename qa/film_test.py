@@ -287,7 +287,7 @@ def backup(p,base,entry):
 if __name__=='__main__':
     ap=argparse.ArgumentParser()
     ap.add_argument('parts',nargs='*')
-    ap.add_argument('--entry',default='PLAY.html',choices=('PLAY.html','index.html'))
+    ap.add_argument('--entry',default='index.html',choices=('index.html',))
     args=ap.parse_args()
     for name in args.parts or ['fixtures','fallback','charts','short','backup']:
         if name=='fixtures':fixtures();continue

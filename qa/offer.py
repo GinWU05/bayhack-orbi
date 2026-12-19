@@ -93,7 +93,7 @@ if __name__=='__main__':
     a=ap.parse_args()
     out=Path('.qa-local/rounds' if a.label.startswith('try') else 'qa/shots/art')/a.label
     with desktop(size=(a.width,a.height)) as (p,base):
-        try:go(p,base,out,'PLAY.html' if a.standalone else 'index.html',a.first)
+        try:go(p,base,out,'index.html',a.first)
         except Exception:
             snap(p,out,'failure')
             print(p.evaluate('({phase:document.body.dataset.phase,mode:window.studio?.mode,pose:window.walker?.pose,eventsHere})'))

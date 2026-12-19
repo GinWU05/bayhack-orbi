@@ -10,7 +10,7 @@ def boot(p,base):
     p.add_init_script("""(()=>{
       window.auditEvents=[];addEventListener('trial:game',e=>auditEvents.push(e.detail.type))
     })()""")
-    p.goto(base+'PLAY.html')
+    p.goto(base+'index.html')
     p.wait_for_function('!!window.cinema')
     assert not p.is_visible('#continueStart')
     return device(p)

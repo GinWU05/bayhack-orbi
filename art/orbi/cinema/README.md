@@ -21,10 +21,10 @@
 
 ```sh
 python tools/cinema.py
-python tools/standalone.py PLAY.html
+python tools/standalone.py
 ```
 
-`src/cinema-files.js` 由首条命令生成。`tools/standalone.py` 会把首页原片、首帧和两张 PNG 封入 PLAY.html，复制这一份文件就能离线运行。仅未来的剧情影片保留相对目录。替换首页片时同步更新 `src/cinema-cues.js` 内的 `title.out` 和同尺寸首帧。若只想更新清单、不取接缝样本，使用 `python tools/cinema.py --no-inspect`。有 FFmpeg/ffprobe 时默认清单扫描器在两段 V04 的交界处对比小尺寸灰度帧，连续相同的开头最多跳过 0.25 秒。它不修改影片。实际重复帧和拍摄抖动需要看成片核准。
+`src/cinema-files.js` 由首条命令生成。`tools/standalone.py` 会把首页原片、首帧和两张 PNG 封入 index.html，复制这一份文件就能离线运行。仅未来的剧情影片保留相对目录。替换首页片时同步更新 `src/cinema-cues.js` 内的 `title.out` 和同尺寸首帧。若只想更新清单、不取接缝样本，使用 `python tools/cinema.py --no-inspect`。有 FFmpeg/ffprobe 时默认清单扫描器在两段 V04 的交界处对比小尺寸灰度帧，连续相同的开头最多跳过 0.25 秒。它不修改影片。实际重复帧和拍摄抖动需要看成片核准。
 
 ## 统一标定
 
