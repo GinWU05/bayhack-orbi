@@ -37,7 +37,7 @@ def launch(p,base,a,dest):
     assert p.inner_text('#lookName')=='瞌睡小饼'
     for i in range(3):p.keyboard.press('ArrowRight')
     shot('lawyer',500)
-    assert p.inner_text('#lookName')=='律师小饼'
+    assert p.inner_text('#lookName')=='有谱小饼'
     p.click('#chooseLook')
     p.wait_for_selector('#openingRoom[open]')
     assert p.evaluate("OrbiLooks.id==='lawyer' && document.querySelector('.voiceStar img').src===OrbiLooks.src")

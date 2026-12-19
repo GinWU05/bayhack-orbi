@@ -207,6 +207,7 @@ window.orbiJobIntel = (function () {
   const blockedProbes = probes.filter(p => p.status !== 'pass');
   const dlUrl = `${apiBase()}${data?.markdown_url || ''}`;
   const auditStatus = data?.audit?.status || 'UNKNOWN';
+  const auditScope = data?.audit_scope || '原始产物审计';
 
   const parsedTags = [];
   if (parsed.nationwide) parsedTags.push('范围：全国');
@@ -220,6 +221,9 @@ window.orbiJobIntel = (function () {
   const cardsHtml = records.length ? records.map((rec, idx) => {
    const href = safeHref(rec.url);
    const isSummaryPage = rec.record_type === 'recruitment_page';
+   const displayTitle = String(rec.display_title || rec.title || '未命名条目');
+   const displayExcerpt = String(rec.display_excerpt || '').trim();
+   const displayNote = String(rec.display_note || '').trim();
    const kwHits = Array.isArray(rec.matched_keywords) ? rec.matched_keywords : [];
    const indTags = Array.isArray(rec.industries) ? rec.industries : [];
    return `
@@ -229,14 +233,15 @@ window.orbiJobIntel = (function () {
       ${rec.employment_type ? `<span class="ji-badge is-emp">${esc(rec.employment_type)}</span>` : ''}
       ${kwHits.map(k => `<span class="ji-badge is-hit">命中：${esc(k)}</span>`).join('')}
      </div>
-     <h3>${idx + 1}. ${esc(rec.title || '未命名条目')}</h3>
+     <h3>${idx + 1}. ${esc(displayTitle)}</h3>
      <dl class="ji-meta">
       <div><dt>来源</dt><dd>${esc(rec.source_name || '未标注')}</dd></div>
       <div><dt>来源归属地</dt><dd>${esc(regionLabel(rec))}</dd></div>
       <div><dt>行业标签</dt><dd>${esc(indTags.join('、') || '综合就业')}</dd></div>
-      <div><dt>发布 / 截止</dt><dd>${esc(rec.published_at || '未识别')} / ${esc(rec.deadline || '未识别')}</dd></div>
+      <div><dt>日期</dt><dd class="ji-dates"><span>发布：${esc(rec.published_at || '未识别')}</span><span>截止：${esc(rec.deadline || '未识别')}</span></dd></div>
      </dl>
-     ${rec.evidence_excerpt ? `<p class="ji-excerpt">${esc(rec.evidence_excerpt.slice(0, 180))}${rec.evidence_excerpt.length > 180 ? '…' : ''}</p>` : ''}
+     ${displayNote ? `<p class="ji-page-note">${esc(displayNote)}</p>` : ''}
+     ${displayExcerpt ? `<p class="ji-excerpt">${esc(displayExcerpt)}</p>` : ''}
      <div class="ji-card-foot">
       <span class="ji-conf">${rec.extraction_confidence === 'medium' ? '已定位详情与日期' : '需人工核对原文'}</span>
       ${href ? `<a class="ji-link" href="${esc(href)}" target="_blank" rel="noopener noreferrer">打开官方原文 ↗</a>` : ''}
@@ -253,7 +258,7 @@ window.orbiJobIntel = (function () {
   dialog.innerHTML = `
    <div class="ji-head">
     <div>
-     <small class="ji-kicker">${esc(data?.scope || '公开招聘样本 · 零评分')} · 审计 ${esc(auditStatus)}</small>
+     <small class="ji-kicker">${esc(data?.scope || '公开招聘样本 · 零评分')} · ${esc(auditScope)} ${esc(auditStatus)}</small>
      <h2 id="bookTitle">${esc(data?.title || '求职情报')}</h2>
     </div>
     <button type="button" class="ji-close" data-ji="close" aria-label="关闭">×</button>
@@ -292,6 +297,7 @@ window.orbiJobIntel = (function () {
    </div>
   `;
 
+  dialog.scrollTop = 0;
   dialog.querySelectorAll('[data-ji]').forEach(btn => {
    btn.onclick = () => {
     const act = btn.dataset.ji;
