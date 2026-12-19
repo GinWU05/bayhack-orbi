@@ -20,6 +20,19 @@
   }
  }
  const px=new Follow(innerWidth*.22),py=new Follow(innerHeight*.79),size=new Follow(innerHeight*.285),opacity=new Follow(0);
+ // One rig, not a second portrait. Its feet rest just above the bottom-right
+ // nameplate. In a conversation it moves onto the free side of the scene.
+ const seat=$('petAnchor');
+ let dock=null;
+ if(seat){
+  const position=()=>{
+   const r=seat.getBoundingClientRect();
+   dock=r.width?{x:r.left+r.width*.5,y:r.bottom,w:r.width}:null
+  };
+  const update=()=>{position();refresh()};
+  new ResizeObserver(update).observe(seat);
+  window.addEventListener('resize',update)
+ }
  function start(){
   if(!raf&&!document.hidden){last=0;raf=requestAnimationFrame(frame)}
  }
@@ -98,6 +111,18 @@
    x=Math.min(W*.309,free-w*.53-14);
    y=H*.524+w*.396
   }
+  else if(!launch&&seat){
+   if(!dock){
+    const r=seat.getBoundingClientRect();
+    if(r.width)dock={x:r.left+r.width*.5,y:r.bottom,w:r.width}
+   }
+   if(dock){
+    ({x,y,w}=dock);
+    if(!opacity.x&&!opacity.target){
+     px.x=x;py.x=y;size.x=w;px.v=py.v=size.v=0
+    }
+   }else show=false
+  }
   else if(roam){
    x=W-116;y=H*.97-49;w=Math.min(H*.18,166);
    if(!launch&&performance.now()<helloUntil&&!window.walker?.guiding&&window.walker?.pose.z===10.35){
@@ -126,7 +151,7 @@
    }
    show=probe.z<1&&w>30&&w<.75*H&&x-w*.35>0&&x+w*.35<W&&y-w*.70>0&&y<H;
   }else show=false;
-  show=show&&!away&&(!launch||mode==='postcard')&&mode!=='jobs';
+  show=show&&!away&&(!launch||mode==='postcard')&&(mode!=='jobs'||seat||focus);
   if(show){px.target=x;py.target=y;size.target=w}
   opacity.target=show?1:0;
   if(reduced()){
@@ -134,7 +159,7 @@
    if(show)pet.style.transform='translate3d('+(px.x-120)+'px,'+(py.x-212)+'px,0) scale('+(size.x/240)+')';
    pet.style.opacity=opacity.x;pet.hidden=!show
   }
-  const active=show&&(!moving||focus)?'auto':'none',tab=show?0:-1,back=!away||launch||focus;
+  const active=show&&(!moving||focus||seat)?'auto':'none',tab=show?0:-1,back=!away||launch||focus;
   if(pet.style.pointerEvents!==active)pet.style.pointerEvents=active;
   if(pet.tabIndex!==tab)pet.tabIndex=tab;
   if($('petBack').hidden!==back)$('petBack').hidden=back;
@@ -158,7 +183,7 @@
   clock();return true
  }
  pet.onclick=e=>{
-  if(quiet){sleep(false);react();return}
+  if(quiet)sleep(false);
   react(false,e.offsetX>157);window.petMenu?.()
  };
  $('petBack').onclick=()=>{away=false;sleep(false);react()};

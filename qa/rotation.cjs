@@ -92,6 +92,13 @@ for(const k of ['A','B','C']){
   if(id==='M09'){
    assert.equal(R.carry(s).some(t=>t.includes('时间更紧')),k==='C');
    assert.equal(R.feedback({...s,draft:{keys:['H']}}).ok,false)
+   const v={...R.blank(),extra:'我的私有便签',supplement:'新增资料'};
+   assert(R.complete(id,v));
+   assert.equal(R.listSize(v),1);
+   assert.equal(R.answer({id,draft:v}),'另行补充：新增资料');
+   assert(!R.complete(id,{...v,supplement:'  '}));
+   assert.equal(RotationSave.restore({...s,draft:v}).draft.supplement,v.supplement);
+   assert.equal(RotationSave.restore({...s,draft:v}).draft.extra,v.extra)
   }
   if(id==='M17')assert(R.carry(s)[0].includes(R.selected(s,'M16').echo));
   if(id==='M18')assert.equal(R.feedback({...s,draft:{keys:['A']}}).ok,false);

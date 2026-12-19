@@ -72,6 +72,10 @@ def journey(browser, team):
                                 arg=":".join([stage,node,mode]))
         assert state()[0] == "journal" and len(visited)>=12, (state(), visited)
         wait("journal")
+        p.click("#movieSkip")
+        p.wait_for_selector('#post[data-view="letter"]')
+        assert p.locator("#postSheet .pathGrid article").count()==3
+        act("post-close")
         shot(p, "journal-"+team)
         with p.expect_download() as dl:
             act("save")

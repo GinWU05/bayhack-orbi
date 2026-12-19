@@ -2,7 +2,7 @@
 import argparse
 from desktop import desktop, device, stats, snap, save, readback, Path, json, ROOT
 
-# Test expectations only. These are not loaded by either game entry.
+# Test expectations only. These are not loaded by the game entry.
 PATHS = {
  'E1': dict(L11='A'),
  'E2': dict(L11='B'),
@@ -10,12 +10,18 @@ PATHS = {
  'E4': dict(L07='B',L11='C',L13='B',L17='B'),
  'E5': dict(L07='B',L11='C',L17='B'),
  'E6': dict(L11='C',L17='A'),
+ 'E6-16':dict(L07='B',L11='C',L13='B',L17='A'),
+ 'E6-10':dict(L07='B',L11='C',L13='A',L17='A'),
+ 'M-A':dict(M01='D',M17='A',M19='A',M20='A'),
  'M': dict(M02='ABCF',M03='ABCDEH',M04='C',M05='B',M06='B',M09='ABD',M11='BD',M12='C',M14='B',M16='C',M17='B',M18='ABD',M19='B',M20='E'),
  'M+':dict(M02='DE',M03='EF',M05='C',M07='C',M08='B',M09='BH',M10='C',M11='AC',M12='A',M17='C',M18='AC',M19='C',M20='D')
 }
 
 def play(p,url,dest,paths,shots,extra,reduced,agent=False):
     errors=[]
+    if not agent:
+        p.on('request',lambda r:errors.append('Unexpected API call in local mode: '+r.url[:100])
+             if r.url.startswith(('http:','https:')) and '/api/' in r.url else None)
     p.on('console',lambda m:errors.append(m.text[:850]) if m.type=='error' else None)
     p.on('pageerror',lambda e: (errors.append(str(e)),print(str(e.stack)[:1050],flush=True)))
     p.add_init_script('''window.checkCalls=[];addEventListener('trial:game',e=>checkCalls.push(e.detail));''')
@@ -23,6 +29,12 @@ def play(p,url,dest,paths,shots,extra,reduced,agent=False):
     def ready():
         p.wait_for_function('!!window.walker || document.body.classList.contains("unavailable")',timeout=80000)
         assert p.locator('#startupError').is_hidden(),errors
+        # This server serves static files, not the teammate's voice API. Use
+        # the player's silent-start control, including after reload. Never
+        # change the opt-in flow for agent_journey or intercept a response.
+        if not agent and p.locator('#voiceOpt').is_visible():
+            p.locator('#voiceOpt').uncheck()
+            assert not p.locator('#voiceOpt').is_checked()
     ready()
     result=dict(engine=device(p),paths=[],frames=[],artifacts=[])
     print('Testing',url[:165],result['engine'],flush=True)
@@ -50,7 +62,7 @@ def play(p,url,dest,paths,shots,extra,reduced,agent=False):
             const [a,b,c,d]=box(e);return a<0||b<0||c>innerWidth||d>innerHeight
           }
           const stuck=e=>e.scrollWidth>e.offsetWidth+2;
-          const c=[a,u,v,document.getElementById('clockBand'),document.getElementById('nextAction')].filter(e=>e.offsetHeight);
+          const c=[a,u,v,...['shiftTop','nextAction','toast','petBalloon','companion'].map(id=>document.getElementById(id))].filter(e=>e.offsetHeight);
           const clashes=[];
           for(const [n,k] of c.entries())for(const l of c.slice(n+1)){
             const [x,y,w,h]=box(k),[i,j,s,t]=box(l);
@@ -101,6 +113,8 @@ def play(p,url,dest,paths,shots,extra,reduced,agent=False):
         p.locator('#drawer [name="'+name+'"]').fill(value)
     taken=set()
     check('title')
+    assert p.locator('#backdrop').count()==0 and p.is_visible('#entryPoster')
+    assert not p.is_visible('#stage') and p.is_visible('#voiceChoice')
     if extra:
         click('#launch [data-action=help]')
         assert '鼠标' in p.locator('#logbook').inner_text()
@@ -166,6 +180,12 @@ def play(p,url,dest,paths,shots,extra,reduced,agent=False):
                 assert loc('#logbook .operation').count()
                 click('close')
             answer=PATHS[path].get(node,'B' if path=='E6' else 'A')
+            if node=='L17' and path.startswith('E6'):
+                click('open:compare')
+                amt={'E6':'28','E6-16':'16','E6-10':'10'}[path]
+                assert '最后报价：'+amt+' 万元' in loc('#drawer').inner_text()
+                click('back')
+                check('offer-'+path)
             if extra and node in ('L18','L19'):
                 click('transcript')
                 assert ('六段语音' if node=='L18' else '应收清单') in loc('#logbook').inner_text()
@@ -182,7 +202,9 @@ def play(p,url,dest,paths,shots,extra,reduced,agent=False):
                 if extra and node=='M02':
                     click('submit')
                     assert '请先' in loc('#toast').inner_text()
+                    check('M02-empty')
                     click('toggle:E')
+                    assert p.locator('#toast').is_hidden()
                     click('submit')
                     click('retry')
                     click('toggle:E')
@@ -192,26 +214,53 @@ def play(p,url,dest,paths,shots,extra,reduced,agent=False):
                     loc('.item textarea').fill(' ')
                     click('submit')
                     assert loc('#drawer textarea[aria-invalid=true]').count()
+                    check('M09-empty')
                     loc('.item textarea').fill('补充原件和签字页')
+                    assert p.locator('#toast').is_hidden()
+                    assert loc('.item:has(textarea) > span').inner_text()=='补充原件和签字页'
                     check('M09-edit')
+                    click('open:report')
+                    fill('extra','只留在我的便签')
+                    click('back')
+                    assert loc('.item textarea').input_value()=='补充原件和签字页'
+                    click('.supplement summary')
+                    fill('supplement','另要一份决议附件')
+                    top=p.locator('#drawer').evaluate('e=>e.scrollTop')
+                    assert top>0 and str(len(answer)+1) in loc('#choiceCount').inner_text()
+                    click('#nextAction button[data-action="open:report"]')
+                    assert loc('[name=extra]').input_value()=='只留在我的便签'
+                    click('back')
+                    assert abs(top-p.locator('#drawer').evaluate('e=>e.scrollTop'))<2
+                    assert loc('[name=supplement]').input_value()=='另要一份决议附件'
                     restored()
                     assert loc('.checkRow[aria-pressed=true]').count()
+                    assert get()['draft']['supplement']=='另要一份决议附件'
+                    assert get()['draft']['extra']=='只留在我的便签'
                 if extra and node=='M11':
                     fill('note','需一并核查')
                     check('M11-mark')
                 click('submit')
             elif node in ('M13','M15'):
-                if extra:
-                    click('submit')
-                    assert '空着' in loc('#toast').inner_text()
-                    assert loc('#drawer [aria-invalid=true]').count()
                 for i in range(4):
+                    if extra and i in (0,2):
+                        click('submit')
+                        missing={'M13':['事实','风险'],'M15':['重大客户控制权变更限制','历史担保可能存续']}[node][i//2]
+                        assert '「'+missing+'」还空着' in loc('#toast').inner_text()
+                        assert loc('#drawer [aria-invalid=true]').count()
+                        check(node+('-empty' if not i else '-partial'))
                     if node=='M13':click('row:'+str(i)+':'+('1' if path=='M+' else '0'))
                     else:loc('[name="rows:'+str(i)+'"]').select_option(str((i+(1 if path=='M+' else 0))%4))
+                    assert p.locator('#toast').is_hidden()
                 check(node+'-filled')
                 assert not loc('#drawer [aria-invalid=true]').count()
                 click('submit')
             else:
+                if extra and node=='M10':
+                    click('open:work')
+                    click('#pin-bank')
+                    receipt=loc('#drawer .orig').inner_text()
+                    assert '另要一份决议附件' in receipt and '只留在我的便签' not in receipt
+                    click('back')
                 click('pick:'+answer)
             after=check(node+'-echo')
             assert after['mode']=='echo',after
@@ -244,7 +293,14 @@ def play(p,url,dest,paths,shots,extra,reduced,agent=False):
             elif node=='L19':break
         stage('reflect')
         check('reflect-'+path)
-        if extra:click('again:0')
+        if extra:
+            click('.extraHour summary')
+            click('again:0')
+        def open_letter():
+            p.wait_for_selector('#post[open]')
+            click('#movieSkip')
+            assert len(p.locator('.pathGrid article').all())==3
+            click('post-close')
         if agent:
             with p.expect_response(lambda r:r.url.endswith('/game-events') and
                     r.request.post_data_json['event_type']=='scene.reflect') as event:
@@ -254,6 +310,7 @@ def play(p,url,dest,paths,shots,extra,reduced,agent=False):
             assert run['draft_count'] and run['asked'] and run['pref'],run
             if track=='L':
                 assert run['pairs'] and run['evidence_count'] and not run['memo_excerpt'],run
+            open_letter()
             click('orbi-debrief')
             p.wait_for_selector('#conversation')
             click('#profile')
@@ -262,13 +319,18 @@ def play(p,url,dest,paths,shots,extra,reduced,agent=False):
             snap(p,dest,'history-'+track)
             click('#closeChat')
             print('PASS authorized debrief',track,run['draft_count'],len(run['asked']))
-        else:click('journal')
+        else:
+            click('journal')
+            open_letter()
         stage('journal')
         check('journal-'+path,True)
         s=get()
         assert s['stage']=='journal' and [q['id'] for q in s['path']]==seq
         summary=p.evaluate('s=>RotationCore.outcome(s)',s)
-        if track=='L':assert path==summary['id'],summary
+        if track=='L':
+            assert path.partition('-')[0]==summary['id'],summary
+            if path.startswith('E6'):
+                assert [summary['received'],summary['unpaid']]=={'E6':[280000,0],'E6-16':[160000,0],'E6-10':[100000,50000]}[path]
         else:assert seq==['M%02d'%i for i in range(1,21)] and ('21:25' if path=='M' else '22:10')==night['time']
         if extra:
             click('history')
@@ -294,7 +356,7 @@ def play(p,url,dest,paths,shots,extra,reduced,agent=False):
         if extra:
             assert '再做意愿 5' in report
             if track=='L':assert '留稿 <em>' in report and '核对绿勾和原机' in report
-            else:assert '补充原件和签字页' in report and '核对授权再发' in report
+            else:assert all(t in report for t in ['补充原件和签字页','另要一份决议附件','只留在我的便签','核对授权再发'])
         result['artifacts'].append(txt.name)
         answers={a['id']:''.join(a['answer']['keys']) or a['answer']['rows'] for a in s['path']}
         result['paths'].append(dict(path=path,steps=seq,answers=answers,outcome=summary,
@@ -322,13 +384,13 @@ if __name__=='__main__':
     a.add_argument('--extra',action='store_true')
     a.add_argument('--http',action='store_true')
     a.add_argument('--motion',action='store_true')
-    a.add_argument('--isolated',action='store_true',help='copy just PLAY.html to an otherwise empty folder')
+    a.add_argument('--isolated',action='store_true',help='copy just index.html to an otherwise empty folder')
     args=a.parse_args()
     assert args.name.isidentifier() and not (args.http and '..' in args.entry)
     dest=Path('.qa-local/rotation')/args.name
     if args.isolated:
-        assert not args.http and args.entry.endswith('PLAY.html')
-        copy=dest/'only'/'PLAY.html'
+        assert not args.http and args.entry.endswith('index.html')
+        copy=dest/'only'/'index.html'
         copy.parent.mkdir(parents=True,exist_ok=True)
         assert not set(copy.parent.iterdir())-{copy}
         copy.write_bytes(Path(args.entry).read_bytes())

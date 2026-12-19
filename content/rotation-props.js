@@ -2,13 +2,13 @@
 window.rotationPapers=function(s){
  const {cases}=ROTATION_TEXT,{cast,scenes,tracks}=ROTATION;
  const {choice,carry,lines,flags,answer,letters}=RotationCore;
- const {id,draft:v}=s,stage=scenes[id],act=cases[id],track=tracks[s.track];
+ const {id,draft:v}=s,stage=RotationCore.scene(s),act=cases[id],track=tracks[s.track];
  const doc=(title,source,...lines)=>({title,source,lines:lines.flat().filter(Boolean)});
  const opening={
   client:doc('轮岗记录','湾畔律所','今天想跟哪个组？','两组都可以从头体验。'),
   chat:doc('报到通知','湾畔律所 · 08:50','今天在会谈室选组。'),
   contract:doc('加急费','诉讼组',tracks.L.brief,tracks.L.scope),
-  bank:doc('并购律师的一天','非诉组',tracks.M.brief,tracks.M.scope),
+  bank:doc('并购律师的一天','非诉组 · 精选 6 幕',tracks.M.brief,'想亲手改合同？回到同事面前，选非诉完整版。'),
   report:doc('我的工作底稿','律师助理','等待接手第一项工作')
  };
  if(!stage)return opening;
@@ -64,18 +64,19 @@ window.rotationPapers=function(s){
   case 'M01':case 'M02':pair(doc('收购委托','收购方','拟取得未来矩阵机器人有限公司 60% 股权。','开展法律尽职调查，协助设计交易条件、起草交易文件。'),doc('企业资料','未来矩阵','2020 年成立，约 180 名员工。','非上市有限责任公司，主营具身智能机器人研发、制造和销售。'));break;
   case 'M03':case 'M04':pair(doc('研发访谈','许工',scenes.M03.line),doc('访谈安排','黄律师','董办、财务、研发和销售部门负责人陆续到场。','律师主持，助理记录与补充提问。'));break;
   case 'M05':case 'M06':pair(accounts,approval,loans);break;
-  case 'M07':pair(doc('访谈记录','上午',...['M04','M06'].map(n=>RotationCore.selected(s,n)?.echo)),approval,doc('项目群','提醒','15:00 前提交补充尽调清单。'));break;
-  case 'M08':case 'M09':pair(doc('访谈汇总','研发和财务',...['M04','M06'].map(n=>RotationCore.selected(s,n)?.echo)),
+  case 'M07':pair(doc('访谈记录','上午','研发材料还需向法务确认。',...['M04','M06'].map(n=>RotationCore.selected(s,n)?.echo)),approval,doc('项目群','提醒','15:00 前提交补充尽调清单。'));break;
+  case 'M08':case 'M09':pair(doc('访谈汇总','研发和财务','待核：技术来源、许可及担保。',...['M04','M06'].map(n=>RotationCore.selected(s,n)?.echo)),
     doc('资料接收','上午 · 已收','季度报表、董事会决议、借款清单。','口头说明与合同原件分开记录。'),doc('项目群','黄律师',scenes.M08.line));break;
   case 'M10':pair(doc('项目文件夹','模拟目录 · 124 份','章程及修订 18 份','融资及股东协议 12 份','业务合同 32 份','财务及借款 9 份','知识产权及研发 27 份','劳动用工 16 份','行政许可及合规 10 份'),
-   doc('清单副本','刚刚提交',answer({id:'M09',draft:s.path.find(a=>a.id==='M09').answer})));break;
+   s.path.some(a=>a.id==='M09')?doc('清单副本','刚刚提交',answer({id:'M09',draft:s.path.find(a=>a.id==='M09').answer})):
+    doc('资料索引','周律师','先梳理哪些文件影响交易，再核对文件之间的说法。',...carry(s)));break;
   case 'M11':pair(charter,investors);break;
   case 'M12':case 'M13':case 'M14':pair(order,sales);break;
   case 'M15':pair(order,investors,approval);break;
   case 'M16':case 'M17':pair(order,sales,doc('谈判摘记',cast[speaker][0],line,...carry(s)));break;
   case 'M18':case 'M19':pair(doc('协议 V5','收购协议 · 前稿',...M18.versions.slice(0,2)),
     doc('协议 V6','收购协议 · 当前稿',...M18.versions.slice(2)));break;
-  case 'M20':pair(doc('待确认','谈判记录',RotationCore.selected(s,'M17')?.echo),doc('复核处理','第六版',RotationCore.selected(s,'M19')?.echo));break
+  case 'M20':pair(doc('待确认','谈判记录',RotationCore.selected(s,'M17')?.echo||RotationCore.selected(s,'M16')?.echo||'明天继续核对大客户的书面同意。'),doc('复核处理','项目组',RotationCore.selected(s,'M19')?.echo||'团队确认，其余工作明天继续。'));break
  }
  if(id==='M11'){
   for(const k of ['contract','bank']){

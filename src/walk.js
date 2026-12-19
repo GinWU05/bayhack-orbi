@@ -63,7 +63,7 @@ window.createWalk=function({enter,canMove,onPose}){
   let id='',text='';
   if(area==='study'&&abs(x+6.84)<1.24&&z< -1.676&&z> -3.26){id='home';text='回到窗边书桌'}
   else if(area==='lobby'&&abs(x-6.84)<1.266&&z< -.45&&z> -2.12){id='sit';text='入座 · 湾畔律所'}
-  else if(area==='harbor'&&z< -10.33){id='pier';text='和 Orbi 看海'}
+  else if(area==='harbor'&&z< -10.33){id='pier';text='和小饼看海'}
   if(id!==nearby){nearby=id;near.textContent=id?'E　'+text:''}
   near.hidden=!nearby||!!travel;
   if(travel){
@@ -74,7 +74,7 @@ window.createWalk=function({enter,canMove,onPose}){
    }
    if(m!==travel.distance){
     travel.distance=m;
-    route.textContent='跟着 Orbi 去'+g[2]+'　·　'+m+' 米　　取消 ×'
+    route.textContent='跟着小饼去'+g[2]+'　·　'+m+' 米　　取消 ×'
    }
   }
  }

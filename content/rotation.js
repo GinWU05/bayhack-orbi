@@ -18,7 +18,7 @@ window.ROTATION=(()=>{
   sales:['销售负责人','未来矩阵','tail','#6b5685','#572e25','#df8361',0],
   chen:['陈总','收购方投资负责人','crop','#33564f','#51474a','#b38b40',1],
   lin:['林律师','卖方律师','tail','#78435c','#442539','#e3ad73',0],
-  orbi:['小饼','Orbi · 你的探索伙伴'],
+  orbi:['小饼','你的探索伙伴'],
   self:['我','律师助理']
  };
  const tracks={
@@ -173,7 +173,19 @@ window.ROTATION=(()=>{
   '是任务陌生、缺少支持，还是确实更喜欢另一类工作？'
  ];
  const closing=['继续追查核心技术及知识产权来源','完善尽调报告及合同条款','研究交易条件，准备谈判方案','整理未决事项和团队分工','先休息，明天再说'];
- return {cast,tracks,scenes,review,follow,closing}
+ // LAW-MA-v2 reuses the same choice ids, materials and cameras. No fabricated
+ // submissions for the other fourteen tasks in the long rotation.
+ const compact=['M04','M07','M08','M10','M16','M20'];
+ const briefScenes={
+  M04:{time:'09:50',context:'客户想买下这家机器人公司 60% 的股权。许工快去开会了，你只有五分钟问清楚代码和模型从哪儿来。'},
+  M16:{context:'这家公司四成收入靠一个大客户。换老板前没拿到书面同意，客户可以终止合作。黄律师按下静音，转头看向你。'}
+ };
+ // Only for a jump into a future scene. These are the firm's case facts,
+ // not player answers. Never add them to history, scoring or bridge events.
+ const background={L01:'staff',L02:'date',L03:'list',L04:'ticket',L05:'green',
+  L06:'rest',L07:'log',L08:'compare',L09:'audience',L10:'letter',L12:'receipt',
+  L13:'ledger',L14:'red',L15:'maker',L16:'axis',L17:'verdict',L18:'listen',L19:'handoff'};
+ return {cast,tracks,scenes,review,follow,closing,compact,briefScenes,background}
 })();
 // Neutral desk binding before the player chooses a team. No sample case.
 window.LESSON={id:'ORBIT',group:'法律',title:'湾畔律所',evidence:[]};

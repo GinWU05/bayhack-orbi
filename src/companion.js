@@ -4,7 +4,8 @@
 // - Opt-in consent, 8-dimension structured profile (confirmed vs. tentative inference),
 //   long-term memory / 14-day micro-experiments, and game pre/post guidance.
 'use strict';
-window.createCompanion = function ({ context, freeze, resume, guide }) {
+window.createCompanion = function ({ context, freeze, resume, guide, opening }) {
+ const companionText = value => String(value || '').replace(/\bOrbi\b/gi,'小饼').replace(/\bMOSS(?: Live)?\b/gi,'语音服务');
 
  const $ = id => document.getElementById(id);
  const panel = $('conversation');
@@ -60,6 +61,7 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
  let chatAbort = null;
  let snapshot = null;
  let llmConfigured = false;
+ let interviewHost = false;
  let llmModel = 'deepseek-flash';
  let wasVoiceActive = false;
 
@@ -74,7 +76,7 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
   muted: { text: '实时语音 · 已静音', dot: 'warn' },
   user_speaking: { text: '实时语音 · 你在说话', dot: 'ok' },
   thinking: { text: '实时语音 · 思考中…', dot: 'accent' },
-  ai_speaking: { text: '实时语音 · Orbi 回复中', dot: 'warm' },
+  ai_speaking: { text: '实时语音 ·小饼回复中', dot: 'warm' },
   interrupted: { text: '实时语音 · 已打断', dot: 'warn' },
   paused: { text: '实时语音 · 休眠待机', dot: 'warn' },
   reconnecting: { text: '实时语音 · 重连中…', dot: 'warn' },
@@ -100,7 +102,7 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
   const p = document.createElement('p');
   p.className = mine ? 'mine' : 'answer';
   const body = document.createElement('span');
-  body.textContent = text;
+  body.textContent = mine ? text : companionText(text);
   p.appendChild(body);
   if (tag) {
    const t = document.createElement('span');
@@ -126,7 +128,7 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
  function systemNote(text) {
   const p = document.createElement('p');
   p.className = 'sys';
-  p.textContent = text;
+  p.textContent = companionText(text);
   log.appendChild(p);
   trimHistory();
   scrollBottom();
@@ -191,7 +193,7 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
    assistantRunBubbles.set(key, rec);
   }
   if (typeof text === 'string') {
-   rec.body.textContent = text || '…';
+   rec.body.textContent = companionText(text) || '…';
   }
   if (statusTag !== undefined) {
    const label = rec.kind === 'backchannel' && !statusTag ? '附和' : statusTag;
@@ -254,7 +256,7 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
  }
 
  function showAlert(msg, { warn = false, showReconnect = false } = {}) {
-  alertText.textContent = msg;
+  alertText.textContent = companionText(msg);
   alertBox.classList.toggle('warn', Boolean(warn));
   reconnectBtn.hidden = !showReconnect;
   alertBox.hidden = false;
@@ -358,7 +360,7 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
   $('minimizeCall').hidden = !ready;
   box.placeholder = ready
    ? '语音连线中，可直接开口说，也可在这里打字发送…'
-   : '直接打字和 Orbi 聊，或点上方「开始语音对话」…';
+   : '直接打字和小饼聊，或点上方「开始语音对话」…';
 
   syncOrbiExpression(snap.voiceState);
   syncTimer();
@@ -379,8 +381,14 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
    if (snap.callActive && snap.bridgeReady) liveMenu();
    else if (!snap.callActive && !panel.hidden && profileView.hidden) idleMenu();
   },
-  onUserTranscript: upsertUserBubble,
-  onAssistantTranscript: upsertAssistantBubble,
+  onUserTranscript: data => {
+   upsertUserBubble(data);
+   opening?.hear(data);
+  },
+  onAssistantTranscript: data => {
+   upsertAssistantBubble(data);
+   opening?.hearQuestion(data)
+  },
   onSystemNote: systemNote,
   onAlert: info => {
    window.entryVoice.failed(info.message);
@@ -394,8 +402,20 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
    if (!data.resumed && !greetTriggered) {
     greetTriggered = true;
     orbi.react(true);
-    const modeHint = '请严格按系统提示词中的「开场白（第一轮固定说）」开启第一阶段偏好小访谈，自然说出开场白并抛出 Q1 的三个简短口语选项，然后等对方回答。';
-    voice.triggerResponse(modeHint, { interrupt: false });
+    const uname = snapshot?.user?.display_name || '';
+    opening?.interview(interviewHost);
+    const modeHint = interviewHost
+     ? '请按第一阶段偏好小访谈的开场白开始，说出 Q1 的三个简短口语选项，然后等对方回答。'
+     : introCall
+     ? '请像初次见面那样，欢迎对方来到湾畔。你是小饼，可以陪对方聊职业方向。用两三句自然的口语，先让对方随意说说称呼、专业和感兴趣的事，可以不说。等对方回答。'
+     : mode === 'post_game'
+     ? '用户刚完成职业试玩并进入下班复盘，请结合上下文里的最近游戏行为，温暖开启复盘对话（2-4句，只问1个问题）。'
+     : mode === 'pre_game'
+      ? '用户在家收到律所实习邮件，请结合已知画像温暖引导他怎么开始试玩（2-4句，只问1个问题）。'
+      : uname
+       ? `请以温暖松弛的口语向刚接通语音的“${uname}”打个简短招呼，如有过往记忆可自然承接，并抛出 1 个核心问题（2-4 句话）。`
+       : '请以温暖松弛的口语向刚接通语音的朋友打个简短招呼，并自然抛出第 1 个核心问题（2-4 句话，只问 1 个问题）。';
+    voice.triggerResponse('你的名字是小饼。'+modeHint, { interrupt: false });
    }
   },
  });
@@ -434,8 +454,9 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
  // A hosted launch uses the same client, meters and call controls as the chat.
  // No profile, draft or gameplay context is attached to an opening call.
  let introCall = false;
- window.entryVoice.bind(voice, async () => {
+ window.entryVoice.bind(voice, async probe => {
   if (voice.active || voice.closing) return;
+  interviewHost=Boolean(probe?.info?.moss_prompt_loaded);
   introCall = true;
   greetTriggered = false;
   $('voiceBar').hidden = false;
@@ -455,7 +476,7 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
   window.entryVoice.begin().then(async () => {
    if (panel.hidden || !profileView.hidden || voice.active || log.childElementCount) return;
    if (ready() && llmConfigured) await triggerProactiveInChat('greeting');
-   else message('你好，我是 Orbi。想先聊聊你对哪种工作好奇，还是直接去看看手机上的实习消息？');
+   else message('你好，我是小饼。想先聊聊你对哪种工作好奇，还是直接去看看手机上的实习消息？');
   });
  }
 
@@ -471,8 +492,8 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
   statusText.textContent='本局陪伴';
   statusDot.className='vdot';
   backendHint.textContent=location.protocol==='file:'
-   ? '这是离线页面。请在游戏目录运行 python start.py，在自动打开的页面使用 MOSS 语音与档案。'
-   : '可在这里连接 Orbi 语音、文字对话与档案服务。';
+   ? '这是离线页面。请在游戏目录运行 python start.py，在自动打开的页面使用小饼的语音与档案。'
+   : '可在这里连接小饼语音、文字对话与档案服务。';
   connect.textContent='连接服务';
   consentBar.hidden=profileBadge.hidden=true;
   box.placeholder='试试问「怎么走」「笔记进度」或「下一步」…';
@@ -507,7 +528,7 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
  let linking=0;
  function disconnect(){
   window.entryVoice.cancel();
-  linking++;bootstrapped=llmConfigured=hydratedFromDb=false;
+  linking++;bootstrapped=llmConfigured=hydratedFromDb=interviewHost=false;
   snapshot=null;ephemeralHistory.length=0;shareGame=pendingConsent=false;
   consentAcceptBtn.disabled=consentDeclineBtn.disabled=false;
   chatAbort?.abort();chatAbort=null;textStreaming=sendBtn.disabled=false;
@@ -538,7 +559,7 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
    $('voiceBar').hidden=false;
    $('profileLabel').textContent='我的档案';
    connect.textContent='断开服务';
-   if(llmConfigured&&!voice.active)box.placeholder='直接打字和 Orbi 聊…';
+   if(llmConfigured&&!voice.active)box.placeholder='直接打字和小饼聊…';
    if (mode==='first') mode='free';
    if (voice.ready) liveMenu();else if(!voice.active) idleMenu();
    return true
@@ -618,6 +639,7 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
  }
  function describeHealth(res) {
   const info = res.info || {};
+  interviewHost = Boolean(info.moss_prompt_loaded);
   llmConfigured = Boolean(info.llm_configured);
   llmModel = info.llm_model || 'deepseek-flash';
 
@@ -628,7 +650,7 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
   } else {
    const parts = [
     llmConfigured ? `文字对话 ${llmModel} 就绪` : '文字模型未配置',
-    voiceOk ? `实时语音 ${info.model} 就绪` : 'MOSS 语音密钥未配置',
+    voiceOk ? `小饼语音就绪` : '语音服务暂未配置',
     'SQLite 本地记忆已挂载',
    ];
    backendHint.textContent = parts.join(' · ');
@@ -650,9 +672,10 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
   const request=linking;
   const probe=await voice.checkHealth();
   if(panel.hidden||voice.active||voice.closing||request!==linking||probe.base!==voice.getApiBase())return;
-  if(!probe.ok||probe.info?.service!=='orbi-moss-live')return showAlert('没有连上 Orbi，请运行 python start.py。');
+  if(!probe.ok||probe.info?.service!=='orbi-moss-live')return showAlert('没有连上小饼，请运行 python start.py。');
+  interviewHost=Boolean(probe.info.moss_prompt_loaded);
   if(!ready()){manuallyOffline=false;connectBackend(probe)}
-  if(!probe.info.api_key_configured)return showAlert('未配置 MOSS 密钥 · 请设置 MOSS_API_KEY 并重启 Python 服务。');
+  if(!probe.info.api_key_configured)return showAlert('小饼语音暂未配置，可以先打字。');
   if(!probe.info.skill_loaded)return showAlert('缺少语音技能，请检查 SKILL_DIR。');
   showChatView();
   introCall = false;
@@ -671,7 +694,7 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
  const reading = $('reading');
  const hosts = [$('chatShade'), $('pet'), panel];
  const marks = hosts.map(node => {
-  const slot = document.createComment('Orbi');
+  const slot = document.createComment('小饼');
   node.before(slot);
   return slot;
  });
@@ -795,7 +818,7 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
     career_milestone: '职业探索节点',
    };
 
-   let html = '<div class="pstats"><span>长期记忆与持续陪伴记录，Orbi 会在下次聊天和试玩前后自动结合这些上下文。</span></div>';
+   let html = '<div class="pstats"><span>长期记忆与持续陪伴记录，小饼会在下次聊天和试玩前后自动结合这些上下文。</span></div>';
    if (!memories.length) {
     html += '<p class="pempty">还没有长期记忆摘要。开启记忆授权并聊上几轮，或完成一次试玩复盘后会自动沉淀。</p>';
    } else {
@@ -841,7 +864,7 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
   profileBody.innerHTML = `
    <div class="pprivacy">
     <div class="pnameRow">
-     <input id="privacyNameInput" maxlength="24" placeholder="想让 Orbi 怎么称呼你？" value="${esc(u.display_name || '')}" />
+     <input id="privacyNameInput" maxlength="24" placeholder="想让小饼怎么称呼你？" value="${esc(u.display_name || '')}" />
      <button id="privacyNameSave" type="button" class="prime">保存称呼</button>
     </div>
     <label class="ptoggle">
@@ -850,11 +873,11 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
     </label>
     <label class="ptoggle">
      <input id="chkConsentProf" type="checkbox" ${c.profile ? 'checked' : ''} />
-     <span><b>从自然对话提取 8 维职业画像</b><br><small>自动区分「用户明确表达」与「待验证推测」，绝不作为招聘评估或能力打分。</small></span>
+     <span><b>从自然对话提取 8 维职业画像</b><br><small>分开显示你说过的内容和等你确认的观察，用来回顾职业探索。</small></span>
     </label>
     <label class="ptoggle">
      <input id="chkConsentGame" type="checkbox" ${c.game ? 'checked' : ''} />
-     <span><b>记录职业试玩行为用于复盘</b><br><small>把追问、材料对照、交稿和下班自评同步给 Orbi，用于生成个性化复盘。</small></span>
+     <span><b>记录职业试玩行为用于复盘</b><br><small>把追问、材料对照、交稿和下班自评同步给小饼，用于生成个性化复盘。</small></span>
     </label>
     <div class="pitemMeta">本地身份标识：<code>${esc(u.user_id || '')}</code> · 已存消息 ${esc(snapshot.stats?.message_count || 0)} 条</div>
     <div class="pdangerRow">
@@ -967,6 +990,7 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
    try {
     shareGame=false;
     const res = await agentApi.wipeAllData();
+    opening?.forget();
     ephemeralHistory.length = 0;
     userTurnBubbles.clear();
     assistantRunBubbles.clear();
@@ -994,6 +1018,7 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
    const res=await agentApi.updateConsent(next);
    if(request!==linking)return;
    shareGame=next.game===true&&res.snapshot?.user?.consent?.game===true;
+   // Server history and the explicitly confirmed local letter are independent.
    syncSnapshotUI(res.snapshot);
    if(note)systemNote(note)
   }catch(err){
@@ -1056,6 +1081,17 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
  }
 
  function idleMenu() {
+  const here=context();
+  if(here.coach||here.advice){
+   mode='free';
+   if(!ready())box.placeholder=here.coach?'问小饼：这是什么意思？怎么做？':'问小饼：我可以试试什么工作？';
+   const actions=here.coach?[
+    ['解释这一幕',()=>message(here.coach)],
+    ...(here.showExample?[['看带教示范',()=>{skip();here.showExample()}]]:[]),
+    ['下一步',()=>message(here.hint)]
+   ]:[['聊聊推荐',()=>message(here.advice)],['工作记录',()=>message(here.work)]];
+   choices(...actions,['回到现场',skip]);return
+  }
   if(!ready()){
    mode='free';box.placeholder='试试问「怎么走」「笔记进度」或「下一步」…';
    choices(['下一步',()=>{message(context().hint);idleMenu()}],['帮我带路',directions],['动一动',play],['直接探索',skip]);return
@@ -1070,9 +1106,19 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
  }
 
  function liveMenu() {
+  if(interviewHost){
+   const here=context();
+   choices(
+    ...(here.coach||here.advice?[['解释眼前的事',()=>message(here.advice||here.coach)]]:[]),
+    ['让小饼接着问',()=>voice.triggerResponse('请按第一阶段偏好小访谈进度继续当前未完成的问题。只问一题，给三个简短口语选项。若 Q10 已经完成，请说出固定收尾提示。')],
+    ['还有几题',()=>voice.triggerResponse('请告知正在第几题、还差几题，并接回当前题的三个选项。完成后提醒开启下一段旅程。',{interrupt:true})],
+    ['查看我的档案',()=>showProfileView('profile')],['挂断并探索',skip]
+   );
+   return
+  }
   choices(
-   ['让 Orbi 接着问', () => voice.triggerResponse('请自然接话，严格按第一阶段偏好小访谈进度继续当前未完成的问题（只问 1 题、给 3 个简短口语选项）；若 Q10 已全部答完则说出固定收尾提示。', { interrupt: false })],
-   ['还有几题', () => voice.triggerResponse('用户询问当前访谈进度，请用一句话告知正在第几题、还差几题，并立刻接回当前题的 3 个简短口语选项；若 Q10 已答完则提醒直接开启下一段旅程。', { interrupt: true })],
+   ['让小饼接着问', () => voice.triggerResponse('请自然接话，用简短温暖的 2-4 句口语继续推进职业方向探索，并只问 1 个核心问题。', { interrupt: false })],
+   ['帮我做个总结', () => voice.triggerResponse('用户希望现在进入收尾总结阶段，请先用 60 秒左右温暖口语做镜像复述、工作生态特征和 1 个两周最小行动实验。', { interrupt: true })],
    ['查看我的档案', () => showProfileView('profile')],
    ['挂断并探索', skip]
   );
@@ -1089,7 +1135,7 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
   if (trigger === 'pre_game') mode = 'pre_game';
   else if (trigger === 'post_game') mode = 'post_game';
   orbi.expression('thinking', 2400);
-  const placeholder = message('Orbi 正在整理思路…');
+  const placeholder = message('小饼正在整理思路…');
   try {
    const res = await agentApi.proactive({
     trigger,
@@ -1099,7 +1145,7 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
     saveToHistory: snapshot?.user?.consent?.memory===true,
    });
    if(request!==linking||panel.hidden){placeholder.p.remove();return}
-   placeholder.body.textContent = res.message || '我在，想从哪儿聊起？';
+   placeholder.body.textContent = companionText(res.message) || '我在，想从哪儿聊起？';
    orbi.expression(res.expression || 'talk', 2600);
    if (res.mode) mode = res.mode;
    if (!snapshot?.user?.consent?.memory && res.message) {
@@ -1111,7 +1157,7 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
    if(request!==linking||panel.hidden){placeholder.p.remove();return}
    placeholder.body.textContent = trigger === 'post_game'
     ? '今天在会谈室辛苦啦！刚才从追问到核对材料再交底稿，哪一步让你觉得最顺手，或者最消耗能量？'
-    : '早呀，我是 Orbi！你可以直接打字和我聊，也可以点上方「开始语音对话」开口聊——最近关于未来方向，脑子里最常冒出来的一个念头是什么？';
+    : '早呀，我是小饼！你可以直接打字和我聊，也可以点上方「开始语音对话」开口聊——最近关于未来方向，脑子里最常冒出来的一个念头是什么？';
    idleMenu();
   }
  }
@@ -1133,7 +1179,10 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
   open();
   mode = nextMode || 'free';
   if (voice.active && voice.ready) {
-   voice.triggerResponse('请自然接回当前第一阶段偏好小访谈进度；若尚未答完 Q10 则复述当前题的 3 个简短口语选项，若已答完则说出固定收尾提示。', { interrupt: true });
+   if(interviewHost)message(context().advice||context().coach||context().hint);
+   else voice.triggerResponse(nextMode==='post_game'
+    ? '请陪我复盘刚才的实习体验，先问一个关于我感受的问题。'
+    : '请帮我对比诉讼和并购两种实习方向，先问我一个问题。',{interrupt:true});
    liveMenu();
   } else if (trigger) {
    await triggerProactiveInChat(trigger, extraNote);
@@ -1148,10 +1197,27 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
  }
 
  function info() {
+  if(opening){
+   const note=opening.confirmed;
+   const fields=[note?.name,note?.background,note?.interest].filter(Boolean);
+   const count=note?.answers.filter(Boolean).length||0;
+   if(count)fields.push('已答 '+count+' 道偏好题');
+   message(fields.length?'你在开场小记中确认过：'+fields.join('，')+'。':
+    opening.pending?'开场小记整理好了，等你核对。':'告诉我你的称呼、学习经历，或最近感兴趣的事吧。');
+   choices(
+    ...(context().review?[]:[['核对开场小记',()=>opening.dispatch('intro')]]),
+    ['清空本局对话与小记',()=>{
+     opening.forget();ephemeralHistory.length=0;userTurnBubbles.clear();assistantRunBubbles.clear();
+     log.replaceChildren();box.value='';message('对话与开场小记已清空，工作底稿仍在。');idleMenu()
+    }],
+    ['返回',idleMenu]
+   );
+   return
+  }
   const prevMode = mode;
   mode = 'profile';
   message(
-   '本局称呼与背景（可选，不影响底稿）：\n' +
+   '本局称呼与背景（可选）：\n' +
    '称呼：' + (profile.name || '未填写') + '\n' +
    '阶段：' + (profile.stage || '未填写') + '\n' +
    '想法：' + (profile.aim || '未填写')
@@ -1255,14 +1321,14 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
     onDelta: delta => {
      if(!active())return;
      acc += delta.text || '';
-     replyRec.body.textContent = acc || '…';
+     replyRec.body.textContent = companionText(acc) || '…';
      if (acc.length < 18) orbi.expression('talk');
      scrollBottom();
     },
     onDone: done => {
      if(!active())return;
      const finalReply = (done.reply || acc || '').trim();
-     replyRec.body.textContent = finalReply || '我在听呢，你可以接着往下说。';
+     replyRec.body.textContent = companionText(finalReply) || '我在听呢，你可以接着往下说。';
      if (!snapshot?.user?.consent?.memory && finalReply) {
       ephemeralHistory.push({ role: 'assistant', content: finalReply });
      }
@@ -1273,7 +1339,7 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
     },
     onError: err => {
      if(!active())return;
-     replyRec.body.textContent = err.message || 'Orbi 暂时没连上，请稍后再试。';
+     replyRec.body.textContent = companionText(err.message) || '小饼暂时没连上，请稍后再试。';
      orbi.expression();
     },
    });
@@ -1296,6 +1362,7 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
   if (!value) return;
   showChatView();
 
+  if(!value.startsWith('/'))opening?.hear({turn:'typed_'+performance.now(),text:value,statusTag:'文字'});
   if (mode==='local_review'&&context().reflect){
    const normalized=value.replace(/[。！?!，\s]/g,'');
    if(['再追问','对照材料','都不想','还不确定'].includes(normalized))return localReflection(normalized);
@@ -1319,10 +1386,18 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
    return;
   }
 
-  // When MOSS Live voice session is connected, send text straight into the live session
-  if (voice.active && voice.ready) {
+  // Gameplay questions belong to the current task, not to the voice quiz.
+  const here=context();
+  if((here.coach||here.advice)&&/怎么选|怎么做|看不懂|带教|下一步|批注|什么意思|解释|示范|推荐|我的来信/.test(value)){
+   const term=window.GuideNotes?.dictionary.find(([pattern])=>new RegExp(pattern).test(value));
+   message(value,true);
+   message(term?term[1]+'：'+term[2]:here.advice||here.coach);
+   if(voice.active&&voice.ready)liveMenu();else idleMenu();
+   return
+  }
+  if (voice.active && voice.ready && !(interviewHost&&!opening?.atStart)) {
    upsertUserBubble({ turn: 'txt_' + Date.now(), text: value, stableText: value, statusTag: '文字' });
-   voice.sendText(value);
+   voice.sendText(value,interviewHost);
    return;
   }
 
@@ -1354,23 +1429,43 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
 
   if(!ready()||!llmConfigured){
    message(value,true);
-   if (/我是谁|个人信息/.test(value)) return info();
-   if (/走路|移动|走动|操作|带路|怎么走|在哪|方向|迷路/.test(value)) return directions();
-   if (/跳|换装|挥手/.test(value)) return play();
-   if (/笔记|进度|还差|做到哪|复盘/.test(value)) message(context().work);
+   const local=context();
+   const term=window.GuideNotes?.dictionary.find(([pattern])=>new RegExp(pattern).test(value));
+   if(/你是[谁啥]|你叫什么|你好|小饼你好|嗨/.test(value))message('你好，我是小饼。'+local.hint);
+   else if(term&&/什么|叫|懂|意思|解释|是啥|讲讲|[?？]/.test(value))message(term[1]+'：'+term[2]);
+   else if(/示范|参考|帮我填/.test(value)&&local.showExample)message('点下面的「看带教示范」，我会在工作纸上标给你看，最后由你确认。');
+   else if(/职业|来信|推荐|报告|工作/.test(value)&&local.advice)message(local.advice);
+   else if(/怎么选|哪[一]?个[对好]|没学过|看不懂|不明白|什么意思|怎么做|怎么填|提示|解释|批注|不懂|答案/.test(value)&&local.coach)message(local.coach);
+   else if(/时间线|几点|跳过|快进|回到上午/.test(value))message('点左上角的时钟，或按 T，选想去的时间。我会帮你补上前情。');
+   else if(/诉讼|非诉|并购/.test(value))message('诉讼组帮工厂讨回加急费，像是拼证据。非诉组跟公司谈收购，先试六幕就好。两边都有带教。');
+   else if(/好累|休息|下班|太难|压力/.test(value))message('想停下来就回首页，进度会留在这个标签页。也可以用时间线跳到感兴趣的一幕。');
+   else if(opening?.pending&&/我叫|叫我|学生|喜欢|专业|兴趣/.test(value))message('我把刚才听到的整理进了开场小记。点「核对小记」，确认后我会把它写进片尾来信。');
+   else if (/我是谁|个人信息/.test(value)) return info();
+   else if (/走路|移动|走动|操作|带路|怎么走|在哪|方向|迷路/.test(value)) return directions();
+   else if (/跳|换装|挥手/.test(value)) return play();
+   else if (/笔记|进度|还差|做到哪|复盘/.test(value)) message(context().work);
    else if (/邮件|实习|邀请|下一步|怎么做|怎么开始|offer/i.test(value)) message(context().hint);
-   else message('本局可以帮你带路、看进度或提示下一步。想自由对话，可在「语音与服务」连接服务。');
+   else message('我在。点「下一步」听我讲讲眼前的事，或打开「语音与服务」继续聊。');
    idleMenu();return
   }
   // Natural conversation uses the upstream service only after connecting.
   streamTextChat(value);
  }
 
+ function explain(){
+  if(!panel.hidden)return;
+  open();mode='free';
+  const today=context();
+  message(today.advice||today.coach||today.hint,false,{tag:today.review?'职业来信':'小饼贴士'});
+  if(voice.active&&voice.ready)liveMenu();else idleMenu();
+  box.focus({preventScroll:true})
+ }
  function toggle() {
   if (!panel.hidden) {
    close();
    return;
   }
+  if(!voice.active&&!ready()&&!sameOrigin()&&(context().coach||context().advice))return explain();
   open();
   if (voice.active) { if (voice.ready) liveMenu(); return; }
   if(!ready()&&!manuallyOffline&&sameOrigin()&&!connect.disabled){
@@ -1480,7 +1575,7 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
  $('minimizeCall').onclick=()=>{if(voice.ready)close(true)};
 
  document.addEventListener('keydown', e => {
-  if ($('logbook')?.open || document.body.dataset.phase === 'launch' || document.body.dataset.phase === 'transition' || e.isComposing) return;
+  if ($('logbook')?.open || $('post')?.open || document.body.dataset.phase === 'launch' || document.body.dataset.phase === 'transition' || e.isComposing) return;
   if (e.code === 'Escape' && !panel.hidden) {
    e.preventDefault();
    e.stopImmediatePropagation();
@@ -1519,13 +1614,25 @@ window.createCompanion = function ({ context, freeze, resume, guide }) {
  window.addEventListener('offline',()=>{if(bootstrapped||connect.disabled)disconnect()});
 
  return {
-  enter, greeting,
+  enter, greeting, explain,
+  startFresh(){
+   profile.name=profile.stage=profile.aim='';
+   ephemeralHistory.length=0;
+   userTurnBubbles.clear();assistantRunBubbles.clear();log.replaceChildren();
+   box.value='';autoScroll=true;mode='first';greetTriggered=false
+  },
+  askPrompt(index){
+   const q=window.Internship?.questions[index];
+   if(!q||!voice.ready)return;
+   voice.triggerResponse('你是小饼。只朗读这一道工作偏好题和三个选项，不评价，等玩家选择。'+q[0]+' A，'+q[1]+'；B，'+q[2]+'；C，'+q[3]+'。',{interrupt:true})
+  },
   atPlace(){open();if(voice.active&&voice.ready)return liveMenu();message(context().greet);idleMenu()},
   toggle,
   close,
   skip,
   openWithMode,
   get inCall(){return voice.active},
+  get hostedInterview(){return interviewHost&&voice.active},
   get connected(){return ready()&&llmConfigured&&window.LESSON===window.BUNDLED_LESSON},
   get canShare(){return mayShare()},
   sendGameEvent,

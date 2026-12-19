@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="icon" href="art/orbi/orbi-idle.svg"><title>第N种可能 · 湾畔律所</title><link rel="stylesheet" href="src/app.css"></head>
+<link rel="icon" href="art/orbi/orbi-idle.svg"><title>第N种可能 · 湾畔律所</title><link rel="stylesheet" href="src/app.css"><link rel="stylesheet" href="src/letters.css"></head>
 <body data-phase="launch">
 <img id="entryPoster" src="art/orbi/cinema/V01-cover.jpg" alt="" fetchpriority="high">
 <div id="reels" aria-hidden="true"></div>
@@ -15,7 +15,6 @@
    <circle cx="32" cy="32" r="24" fill="#ffb533"/><path d="M21 25a11 10 0 1 1 17 8q-6 3-6 6" stroke="#fffbea" stroke-width="6"/><circle cx="32" cy="48" r="3" stroke="#fffbea" fill="#fffbea"/>
   </svg><span>操作提示</span></button>
  </nav>
- <button id="backdrop" type="button" hidden>切换街景</button>
  <div class="enterBay">
   <button id="continueStart" data-entry="resume" hidden>
    <svg viewBox="0 0 36 36" aria-hidden="true">
@@ -33,7 +32,7 @@
 <p id="startupError" role="alert" hidden>三维画面无法启动，请启用浏览器硬件加速后刷新。</p>
 <div id="roam" hidden>
  <div id="place"></div>
- <div id="map" title="点击小地图上的地点，Orbi 会沿路带你过去。WASD 随时接手。"><svg viewBox="-17 -15 34 29" aria-hidden="true">
+ <div id="map" title="点击小地图上的地点，小饼会沿路带你过去。WASD 随时接手。"><svg viewBox="-17 -15 34 29" aria-hidden="true">
  <path fill="#9cd7df" d="M-17-15H17V14H-17Z"/><path fill="#f6e4b9" d="M-16 12V-8H-2V-14H2V-8H16V12Z"/>
  <path fill="none" stroke="#fffaf0" stroke-width="3" d="M0 10V-7M-12 3H12"/>
  <path fill="#7fac73" d="M-12 6h8v2h-8ZM4 6h8v2H4ZM-15-6h2.2V5H-15ZM13-6h2.2V5H13Z"/>
@@ -43,13 +42,13 @@
  <circle id="destination" style="display:none" r=".96" fill="#ffbe57" stroke="#ac5f2c" stroke-width=".25"/>
  <path id="needle" d="M0-1.9L1.3 1.38 0 .91-1.3 1.38Z" stroke="white" stroke-width=".32" fill="#184d4b"/>
  </svg></div>
- <nav id="zones" aria-label="让 Orbi 沿路带我去"><button data-zone="1"><kbd>1</kbd>我的家</button><button data-zone="2"><kbd>2</kbd>街区</button><button data-zone="3"><kbd>3</kbd>律所</button><button data-zone="4"><kbd>4</kbd>栈桥</button></nav>
+ <nav id="zones" aria-label="让小饼沿路带我去"><button data-zone="1"><kbd>1</kbd>我的家</button><button data-zone="2"><kbd>2</kbd>街区</button><button data-zone="3"><kbd>3</kbd>律所</button><button data-zone="4"><kbd>4</kbd>栈桥</button></nav>
  <button id="gesture" hidden><kbd>F</kbd><span id="gestureName"></span></button>
- <button id="route" hidden></button><button id="near" hidden></button><div id="walkHelp">点地图上的地点，Orbi 会带路</div>
+ <button id="route" hidden></button><button id="near" hidden></button><div id="walkHelp">点地图上的地点，小饼会带路</div>
 </div>
 <header id="shiftTop" hidden>
- <div id="clockBand"><i></i><time id="homeTime">07:12</time><div><b id="where"></b><small id="when"></small></div></div>
-<button id="companion" hidden>和 Orbi 聊聊<kbd>C</kbd></button>
+ <button id="clockBand" data-action="timeline" type="button" title="打开时间线 · T" aria-haspopup="dialog"><i></i><time id="homeTime">07:12</time><span><b id="where"></b><small id="when"></small></span><em>时间线</em></button>
+ <button id="checkIntro" data-action="intro" hidden>核对小记</button>
 </header>
 <div id="utilities">
  <button id="leave" hidden data-action="walk">起身走走</button>
@@ -66,20 +65,40 @@
   <path class="onIcon" fill="currentColor" d="M8.5 7.5h4v17h-4zm11 0h4v17h-4z"/>
   <path class="offIcon" fill="currentColor" d="M10 6.5 25 16l-15 9.5z"/>
  </svg><span>减少动态</span></button></div>
-<button id="pet" hidden title="点我互动 · 漫游中按空格跳跃" aria-label="与 Orbi 互动"></button><button id="petBack" hidden>叫回 Orbi</button>
+<aside id="guideDock" aria-label="小饼向导" hidden>
+ <div id="petBalloon" hidden>
+  <button id="petHint" type="button" title="点这里听小饼解释"><span id="guideLine" aria-live="polite"></span></button>
+  <button id="bubbleClose" type="button" title="收起这条提示" aria-label="收起这条提示">×</button>
+ </div>
+ <div id="petSeat"><span id="petAnchor"></span>
+  <button id="companion" type="button" hidden title="和小饼聊天 · C" aria-label="和小饼聊天"><b>问小饼</b><kbd>C</kbd></button>
+ </div>
+</aside>
+<button id="pet" hidden title="有问题？点我聊聊 · C" aria-label="问小饼"></button><button id="petBack" hidden>叫回小饼</button>
 <div id="petPanel" hidden></div>
 <nav id="pins" hidden aria-label="桌面材料"></nav>
 <button id="deskHint" data-action="phone" hidden><span></span></button>
+<svg id="coachArrow" aria-hidden="true" viewBox="0 0 116 78" hidden><path class="curl" pathLength="1" d="M6 11C28 2 52 9 58 29C68 62 29 58 36 39C45 15 79 44 108 66"/><path class="point" d="M89 65Q101 66 109 67Q104 58 104 48"/></svg>
 <div id="subtitle" aria-live="polite" hidden></div>
 <nav id="nextAction" aria-label="可用操作" hidden></nav>
 <aside id="drawer" aria-label="当前工作" hidden></aside>
 <button id="showMore" data-action="down" hidden>往下看 ↓</button>
 <output id="toast" hidden role="status"></output>
 <dialog id="logbook" aria-labelledby="bookTitle"></dialog>
+<dialog id="post" aria-label="小饼的来信">
+ <video id="finale" preload="none" playsinline disablepictureinpicture aria-label="片尾：小饼在湾畔给你留座"></video>
+ <p id="filmMessage" role="status" hidden></p>
+ <nav id="movieBar" hidden aria-label="片尾控制">
+  <button type="button" id="moviePlay" data-post="play">暂停</button>
+  <button type="button" id="movieSound" data-post="sound">静音</button>
+  <button type="button" id="movieSkip" data-post="skip">跳过，读来信　›</button>
+ </nav>
+ <div id="postSheet" hidden></div>
+</dialog>
 <div id="chatShade" hidden></div>
-<section id="conversation" aria-label="与 Orbi 智能陪伴对话" hidden>
+<section id="conversation" aria-label="和小饼对话" hidden>
  <div class="agentTitle">
-  <b>Orbi</b>
+  <b>小饼</b>
   <span class="vstatus"><i id="voiceStatusDot" class="vdot"></i><em id="voiceStatusText">智能陪伴 · 待机</em></span>
   <button id="voiceCfgBtn" type="button" aria-expanded="false" aria-controls="voiceSettings">语音与服务</button>
   <button id="profile" type="button"><span id="profileLabel">我的信息</span><span id="profileBadge" class="pbadge" hidden>0</span></button>
@@ -100,7 +119,7 @@
    <button id="voiceInterruptBtn" type="button" class="vbtn" disabled>打断</button>
    <div class="vmeters" aria-hidden="true">
     <span class="vmeter" title="麦克风输入"><small>麦</small><i><b id="voiceMicFill"></b></i></span>
-    <span class="vmeter" title="Orbi 语音输出"><small>声</small><i><b id="voiceOutFill"></b></i></span>
+    <span class="vmeter" title="小饼语音输出"><small>声</small><i><b id="voiceOutFill"></b></i></span>
    </div>
    <span id="voiceTimer" aria-label="通话时长">00:00</span>
   </div>
@@ -116,8 +135,8 @@
    <div id="voiceBackendHint"></div><button id="connectAgent" type="button" class="secondary">连接服务</button>
   </div>
   <div id="history" aria-live="polite"></div>
-  <div id="replies"></div>
-  <form id="sayForm"><input id="sayText" maxlength="400" autocomplete="off" aria-label="发送给 Orbi" placeholder="直接打字开聊，或点上方「开始语音对话」…" /><button id="saySendBtn" class="prime">发送</button></form>
+  <div class="chatActions"><button type="button" id="introChat" data-action="intro" hidden>开场小记</button><div id="replies"></div></div>
+  <form id="sayForm"><input id="sayText" maxlength="400" autocomplete="off" aria-label="发送给小饼" placeholder="直接打字开聊，或点上方「开始语音对话」…" /><button id="saySendBtn" class="prime">发送</button></form>
  </div>
  <div id="profileView" hidden>
   <div class="pbar">
@@ -133,7 +152,10 @@
  </div>
 </section>
 <label id="voiceChoice" hidden title="开始体验时连接本机 Python 服务，需允许麦克风。取消勾选可静默体验。">
- <input id="voiceOpt" type="checkbox" checked>开始时启用 MOSS 语音
+ <input id="voiceOpt" type="checkbox" autocomplete="off" checked>
+ <svg aria-hidden="true" width="17" height="18" viewBox="0 0 20 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+  <rect x="7" y="1.5" width="6" height="12" rx="3" fill="currentColor"/><path d="M3 10a7 7 0 0 0 14 0M10 17v4"/>
+ </svg>开场和小饼语音聊天
 </label>
 <div id="voiceDock" hidden aria-label="实时语音">
  <span id="liveStatus" role="status"></span>
@@ -145,6 +167,7 @@
 <script src="src/entry-voice.js"></script>
 <script src="src/entry.js"></script>
 <script src="content/rotation-scripts.js"></script><script src="content/rotation.js"></script>
+<script src="content/internship.js"></script><script src="content/pathways.js"></script><script src="content/guide.js"></script>
 <script src="src/cinema-files.js"></script><script src="src/reels.js"></script><script>entryGate.prepare()</script>
 <script src="src/orbi-art.js"></script>
 <script src="vendor/three.min.js"></script>
@@ -158,5 +181,7 @@
 <script src="src/studio.js"></script>
 <script src="src/paths.js"></script><script src="src/walk.js"></script>
 <script src="src/moss-voice.js"></script><script src="src/orbi-agent.js"></script><script src="src/companion.js"></script>
-<script src="src/rotation-ui.js"></script><script src="src/rotation.js"></script>
+<script src="src/rotation-ui.js"></script><script src="src/letter-report.js"></script>
+<script src="src/stationery.js"></script><script src="src/opening-card.js"></script><script src="src/finale.js"></script>
+<script src="src/rotation.js"></script>
 <script src="vendor/GLTFExporter.js"></script><script src="tools/export.js"></script></body></html>

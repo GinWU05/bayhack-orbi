@@ -277,6 +277,11 @@ def exercise(p, url, dest):
     assert p.evaluate('studio.reduced()')
     click('open:work')
     pick('bank')
+    assert match('[data-node=M04][data-track=M]')
+    assert action('#homeTime').inner_text()=='09:50'
+    p.keyboard.press('t')
+    click('timeline:M')
+    click('seek:M:M01')
     assert match('[data-node=M01][data-track=M]')
     for w,h in [(1024,768),(1280,720),(1920,1080),(1440,900)]:
         resize(w,h)

@@ -384,9 +384,7 @@ window.directStudio = async function(J,pause) {
     renderer.render(scene,camera)
   }
   renderer.setScissorTest(false);
-  if(!document.body.dataset.phase||document.body.dataset.phase==='launch'){
-    go('postcard',true)
-  }
-  else go('dawn',true);
+  // The title is the standby reel. Prepare the first playable camera behind it.
+  go('dawn',true);
   return api;
 };

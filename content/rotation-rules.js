@@ -1,11 +1,15 @@
 // 剧本包内的核对口径、回访条件和复盘。只读本次轨迹，不从结局倒推玩家意愿。
-window.rotationRules=function({flags,matches,choice,selected,option,answer,letters,lines,matrix}){
+window.rotationRules=function({flags,matches,choice,selected,option,answer,letters,lines,matrix,listSize}){
  const {cases,endings}=ROTATION_TEXT,{scenes,tracks,review,closing,follow}=ROTATION;
  function outcome(s){
   if(s.track==='M'){
    const n=choice(s,'M17');
-   return n?{title:({A:'交割期限待商议',B:'条件组合待评估',C:'保留分歧，交客户决定'})[n],
-    text:selected(s,'M17').echo+' 这是初步工作记录；签约和交割都没有在这一天作出决定。'}:null
+   if(n)return {title:({A:'交割期限待商议',B:'条件组合待评估',C:'保留分歧，交客户决定'})[n],
+    text:selected(s,'M17').echo+' 这是初步工作记录；签约和交割都没有在这一天作出决定。'};
+   if(s.id!=='END')return null;
+   const first=selected(s,'M16');
+   return {title:first?'“何时交割”还得接着谈':'项目留给明早',
+    text:(first?first.echo+' ':'')+'今天没有做签约或交割决定。'}
   }
   const set=flags(s);
   const ending=endings.find(e=>matches(set,e.flag));if(!ending)return null;
@@ -22,6 +26,7 @@ window.rotationRules=function({flags,matches,choice,selected,option,answer,lette
  function feedback(s){
   const {id,draft:v}=s,a=cases[id],keys=v.keys.join('');
   if(!a)return null;
+  if(s.compact&&window.Internship?.tradeoffs[id]?.[keys])return {ok:null,text:Internship.tradeoffs[id][keys]};
   if(a.correct)return {ok:keys===a.correct,text:review[id],key:a.correct.split('').join('、')};
   if(id==='M09'){
    const gap=['A','B','D'].filter(k=>!keys.includes(k)).map(k=>a.rows[letters.indexOf(k)][1]);
@@ -35,7 +40,7 @@ window.rotationRules=function({flags,matches,choice,selected,option,answer,lette
     (v.note?'批注留给带教复核。':'可以补一句为什么还要查另一条。')};
   if(matrix.has(id)){
    const checks=a.rows.map(([label,expected],i)=>({label,expected,ok:v.rows[i]===(id==='M13'?0:i)}));
-   return {checks,ok:checks.every(r=>r.ok),text:id==='M13'?'把事实和推测分开，让每项风险都能查回材料。':'这是本项目的简化参考，不是唯一的条款组合。'}
+   return {checks,ok:checks.every(r=>r.ok),text:id==='M13'?'把事实和推测分开，让每项风险都能查回材料。':'这是一种搭配方式。问问带教换一种写法会怎样。'}
   }
   const selected=option(id,keys);
   return {ok:null,text:selected?.echo||(id==='M20'?(keys==='E'?'你合上了电脑。团队已确认，其余工作明天继续。':
@@ -45,6 +50,19 @@ window.rotationRules=function({flags,matches,choice,selected,option,answer,lette
  function carry(s){
   const id=s.id,f=flags(s),m=n=>selected(s,'M'+n);
   const visible=(...names)=>(cases[id]?.lines||[]).filter(([key])=>names.includes(key)&&matches(f,key)).map(v=>v[1]);
+  if(s.compact){
+   const last={M07:'04',M08:'07',M10:'08',M16:'10',M20:'16'}[id];
+   if(!last)return [];
+   const echoes={
+    M07:['许工发来了架构图。开源部分，还得找授权文件。','模块清单和法务的电话刚到。','研发和法务同意下午一起聊，午后得再挤一段时间。'],
+    M08:['休息过了。记不清的细节，先标成待核。','午饭时记的几行要点正好派上用场。','同事把模板发了过来，问你还要补哪几项。'],
+    M10:['按访谈拆出的清单刚发走，缺件一眼能看出来。','旧表格里的重复项划掉了，新的资料接着到。'],
+    M16:['股权关系理清了，业务合同还要请同事复核。','你在第一轮分类时标记的大客户合同，被带进了会议。','同事把大客户合同的风险填进了共用表格。'],
+    M20:['卖方愿意再谈截止日期，明天要跟进。','对方还在等一份明确的确认标准。','风险清单已经转给收购方，等客户确认。']
+   };
+   const echo=echoes[id][letters.indexOf(choice(s,'M'+last))];
+   return echo?[echo]:[]
+  }
   switch(id){
    case 'L05':return visible('date','auth');
    case 'L07':return visible('id','ticket');
@@ -63,18 +81,21 @@ window.rotationRules=function({flags,matches,choice,selected,option,answer,lette
     const tech=m('04'),money=m('06');
     return [
      source+'｜已收：季度报表、董事会决议、借款清单。',
-     tech.echo+' '+money.echo,
+     [tech?.echo,money?.echo].filter(Boolean).join(' ')||'团队交接：研发许可和对外担保仍需核实。',
      '待核：'+(choice(s,'M04')==='A'?'第三方模块的许可范围':'各模块的来源、权属与授权')+'；担保合同、余额及解除凭证。'+
        (choice(s,'M04')==='C'?'下午增加联合访谈，整理时间更紧。':'')
     ]
    }
-   case 'M10':return ['刚才交出的清单有 '+s.path.find(q=>q.id==='M09')?.answer.keys.length+' 项。'];
-   case 'M11':return [m('10')?.echo];
-   case 'M14':return [m('04')?.carry,'担保核查 · '+m('06')?.echo];
-   case 'M15':return ['此前建议 · '+m('14')?.label];
-   case 'M16':return ['收购方会议 · '+m('14')?.echo];
-   case 'M17':return ['上轮 · '+m('16')?.echo,'待定 · 最大客户书面同意；未获授权，不替收购方让步。'];
-   case 'M18':case 'M19':return ['谈判记录 · '+m('17')?.echo];
+   case 'M10':{
+    const list=s.path.find(q=>q.id==='M09');
+    return list?['刚才交出的清单有 '+listSize(list.answer)+' 项。']:[]
+   }
+   case 'M11':return [m('10')?.echo].filter(Boolean);
+   case 'M14':return [m('04')?.carry,m('06')&&'担保核查 · '+m('06').echo].filter(Boolean);
+   case 'M15':return m('14')?['此前建议 · '+m('14').label]:[];
+   case 'M16':return m('14')?['收购方会议 · '+m('14').echo]:['团队交接：大客户贡献四成收入，易主前要争取书面同意。'];
+   case 'M17':return [m('16')&&'上轮 · '+m('16').echo,'待定 · 最大客户书面同意；未获授权，不替收购方让步。'].filter(Boolean);
+   case 'M18':case 'M19':return m('17')?['谈判记录 · '+m('17').echo]:[];
    default:return []
   }
  }
@@ -96,7 +117,7 @@ window.rotationRules=function({flags,matches,choice,selected,option,answer,lette
  }
  function inbox(s){
   if(s.track==='L')return scenes.L18.line;
-  const a=selected(s,'M17'),b=selected(s,'M19');
+  const a=selected(s,'M17')||selected(s,'M16'),b=selected(s,'M19');
   return '今晚不用赶，明天再核对授权。'+(a?'谈判这边，'+a.echo:'')+(b?' 发送前的处理记录：'+b.echo:'')
  }
  const memo={
@@ -113,19 +134,21 @@ window.rotationRules=function({flags,matches,choice,selected,option,answer,lette
   const recheck=results.find(r=>!feedback({id:r.id,draft:r.answer}).ok);
   const draft=s.path.filter(r=>r.answer.note.trim()||r.answer.memo.trim()).length;
   const clips=s.path.reduce((n,r)=>n+r.answer.clips.length,0);
-  const cost=s.path.filter(r=>r.answer.cost),will=s.path.filter(r=>r.answer.will);
+  const feeling=(r,k)=>s.checkin?.[k]?.id===r.id?s.checkin[k].value:r.answer[k];
+  const cost=s.path.filter(r=>feeling(r,'cost')),will=s.path.filter(r=>feeling(r,'will'));
   const peaks=(list,k)=>{
    if(!list.length)return '未填';
-   const high=Math.max(...list.map(r=>r.answer[k]));
-   return '本次最高 '+high+' / 5，'+list.filter(r=>r.answer[k]===high).map(r=>cases[r.id].title).slice(0,3).join('、')
+   const high=Math.max(...list.map(r=>feeling(r,k)));
+   return '本次最高 '+high+' / 5，'+list.filter(r=>feeling(r,k)===high).map(r=>cases[r.id].title).slice(0,3).join('、')
   };
-  const skills=L?'这次有 '+draft+' 幕留下文字，摘录 '+clips+' 段。主办负责庭审，客户决定是否接受调解。':
+  const skills=s.compact?'亲自做了 '+s.path.length+' 次选择。回想一下，哪件事你想再做一次？':L?'这次有 '+draft+' 幕留下文字，摘录 '+clips+' 段。主办负责庭审，客户决定是否接受调解。':
    '已交 '+results.length+' 项核查与文书任务，其中 '+revised.length+' 项交过修改稿。自由文字留给带教复核。';
   const next=s.again!==null?(L?ROTATION_TEXT.reflection:closing)[s.again]:L?
    '把支持金额、实际回款和欠薪列成三栏，试着向客户说清区别。':
+   s.compact?'找同学分别扮演买卖双方，各说一句自己最担心的事。':
    recheck?'和周律师一起回看“'+cases[recheck.id].title+'”的批注。':'把协议 V5 和 V6 各读一遍，用一句话说说变化。';
   return {skills,will:peaks(will,'will'),cost:peaks(cost,'cost'),next,
-   support:cost.some(r=>r.answer.cost>=4)?'可以试试拆分任务，或提前约好与同事一起复核的时间。':''}
+   support:cost.some(r=>feeling(r,'cost')>=4)?'可以试试拆分任务，或提前约好与同事一起复核的时间。':''}
  }
  const packet={
   L02:'框架合同：“新增费用以双方确认的变更单为准。” 报价单绿勾旁只写“提交成功”。',
@@ -136,6 +159,10 @@ window.rotationRules=function({flags,matches,choice,selected,option,answer,lette
   M05:[['contract','附注未单列对外担保'],['bank','审议通过为未来动力 1,000 万元授信提供保证'],['chat','A 银行 2,000 万，B 银行 1,500 万，均为自身借款']]
  };
  function timeline(s){
+  if(s.compact||s.gaps?.length){
+   const log=s.path.map(({id})=>[RotationCore.scene(s,id).time,cases[id].title]);
+   return log.length>4?[log[0],log[1],...log.slice(-2)]:log
+  }
   const fight=choice(s,'L11')==='C';
   return s.track==='L'?[
     ['09:20','认识制衣厂的客户'],['09:45','拆开交期和单价'],['16:28',fight?'客户决定继续追款':'客户选择庭前调解'],['22:00','收到客户的六段语音']

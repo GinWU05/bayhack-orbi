@@ -30,7 +30,7 @@ function audible(){
  (on?ac.resume():ac.suspend()).catch(()=>{})
 }
 window.muteGame=muted=>{
- voice=muted;if(!voice)unlocked=true;audible()
+ voice=muted;if(voice)pendingOffer=false;else unlocked=true;audible()
 };
 document.addEventListener('visibilitychange',audible);
 // One shared, seamless bed of air for the quay and road. The noise also
@@ -80,6 +80,22 @@ window.foley=kind=>{
  o.source.start(t,Math.random()*2);o.source.stop(t+.37)
 };
 window.chime=(f=660)=>tone(f,.19,0,.022);
+// On a cold start the first camera frame can precede the output device by
+// several hundred ms. Queue this one cue, not a sound from every render frame.
+let pendingOffer=false;
+function deliverOffer(){
+ if(!pendingOffer||ac?.state!=='running')return;
+ pendingOffer=false;
+ const {phase,stage}=document.body.dataset;
+ if(voice||document.hidden||phase!=='shift'||!['morning','mail'].includes(stage))return;
+ tone(1318.51,.86,0,.044);tone(2640,.52,.006,.012);tone(1975.53,.74,.086,.024)
+}
+ac?.addEventListener('statechange',deliverOffer);
+window.offerDing=()=>{
+ if(!ac||voice)return;
+ if(!unlocked&&navigator.userActivation?.hasBeenActive)wakeSound();
+ pendingOffer=true;deliverOffer()
+};
 window.bayTone=bell=>{
  if(bell){
   tone(771,1.31,0,.047);tone(1157,1.89,.055,.022);tone(1540,1.21,.213,.014);

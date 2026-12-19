@@ -187,6 +187,8 @@ button:is(.primary,.pick,.team,.checkRow,.phrase):active:not(:disabled),#nextAct
 body:is([data-stage=play],[data-stage=desk]):has(#nextAction:not([hidden])) #subtitle{bottom:calc(5.4vh + 2.35em)}
 :is([data-stage=morning],[data-stage=night]) #subtitle{left:auto;right:var(--gutter);bottom:auto;top:calc(var(--top) + 4em);max-width:22em}
 #toast{bottom:8%;left:var(--gutter);box-shadow:var(--depth);background:#173b37;border:1px solid #ffde87;color:#fff4ce}
+/* Keep transient hints below the clock, clear of the subtitles and action buttons. */
+body:is([data-phase=shift],[data-phase=roam]) #toast{top:calc(var(--top) + 4.65 * var(--size));bottom:auto;max-width:min(46vw,calc(92vw - var(--side)));line-height:1.6}
 #drawer,#logbook{
  color:var(--ink);font-size:var(--size);line-height:1.7;padding:var(--pad);border:1px solid #fffdf2;
  background:linear-gradient(128deg,#fffef7,#fff9ec 74%,#fff6e0);box-shadow:var(--depth),inset 0 0 0 1px #eddcbb;
@@ -346,7 +348,7 @@ summary small{margin-left:.7em;font-weight:400}
 /* Focus on the walking character, especially on 21:9 displays. Match the
    poster, the movie and the refracted image for the entire title gesture. */
 #entryPoster,#reels video.standby{object-position:44% 88%}
-body[data-phase=launch]:not(.showingFilm) #entryPoster:not([hidden])~#stage{visibility:hidden}
+body[data-phase=launch] #stage{visibility:hidden}
 #launch{position:fixed;inset:0;isolation:isolate;user-select:none}
 /* The service panel stays independent of the scene HUD. */
 #chatShade{position:fixed;inset:0;z-index:29;background:linear-gradient(110deg,#122e2a34,#132f2975);animation:reveal .27s ease-out}
@@ -484,6 +486,9 @@ body.chatting :is(#roam,#utilities,#companion,#leave,#petPanel,#toast){visibilit
  background:#052955ec;box-shadow:0 3px 9px #01234135;font-size:14px;line-height:1.45
 }
 #voiceChoice{top:calc(4.8vh + clamp(42px,6.3vh,90px));cursor:pointer}
+#voiceChoice svg{color:#fff1cc;margin-right:-4px}
+#voiceChoice:has(:checked) svg{color:#ffd04e}
+#voiceChoice:hover{border-color:#fff3b5}
 #voiceChoice input{width:16px;height:16px;accent-color:#ffb824;cursor:pointer;margin:0}
 #voiceChoice:focus-within,#voiceDock button:focus-visible{outline:3px solid #ffc54a;outline-offset:3px}
 #voiceDock{top:2.5vh;right:50%;transform:translateX(50%);padding:5px 6px 5px 13px}
@@ -508,9 +513,6 @@ body.chatting :is(#shiftTop,#utilities,#nextAction,#subtitle,#drawer,#pins,#desk
  #companion{font-size:13px}
 }
 
-#launch #backdrop{position:absolute;left:2.65vw;bottom:4.4vh;border:1px solid #fffbda80;
- border-radius:30px;padding:.46em 1.1em;color:#fff9db;background:#052955dc;font-size:14px}
-#launch #backdrop:hover{background:#164676}
 #minimizeCall{margin-left:auto;order:10;background:#166757;color:#fffef6}
 body.chatting #showMore{display:none}
 #conversation .agentTitle{flex-wrap:wrap}
@@ -518,8 +520,8 @@ body.chatting #showMore{display:none}
 #voiceAlert{overflow-wrap:anywhere}
 #conversation :is(.vbtn,.ptab,.secondary,#replies button,#profile,#voiceCfgBtn,#closeChat):focus-visible{outline:3px solid #bc641f}
 
-/* The movie includes its own actor; the live pet belongs on the street only. */
-body[data-phase=launch]:has(#entryPoster:not([hidden])) #pet{display:none}
+/* The standby movie includes its own actor. */
+body[data-phase=launch] #pet{display:none}
 #conversation :where(#saySendBtn,#consentBar button,#connectAgent){
  border-radius:14px;padding:.54em 1em;font-weight:600;cursor:pointer;background:#fffaf1;border:1px solid #cabe9c
 }
