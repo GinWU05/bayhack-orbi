@@ -59,6 +59,16 @@ flowchart TD
 | 个人报告与长期档案 | 四页来信、五力记录、7 类法学延伸路径、**DeepSeek** 流式复盘与八维长期职业档案，支持跨月回访与 TXT 导出 |
 | 求职与外部衔接 | 公开岗位合规检索（`job-intelligence-cn/`，生成 Markdown 报告）与 **EigenFlux** 交接发布 |
 
+### 界面预览
+
+| 首页入口 | 开场问答与建档 |
+| --- | --- |
+| ![首页入口](docs/screenshots/01-home.png) | ![开场问答与建档](docs/screenshots/02-onboarding.png) |
+| **查收律所 Offer** | **沉浸式律所剧情** |
+| ![查收律所 Offer](docs/screenshots/03-offer.png) | ![沉浸式律所剧情](docs/screenshots/04-gameplay.png) |
+| **求职情报检索** | **EigenFlux 机会交接** |
+| ![求职情报检索](docs/screenshots/05-job-intel.jpg) | ![EigenFlux 机会交接](docs/screenshots/06-eigenflux.jpg) |
+
 ## 理论依据与评估逻辑
 
 Orbit 借鉴职业心理学、职业发展与游戏化评估相关理论，指导访谈、职业体验及反馈设计。
