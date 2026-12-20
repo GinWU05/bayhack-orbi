@@ -78,7 +78,6 @@ bayhack-orbi/
 ├── .env.example                # 脱敏环境变量示例（复制为 .env 使用）
 ├── LICENSE                     # GPL v3.0 开源许可证
 ├── PRODUCT_PLAN.md             # 产品方案文档
-├── SHA256SUMS                  # 构建与关键文件校验摘要
 ├── src/                        # 前端源码（场景、交互、桥梁事件与页面模板）
 ├── content/                    # 剧本原稿（scripts/）与编译后的结构化数据
 ├── art/                        # 角色、图标、对话背景及开场/片尾视频资源
