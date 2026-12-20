@@ -1,5 +1,7 @@
 # 第N种可能 · 湾畔律所
 
+面向大学生的 AI 职业体验网页应用（Orbit 律所 Demo）。AI 伙伴「小饼（Orbi）」带你试玩诉讼与非诉两条律所工作线，通过语音或文字复盘生成个人报告，帮你低成本看清职业方向。
+
 **[双击 index.html 试玩](index.html)** · 桌面 Chrome / Edge。首页循环、3D 场景、剧本、工作纸、小饼指引和片尾短片都已内嵌。打开「减少动态」可省去移动和拆信动画。
 
 ## 小饼和你的工作日
@@ -122,6 +124,6 @@ docker run --rm -p 8000:8000 --env-file .env bayhack-orbi
 
 ## 开发记录
 
-- 仓库完整保留 Git 提交历史（`2026-12-18` 至 `2026-12-19`，当前共 31 次提交，包含 `GinWU`、`W-Jerry1112`、`居君` 等团队成员的合并记录）。
+- 仓库完整保留 Git 提交历史（自 `2026-12-18` 起持续开发，包含 `GinWU`、`W-Jerry1112`、`居君` 等团队成员的提交与合并记录，可通过 `git log` 查看完整记录）。
 - **既有/第三方部分**：`vendor/` 下的 Three.js 构建文件与 `backend/requirements.txt` 中的开源依赖库。
-- **赛事期间新增工作**：双线互动剧本与提取器（`content/`、`tools/prepare_rotation.py`）、单文件构建与 3D/2D 场景交互（`src/`、`art/`、`tools/standalone.py`）、MOSS Live 实时语音与 DeepSeek 后端（`backend/`、`start.py`、`Dockerfile`）、复盘技能目录（`socratic-career-midwife/`）以及岗位检索与 EigenFlux 交接流程。
+- **赛事期间新增工作**：双线互动剧本与提取器（`content/`、`tools/prepare_rotation.py`）、单文件构建与 3D/2D 场景交互（`src/`、`art/`、`tools/standalone.py`）、MOSS Live 实时语音与 DeepSeek 后端（`backend/`、`start.py`、`Dockerfile`）、复盘技能目录（`socratic-career-midwife/`）以及公开岗位检索技能（`job-intelligence-cn/`）与 EigenFlux 交接流程。
