@@ -1,5 +1,8 @@
 # 第N种可能 · 湾畔律所
 
+一句话介绍：
+我们是一款 Ai 职业成长探索类游戏，先收集用户独特的上下文，用 ai 生成每个人独特的剧情类游戏，沉浸式带领用户体验职场，并完成职业测评，ai 分析生成职业画像，agent 带着用户的职业倾向和职业画像到公开市场对接招聘 agent，并推荐岗位，从而完成职业探索到职位推荐的闭环。
+
 ## 项目介绍
 
 **第N种可能 · 湾畔律所**（Orbit 律所 Demo）是面向大学生的 AI 职业陪伴与沉浸式体验网页应用，以法学生为首个垂直场景。
@@ -16,7 +19,7 @@
 - **基于真实行为的职业复盘**：四页来信与五力记录紧扣玩家在案件中的选择与体感，把事实、偏好与下一步探索建议讲清楚。
 - **全栈一体，授权自主**：由 Python 后端提供实时语音、流式对话、岗位检索与 SQLite 存档，语音采集、游戏记录与长期记忆均按需授权，随时可查、可导出、可清空。
 
-运行 `python start.py` 启动服务后，用桌面 Chrome / Edge 访问 `http://127.0.0.1:8000/` 体验完整功能（详见[运行步骤](#运行步骤)）；开启「减少动态」可省去移动和拆信动画。
+在项目根目录创建 `.env` 并运行 `python start.py` 启动后端服务后，用桌面 Chrome / Edge 访问 `http://127.0.0.1:8000/` 体验完整功能（详见[运行步骤](#运行步骤)）；开启「减少动态」可省去移动和拆信动画。
 
 ## 功能说明
 
@@ -90,32 +93,54 @@ bayhack-orbi/
 
 ## 运行步骤
 
+本项目需先在根目录创建 `.env` 并启动后端服务，以启用前端托管、MOSS Live 实时语音、DeepSeek 流式对话与八维档案、公开岗位检索及 EigenFlux 交接。以下所有命令均在项目根目录执行（需 Python 3.11 或 3.12；macOS / Linux 如默认使用 `python3`，将命令中的 `python` 替换为 `python3` 即可）。
+
 ### 方式一：本机启动（推荐）
 
-本项目需启动后端服务以启用前端托管、MOSS Live 实时语音、DeepSeek 对话与八维档案、公开岗位检索及 EigenFlux 交接。请在项目根目录打开终端（需 Python 3.11 或 3.12）：
+1. **创建 `.env` 配置文件**（已有 `.env` 时不要覆盖）：
 
-1. 安装依赖：
+```sh
+# macOS / Linux
+cp .env.example .env
+
+# Windows PowerShell
+Copy-Item .env.example .env
+```
+
+打开根目录 `.env` 填入实际密钥（完整字段说明见 [.env.example](.env.example)，`.env` 已被 `.gitignore` 忽略，请勿提交真实密钥）：
+
+- `MOSS_API_KEY`（或逗号分隔的多组 `MOSS_API_KEYS`，遇限流自动切换）：启用 MOSS Live 1.1 实时语音通话。
+- `DEEPSEEK_API_KEY`（默认使用 `DEEPSEEK_BASE_URL=https://api.deepseek.com`、`DEEPSEEK_MODEL=deepseek-flash`）：启用流式文字对话、八维画像提取、长期记忆与复盘。
+- 其余配置（`ORBI_DB_PATH`、`SKILL_DIR`、`JOB_INTEL_SKILL_DIR`、`MOSS_PROMPT_DIR`、`PORT` 等）均已提供默认值，一般无需修改；数据库文件 `backend/data/orbi_agent.db` 会在首次启动时自动创建。
+
+2. **安装后端依赖**：
 
 ```sh
 python -m pip install -r backend/requirements.txt
 ```
 
-2. 配置环境变量：复制根目录 [.env.example](.env.example) 为 `.env`（已有配置不要覆盖），填入 `MOSS_API_KEY`（或 `MOSS_API_KEYS`）和 `DEEPSEEK_API_KEY`，也可直接通过系统环境变量提供。不要把密钥放进前端页面或提交到 Git。
-
-3. 启动服务：
+3. **启动服务并打开页面**：
 
 ```sh
 python start.py
 ```
 
-浏览器会自动打开 [本机游戏](http://127.0.0.1:8000/)。如果端口被占用，运行 `python start.py --port 8001`。终端保持开启，按 Ctrl+C 停止服务。也可以运行 `python start.py --no-browser` 后手动打开终端显示的网址。
+服务默认监听 `127.0.0.1:8000` 并自动在默认浏览器打开 `http://127.0.0.1:8000/`（建议使用桌面 Chrome / Edge，健康检查地址为 `http://127.0.0.1:8000/api/health`）。常用参数：
+
+- 端口被占用：`python start.py --port 8001`（也可用 `.env` 中的 `PORT` 指定）
+- 仅启动服务、不自动打开浏览器：`python start.py --no-browser`
+- 停止服务：在终端按 `Ctrl+C`
 
 ### 方式二：Docker 容器启动（可选）
+
+请先完成上面第 1 步在根目录创建并填写 `.env`，再构建并运行镜像（容器内监听 `0.0.0.0:8000`）：
 
 ```sh
 docker build -t bayhack-orbi .
 docker run --rm -p 8000:8000 --env-file .env bayhack-orbi
 ```
+
+启动后在桌面浏览器访问 `http://127.0.0.1:8000/`。如需容器重启后保留 SQLite 数据，可追加挂载 `-v "$(pwd)/backend/data:/app/backend/data"`。
 
 > 注：未启动后端时直接用浏览器打开 `index.html` 仅可预览静态前端剧情，实时语音、流式对话、八维长期档案、公开岗位检索与 EigenFlux 交接均依赖后端服务。
 
@@ -129,10 +154,12 @@ docker run --rm -p 8000:8000 --env-file .env bayhack-orbi
   - `websockets>=14.0`：MOSS Live 实时语音 WebSocket 桥接
   - `python-dotenv>=1.0.0`：读取根目录 `.env` 配置
   - `httpx>=0.27.0`、`pydantic>=2.0.0`：外部 HTTP 请求与数据校验
-- **外部服务配置**（均通过 `.env` 配置，脱敏示例见 [.env.example](.env.example)，不含真实密钥）：
+  - `job-intelligence-cn/scripts/job_intel.py` 仅使用 Python 标准库，无需额外安装依赖。
+- **外部服务与工具配置**（密钥通过 `.env` 配置，脱敏示例见 [.env.example](.env.example)）：
   - **MOSS Live**（`MOSS_API_KEY` / `MOSS_API_KEYS`、`MOSS_REALTIME_URL`、`MOSS_MODEL`、`MOSS_VOICE_ID`）：全双工实时语音通话。未配置时可降级为文字对话或浏览器本机录音。
   - **DeepSeek API**（`DEEPSEEK_API_KEY`、`DEEPSEEK_BASE_URL`、`DEEPSEEK_MODEL`）：流式文字对话、八维画像提取、长期记忆与报告复盘。
-  - **岗位检索与 EigenFlux 交接**：通过后端 `/api/job-intel/*` 与 `/api/eigenflux/*` 路由提供。
+  - **公开岗位检索**：通过后端 `/api/job-intel/*` 调用 `job-intelligence-cn/` 合规采集公开招聘页面并生成 Markdown 报告。
+  - **EigenFlux 交接**：通过后端 `/api/eigenflux/*` 提供；若要在界面内一键直接发布，本机需已安装并登录 `eigenflux` CLI（未安装时仍可复制生成的 Agent 描述与指令手动交接）。
 
 ## 来源与授权
 
@@ -151,12 +178,3 @@ docker run --rm -p 8000:8000 --env-file .env bayhack-orbi
 - 仓库完整保留 Git 提交历史（自 `2026-12-18` 起持续开发，包含 `GinWU`、`W-Jerry1112`、`居君` 等团队成员的提交与合并记录，可通过 `git log` 查看完整记录）。
 - **既有/第三方部分**：`vendor/` 下的 Three.js 构建文件与 `backend/requirements.txt` 中的开源依赖库。
 - **赛事期间新增工作**：双线互动剧本与提取器（`content/`、`tools/prepare_rotation.py`）、单文件构建与 3D/2D 场景交互（`src/`、`art/`、`tools/standalone.py`）、MOSS Live 实时语音与 DeepSeek 后端（`backend/`、`start.py`、`Dockerfile`）、复盘技能目录（`socratic-career-midwife/`）以及公开岗位检索技能（`job-intelligence-cn/`）与 EigenFlux 交接流程。
-
-## 继续开发
-
-- 两份队友剧本副本在 `content/scripts/`，提取器只读取数据，不执行外来文本或演示页。`python -B -X utf8 tools/prepare_rotation.py --check` 检查原文摘要和编译物。换稿前核对来源、版本及选项结构，再更新提取器的 `PIN`，重新生成并按 [验收手册](qa/ACCEPTANCE.md) 复测。旧版本进度保留在旧键，不猜测题目映射。
-- 角色、工作图标和对话背景在 `art/orbi/pair/`，原始 SVG 作为参考留存，不注入运行页。`art/orbi/cinema/standby.mp4` 是开场原片同尺寸、同帧数的静音快启副本，原片和片尾片均保留。解码期间先用同一片源的八帧小饼动作衔接，视频播放立刻撤下这层，首页不再同时渲染另一套三维场景。系统「减少动态」开启时会保留静态画面，可用右上角恢复。
-- [结构化原文](content/rotation-scripts.js) 由 [提取器](tools/prepare_rotation.py) 生成。演出与人物对应 [rotation.js](content/rotation.js)，回音、条件、复盘在 [rotation-rules.js](content/rotation-rules.js)，材料节选和实物内容在 [rotation-props.js](content/rotation-props.js)。新案件需同步调整这三份数据与试走路径，不是任意 Markdown 自动导入。真实业务包须由业务方授权、脱敏、核验。
-- 锚点与槽位沿用 `client/chat/contract/bank/report`，对照使用 contract 与 bank。入口源码是 src/index.template。在当前目录运行 python tools/standalone.py 生成 index.html。不要手改生成物。旧模型与截图只作留档。
-- [bridge.js](src/bridge.js) 的 v1 事件名不变。到所选组时发一次 scene.enter（packId 为 ORBIT-L 或 ORBIT-M），另有 scene.focus / question / handoff / reflect / exit，载荷只用标识、位置、序号和数量。游戏事件不发送自由文字、音频或真实资料。小饼与 NPC 使用本地字幕、表情和环境音。队友的 [后端](backend/) 和 [技能](socratic-career-midwife/) 不由离线入口加载，真实语音、外部资料和报告服务待另行联调。
-- [验收命令](qa/ACCEPTANCE.md) · [实机记录和恢复方法](qa/rotation/RESULTS.md) · [Three.js 许可](vendor/THREE-LICENSE.txt)。
