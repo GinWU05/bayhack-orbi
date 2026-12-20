@@ -27,14 +27,14 @@ window.CareerLetter=(()=>{
  function plain(m){
   const a=m.atlas,lines=['小饼的来信 · 职业探索手记　/　第 '+m.version+' 版',m.salut,m.track,m.outcome.title,...m.outcome.lines,
    '',...m.note,'','可能的自己',...a.possible.map(x=>x.title+' · '+x.sample.id+' '+x.sample.choice),
-   '','工作偏好（自述与多次同向观察，不是评分）',...a.traits.map(x=>x.name+'：'+x.lean+' '+x.source),'','五力记录'];
+   '','工作偏好（自述与多次同向观察，不是评分）',...a.traits.map(x=>x.name+'：'+x.lean+' '+x.source),'','能力足迹'];
   for(const x of a.axes){
    lines.push('',x.name+' · '+x.tag,x.message);
    for(const v of x.examples)lines.push(v.id+' '+v.scene+'　'+v.choice,v.effect,...v.feelings);
    lines.push('可以试试：'+x.advice)
   }
   lines.push('','我的决定',...m.decisions.map(d=>d.id+' '+d.scene+' '+d.choice+' '+d.tags),'','当时的体感',...m.survey,'','三条并行的路径');
-  for(const r of a.plans)lines.push('',r.label+' · '+r.name,r.do,'线索：'+r.why,'未知：'+r.unknown,'上限：'+r.limit,'试验：'+r.try,'复盘：'+r.review);
+  for(const r of a.plans)lines.push('',r.label+' · '+r.name,r.do,'线索：'+r.why,'未知：'+r.unknown,'上限：'+r.limit,'模拟工作练习：'+r.try,'复盘：'+r.review);
   for(const r of [a.policy,...a.openings].filter(Boolean))lines.push('',r.title,r.source+' · '+r.verifiedAt,r.url,r.learn);
   if(m.visits.length)lines.push('','回访记录'+(m.version>25?'（最近 24 次）':''));
   for(const v of m.visits)lines.push('',v.date,'我的近况：'+v.text,'小饼的建议：'+v.advice,'约好的下一步：'+v.action);

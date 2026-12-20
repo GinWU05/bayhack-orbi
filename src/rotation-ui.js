@@ -141,8 +141,7 @@ window.RotationUI=(()=>{
     bar(primary('journal','看片尾，收来信'));
    case 'journal':return head('湾畔律所　/　见习手记',t.title)+para(R.outcome(s).title,'carry')+
     para('你做了 '+s.path.length+' 次决定。可以回看工作底稿，也可以打开小饼写给你的信。')+
-    '<div class="ji-entry">'+para('看完这份手记后，你可以主动输入城市、方向或实习/校招偏好，由小饼启动公开岗位检索并生成可下载的 .md 报告。','fine')+
-    bar(primary('job-intel','查找心仪岗位'))+'</div>'+
+    btn('job-intel','查找心仪的岗位','findJob')+
     '<div class="revisit">'+btn('history','回看决定与原件','under')+btn('save','下载手记 TXT','under')+
     btn('restart','重新体验','under')+'</div>'+bar(btn('movie','重播短片'),primary('letter','打开来信'))
   }

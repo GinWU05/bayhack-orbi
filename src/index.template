@@ -126,7 +126,7 @@
   <button type="button" id="movieSound" data-post="sound">静音</button>
   <button type="button" id="movieSkip" data-post="skip">跳过，读来信　›</button>
  </nav>
- <div id="postSheet" hidden></div>
+ <div id="postSheet" style="--letter-stock:url('art/orbi/pair/kraft.webp');--sleeve:url('art/orbi/pair/sleeve.webp');--seal:url('art/orbi/pair/seal.webp');--desk:url('art/orbi/pair/writing.webp')" hidden></div>
 </dialog>
 <div id="chatShade" hidden></div>
 <section id="conversation" aria-label="和小饼对话" hidden>
@@ -211,7 +211,7 @@
 <script src="src/desk.js"></script><script src="src/colleagues.js"></script><script src="src/rotation-sets.js"></script><script src="src/gestures.js"></script><script src="src/craft.js"></script><script src="src/office.js"></script>
 <script src="src/studio.js"></script>
 <script src="src/paths.js"></script><script src="src/walk.js"></script>
-<script src="src/moss-voice.js"></script><script src="src/orbi-agent.js"></script><script src="src/job-intel.js"></script><script src="src/eigenflux.js"></script><script src="src/companion.js"></script>
+<script src="src/moss-voice.js"></script><script src="src/orbi-agent.js"></script><script src="src/search-biscuit.js"></script><script src="src/job-intel.js"></script><script src="src/eigenflux.js"></script><script src="src/companion.js"></script>
 <script src="src/rotation-ui.js"></script><script src="content/career.js"></script><script src="content/revisit.js"></script><script src="src/career-atlas.js"></script><script src="src/letter-report.js"></script>
 <script src="src/stationery.js"></script><script src="src/opening-card.js"></script><script src="content/opening.js"></script><script src="src/intro-recorder.js"></script><script src="src/pair-voice.js"></script><script src="src/pair-visit.js"></script><script src="src/finale.js"></script>
 <script src="src/rotation.js"></script>

@@ -58,7 +58,16 @@
   }
   recorder.open()
  }
+ let phoneResult=null;
+ function returnToPhone(reopen,count){
+  if(menu||s?.stage!=='journal')return;
+  phoneResult=reopen;
+  api.offer.message({...U.mail(s),id:'job-results',channel:'求职情报',title:'搜索结果',
+   body:count?'找到了 '+count+' 条招聘信息。':'暂时没找到匹配的机会。',sub:'',footer:'点开求职情报'},true);
+  api.go('jobs')
+ }
  const ending=createFinale({
+  returnToPhone,
   voiceOff(){entryVoice.cancel();PairVoice.stop();if(browsing)return;futurePort.cancel();roomSound('');api.enable(false);walker.stop()},
   saved(value){
    if(browsing){
@@ -147,6 +156,7 @@
   placeTools()
  }
  function presentTitle(){
+  phoneResult=null;
   dismiss();if(!recorder.active)recorder.clear();
   dwell(true);undoPoint=null;walkPage=null;routeTarget='';
   window.entryVoice.cancel();$('guideDock').hidden=$('companion').hidden=true;
@@ -613,6 +623,7 @@
  drawer.addEventListener('input',input);drawer.addEventListener('change',input);
  dialog.addEventListener('change',input);
  function changeTime(target,undo=false){
+  phoneResult=null;
   if(!target)return;
   dwell(true);clearTimeout(saveTimer);
   if(s.walk)s.pose={...walker.pose};
@@ -758,7 +769,7 @@
     const trackLabel=s.track==='M'?'并购律师线（非诉讼方向体验）':'诉讼律师线（争议解决方向体验）';
     if(a==='job-intel'){
      const careerContext=[trackLabel,againText?'再试意愿：'+againText:''].filter(Boolean).join(' · ');
-     window.orbiJobIntel?.open({track:s.track,careerContext})
+     window.orbiJobIntel?.open({track:s.track,careerContext,onPhone:returnToPhone})
     }else window.orbiEigenFlux?.open({track:s.track,againText,tiringText,supportText:''});
     return
    }
@@ -787,7 +798,7 @@
   pressTime=performance.now();dispatch(a,b,c,el)
  });
  document.addEventListener('keydown',ev=>{
-  if(recorder.active||OrbiLooks.active||window.PairVisit?.active||browsing)return;
+  if(recorder.active||OrbiLooks.active||window.PairVisit?.active||browsing||dialog.classList.contains('jobFlow'))return;
   if(ev.isComposing||ev.repeat||ev.defaultPrevented||ev.ctrlKey||ev.metaKey||ev.altKey||ev.target.matches('textarea,input,select,[contenteditable]'))return;
   if(!menu&&s&& (ev.key==='Home'||ev.code==='KeyG')){
    ev.preventDefault();ev.stopImmediatePropagation();
@@ -824,7 +835,8 @@
  window.chooseJob=()=>dispatch(s.stage==='reflect'?'history':'phone');
  window.takeKeys=()=>dispatch('depart');
  window.offerDetails=()=>{
-  if(s.stage==='mail')dispatch('depart');
+  if(s.stage==='journal'&&api.mode==='jobs')phoneResult?.();
+  else if(s.stage==='mail')dispatch('depart');
   else if(s.stage==='night')dispatch('phone');
   else if(s.stage==='reflect')drawer.querySelector('textarea')?.focus()
  };

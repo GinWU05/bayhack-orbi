@@ -1,375 +1,236 @@
-// User-triggered job intelligence UI panel for bayhack-orbi.
-// Flow: After viewing the journal/career report, the user enters a free-form
-// prompt to search nationwide public job postings via `/api/job-intel/search`.
-// The backend persists a standard Markdown report (`job_intelligence.md`), while
-// this module renders the structured payload in the frontend's native card UI
-// and offers a one-click `.md` download.
+// One modal, four views. Presentation only; source selection and checks stay on the service.
 'use strict';
-window.orbiJobIntel = (function () {
- const $ = id => document.getElementById(id);
- const esc = v => String(v ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
-
- let lastResult = null;
- let currentContext = { track: '', careerContext: '' };
- let busy = false;
-
- function apiBase() {
-  if (location.protocol === 'http:' || location.protocol === 'https:') return location.origin;
-  return 'http://127.0.0.1:8000';
+window.orbiJobIntel=(()=>{
+ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const base=location.protocol==='file:'?'http://127.0.0.1:8000':location.origin;
+ const motion=()=>!document.body.classList.contains('still');
+ const curve='cubic-bezier(.2,.76,.24,1)';
+ const xButton='<button type="button" aria-label="关闭" class="ji-dismiss" data-ji="close">×</button>';
+ const avatar='<img src="art/orbi/pair/jobseeker.webp" alt="" draggable="false">';
+ function href(value){
+  try{
+   const u=new URL(value);
+   return /^https?:$/.test(u.protocol)&&!u.username&&!u.password?u.href:''
+  }catch{return ''}
  }
-
- function quickPrompts(track) {
-  if (track === 'M') {
-   return [
-    '大三法学生，想在全国或长三角找非诉、并购相关的实习，近30天',
-    '全国法务、合规与知识产权校招或实习机会，近45天',
-    '北京上海深圳律所实习律师与律师助理，近30天',
-   ];
+ // Some official URLs represent dozens of branches. The title stays singular;
+ // no employer or city is lost in the compact view.
+ const clean=v=>typeof v==='string'?v.replace(/\s+/g,' ').trim():'';
+ const unique=items=>[...new Set(items.map(clean).filter(Boolean))];
+ const split=v=>unique((typeof v==='string'?v:'').split(/[\/／|｜;；\n]+/));
+ const printable=v=>clean(v).replace(/\s*[\/／|｜]+\s*/g,'、');
+ function geography(r){
+  const inText=clean(r.evidence_excerpt).match(/(?:工作地点|实习地点|工作城市|工作地)\s*[:：]\s*([\u4e00-\u9fff、/／·]{2,28})(?=$|[;；。！,，\s])/);
+  const raw=clean(r.location_text)||inText?.[1]||'';
+  const sites=unique(raw.split(/[、,，;；/／|｜]/)).filter(x=>!['未标注','未限定','未知','待定','不限'].includes(x));
+  if(sites.length)return {label:'工作地',list:sites};
+  // Registry coverage is not the address of a job.
+  const regions=Array.isArray(r.regions)?r.regions:[];
+  const cities=unique(regions.map(v=>clean(v?.city)||clean(v?.province))).filter(v=>!['全国','未限定','未标注'].includes(v));
+  return {label:'来源地区',list:cities}
+ }
+ function row(r,i){
+  const url=href(r.url)||href(r.application_url);
+  const names=split(r.employer),sources=split(clean(r.source_name).replace(/\s*[-—–｜|]\s*招聘$/,''));
+  const official=['employer_official','industry_association','government','university_official'].includes(r.source_type);
+  const isIndex=r.record_type==='recruitment_page';
+  const title=printable(r.display_title||r.title);
+  const org=(names.length>1&&r.source_type==='employer_official'&&sources[0])||names[0]||sources[0]||title||'公开招聘';
+  const secondary=sources.filter(n=>n!==org&&!names.includes(n));
+  const source=names.length&&r.source_type!=='employer_official'?secondary.shift():'';
+  const other=unique([...names.filter(n=>n!==org),...secondary]);
+  const date=clean(r.published_at).match(/^\d{4}-\d{2}-\d{2}/)?.[0];
+  const job=!isIndex&&title!==org?title:'';
+  const type=printable(r.employment_type);
+  const badge=isIndex&&type?'<span class="ji-kind">'+esc(type)+'</span>':'';
+  const info=unique([job,source,!isIndex&&type,date?date+' 发布':'']);
+  const {list,label}=geography(r);
+  const more=other.length||list.length>3;
+  const detailsId='ji-places-'+i;
+  const item=more?'<button type="button" class="ji-expand" data-ji="expand" aria-controls="'+detailsId+'" aria-expanded="false">'+
+   (other.length?(org.includes('律师事务所')?'分所信息':'机构详情'):'全部地区')+'<i>⌄</i></button>':'';
+  const cities=list.slice(0,list.length>3?2:3).map(printable).join('、');
+  const count=list.length>3?'<span class="ji-count-places">等 '+list.length+' 地</span>':'';
+  const place=list.length?'<small'+(label==='工作地'?' class="ji-explicit"':'')+'>'+label+'</small><span>'+esc(cities)+count+'</span>':'<span>见原文</span>';
+  const extra=more?'<div class="ji-extra" id="'+detailsId+'" inert><div><dl>'+
+   (other.length?'<dt>相关机构</dt><dd class="ji-firms">'+other.map(n=>'<span>'+esc(n)+'</span>').join('')+'</dd>':'')+
+   (list.length>3?'<dt>'+label+'</dt><dd>'+list.map(n=>'<span>'+esc(printable(n))+'</span>').join('')+'</dd>':'')+
+   '</dl></div></div>':'';
+  const link=url?'<a class="ji-origin" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer" aria-label="'+esc(org+'，'+(job?job+'，':'')+'打开原文')+'">'+
+    (official?'打开官方原文':'打开原文')+' <i>↗</i></a>':'<span class="ji-nolink">暂无原文</span>';
+  return '<article class="ji-record"><div class="ji-row">'+
+   '<span class="ji-index">'+String(i+1).padStart(2,'0')+'</span>'+
+   '<div class="ji-source"><div><b>'+esc(org)+'</b>'+badge+item+'</div>'+
+    (info.length?'<small>'+info.map(v=>'<span>'+esc(v)+'</span>').join('')+'</small>':'')+'</div>'+
+   '<div class="ji-base">'+place+'</div>'+link+'</div>'+extra+'</article>'
+ }
+ function summaryLine(records,summary){
+  const pages=records.filter(r=>r.record_type==='recruitment_page').length;
+  const notices=records.length-pages;
+  const entries=[];
+  if(notices)entries.push(notices+' 条招聘信息');
+  if(pages)entries.push(pages+' 个招聘主页');
+  const {probed_count:count,probe_pass:passed}=summary||{};
+  const checked=Number.isInteger(count)&&Number.isInteger(passed)&&count>0&&passed>=0&&passed<=count;
+  if(checked)entries.push('已核查 '+count+' 个来源，其中 '+passed+' 个通过');
+  return entries.length?'<div class="ji-count">'+entries.map(t=>'<span>'+t+'</span>').join('')+'</div>':''
+ }
+ function open(options={}){
+  const dialog=document.getElementById('logbook');
+  if(!dialog||dialog.open)return;
+  let prompt=options.query||'',limit=options.limit||10,records=options.records,summary=options.summary;
+  let active=null,request=null,closing=false,resultsTop=0;
+  const life=new AbortController();
+  const mask=document.createElement('div');
+  mask.className='ji-mask';
+  dialog.replaceChildren(mask);
+  dialog.classList.add('jobFlow');
+  const listen=(type,callback)=>dialog.addEventListener(type,callback,{signal:life.signal});
+  function clear(){
+   request?.abort();life.abort();
+   dialog.classList.remove('jobFlow');
+   delete dialog.dataset.jobs;
+   for(const el of dialog.querySelectorAll('.ji-screen,.ji-mask'))el.remove()
   }
-  if (track === 'L') {
-   return [
-    '北京上海广州深圳诉讼争议解决实习律师，近30天',
-    '全国法院检察院选调生与公务员法律岗，近45天',
-    '长三角或成渝地区律师助理与法务实习，近30天',
-   ];
+  function finish(next){
+   if(closing)return;
+   closing=true;request?.abort();
+   // Fade the letter beneath the scrim, without flashing it on the way to the phone.
+   next?.();
+   const done=()=>{if(life.signal.aborted)return;dialog.close();clear()};
+   if(!motion())return done();
+   active.inert=true;
+   active.animate([{opacity:getComputedStyle(active).opacity,transform:getComputedStyle(active).transform},{opacity:0,transform:'translateY(16px) scale(.965)'}],
+    {duration:310,easing:curve,fill:'forwards'});
+   mask.animate([{opacity:getComputedStyle(mask).opacity},{opacity:0}],{duration:next?560:390,easing:'ease-in-out',fill:'forwards'}).onfinish=done
   }
-  return [
-   '全国法律/律所与企业法务实习机会，近30天',
-   '长三角和珠三角非诉、合规、知识产权校招，近45天',
-   '全国法检与事业单位公开招聘，近45天',
-  ];
- }
-
- function regionLabel(rec) {
-  const regs = Array.isArray(rec?.regions) ? rec.regions : [];
-  if (!regs.length) return '全国/未限定';
-  const parts = new Set();
-  for (const r of regs) {
-   const label = [r?.province, r?.city].filter(Boolean).join('/');
-   if (label) parts.add(label);
-  }
-  return parts.size ? [...parts].join('；') : '未标注';
- }
-
- function safeHref(url) {
-  try {
-   const u = new URL(String(url || ''));
-   return (u.protocol === 'http:' || u.protocol === 'https:') ? u.href : '';
-  } catch {
-   return '';
-  }
- }
-
- function renderTagRow(items, cls = '') {
-  if (!items || !items.length) return '';
-  return `<div class="ji-tags">${items.map(t => `<span class="ji-tag ${cls}">${esc(t)}</span>`).join('')}</div>`;
- }
-
- function renderSearchForm(dialog, errorMsg = '') {
-  const tips = quickPrompts(currentContext.track);
-  const presetPrompt = lastResult?.parsed_prompt?.raw_prompt || tips[0];
-  dialog.classList.add('ji-dialog');
-  dialog.innerHTML = `
-   <div class="ji-head">
-    <div>
-     <small class="ji-kicker">报告后的下一步 · 公开岗位检索</small>
-     <h2 id="bookTitle">查找心仪的就职机会</h2>
-    </div>
-    <button type="button" class="ji-close" data-ji="close" aria-label="关闭">×</button>
-   </div>
-   <p class="ji-lead">基于你的探索报告，主动输入期望城市、方向或实习/校招偏好。小饼会启动 <code>job-intelligence-cn</code> 在全国公开招聘来源中低频核验并生成 <strong>.md</strong> 抓取报告，同时按卡片格式在这里呈现。</p>
-   ${currentContext.careerContext ? `<p class="ji-context">当前参照方向（非判决）：${esc(currentContext.careerContext)}</p>` : ''}
-   ${errorMsg ? `<div class="ji-error" role="alert">${esc(errorMsg)}</div>` : ''}
-   <form id="jiForm" class="ji-form">
-    <label class="ji-label" for="jiPrompt">你想找什么样的机会？</label>
-    <textarea id="jiPrompt" name="prompt" rows="3" maxlength="500" placeholder="例如：我是大三法学生，想在全国或长三角找非诉、并购相关的实习，近30天" required>${esc(presetPrompt)}</textarea>
-    <div class="ji-chips">
-     ${tips.map((t, i) => `<button type="button" class="ji-chip" data-ji="preset" data-i="${i}">${esc(t)}</button>`).join('')}
-    </div>
-    <div class="ji-options">
-     <label><span>时间窗口</span>
-      <select id="jiDays">
-       <option value="15">近 15 天</option>
-       <option value="30" selected>近 30 天</option>
-       <option value="45">近 45 天</option>
-       <option value="90">近 90 天</option>
-      </select>
-     </label>
-     <label><span>探测来源上限</span>
-      <select id="jiMaxSources">
-       <option value="6">快速（6 个来源）</option>
-       <option value="10" selected>标准（10 个来源）</option>
-       <option value="16">扩展（16 个来源）</option>
-      </select>
-     </label>
-     <label class="ji-check">
-      <input type="checkbox" id="jiIncludeNat" checked>
-      <span>包含全国官方来源</span>
-     </label>
-    </div>
-    <p class="ji-note">只访问公开页面并实时检查 robots.txt；遇到验证码、登录墙或禁止抓取立即停止。不打分、不算适合度百分比、不收集联系人邮箱或电话。</p>
-    <div class="ji-actions">
-     <button type="button" class="ji-btn" data-ji="close">返回手记</button>
-     ${lastResult ? '<button type="button" class="ji-btn" data-ji="show-last">查看上次结果</button>' : ''}
-     <button type="submit" class="ji-btn ji-prime">启动检索并生成报告</button>
-    </div>
-   </form>
-   <div id="jiRecent"></div>
-  `;
-
-  const form = $('jiForm');
-  form?.addEventListener('submit', e => {
-   e.preventDefault();
-   runSearch(dialog);
-  });
-
-  dialog.querySelectorAll('[data-ji]').forEach(btn => {
-   btn.onclick = () => {
-    const act = btn.dataset.ji;
-    if (act === 'close') dialog.close();
-    else if (act === 'preset') {
-     const ta = $('jiPrompt');
-     if (ta) ta.value = tips[Number(btn.dataset.i)] || '';
-     ta?.focus();
-    } else if (act === 'show-last' && lastResult) {
-     renderResults(dialog, lastResult);
-    }
-   };
-  });
-
-  loadRecentRuns(dialog);
- }
-
- async function loadRecentRuns(dialog) {
-  const box = $('jiRecent');
-  if (!box) return;
-  try {
-   const res = await fetch(`${apiBase()}/api/job-intel/status`);
-   if (!res.ok) return;
-   const data = await res.json();
-   const runs = Array.isArray(data?.recent_runs) ? data.recent_runs : [];
-   if (!runs.length) return;
-   box.innerHTML = `
-    <details class="ji-recent">
-     <summary>历史抓取报告（${runs.length}）</summary>
-     <ul>
-      ${runs.slice(0, 5).map(r => `
-       <li>
-        <button type="button" class="ji-link" data-run="${esc(r.run_id)}">${esc(r.title || r.run_id)}</button>
-        <a class="ji-mini-dl" href="${esc(apiBase() + r.markdown_url)}" download>下载 .md</a>
-       </li>`).join('')}
-     </ul>
-    </details>
-   `;
-   box.querySelectorAll('[data-run]').forEach(el => {
-    el.onclick = async () => {
-     const rid = el.dataset.run;
-     try {
-      const r = await fetch(`${apiBase()}/api/job-intel/runs/${encodeURIComponent(rid)}`);
-      if (!r.ok) throw new Error('读取失败');
-      lastResult = await r.json();
-      renderResults(dialog, lastResult);
-     } catch {
-      renderSearchForm(dialog, '未能读取该历史报告，请确认本机服务正在运行。');
-     }
-    };
-   });
-  } catch {
-   // Offline or standalone file mode: keep silent until user submits
-  }
- }
-
- function renderLoading(dialog, prompt) {
-  dialog.classList.add('ji-dialog');
-  dialog.innerHTML = `
-   <div class="ji-head">
-    <div>
-     <small class="ji-kicker">job-intelligence-cn 运行中</small>
-     <h2 id="bookTitle">正在核验全国公开招聘来源…</h2>
-    </div>
-   </div>
-   <div class="ji-loading">
-    <span class="ji-spinner" aria-hidden="true"></span>
-    <div>
-     <p><strong>检索提示词：</strong>${esc(prompt)}</p>
-     <p class="ji-note">正在依次执行：提示词解析 → 候选来源筛选 → 实时 robots/反爬门禁探测 → 低频采集与脱敏 → 生成 <code>job_intelligence.md</code> 与自动审计。通常需要 15–60 秒。</p>
-    </div>
-   </div>
-  `;
- }
-
- function renderResults(dialog, data) {
-  dialog.classList.add('ji-dialog');
-  const s = data?.summary || {};
-  const parsed = data?.parsed_prompt || {};
-  const records = Array.isArray(data?.records) ? data.records : [];
-  const probes = Array.isArray(data?.probes) ? data.probes : [];
-  const blockedProbes = probes.filter(p => p.status !== 'pass');
-  const dlUrl = `${apiBase()}${data?.markdown_url || ''}`;
-  const auditStatus = data?.audit?.status || 'UNKNOWN';
-  const auditScope = data?.audit_scope || '原始产物审计';
-
-  const parsedTags = [];
-  if (parsed.nationwide) parsedTags.push('范围：全国');
-  (parsed.region_groups || []).forEach(g => parsedTags.push(g));
-  (parsed.cities || []).forEach(c => parsedTags.push(c));
-  (parsed.provinces || []).forEach(p => { if (!(parsed.cities || []).includes(p)) parsedTags.push(p); });
-  (parsed.industries || []).forEach(i => parsedTags.push(i));
-  (parsed.employment_types || []).forEach(e => parsedTags.push(e));
-  (parsed.keywords || []).forEach(k => parsedTags.push(`#${k}`));
-
-  const cardsHtml = records.length ? records.map((rec, idx) => {
-   const href = safeHref(rec.url);
-   const isSummaryPage = rec.record_type === 'recruitment_page';
-   const displayTitle = String(rec.display_title || rec.title || '未命名条目');
-   const displayExcerpt = String(rec.display_excerpt || '').trim();
-   const displayNote = String(rec.display_note || '').trim();
-   const kwHits = Array.isArray(rec.matched_keywords) ? rec.matched_keywords : [];
-   const indTags = Array.isArray(rec.industries) ? rec.industries : [];
-   return `
-    <article class="ji-card">
-     <div class="ji-card-top">
-      <span class="ji-badge ${isSummaryPage ? 'is-page' : 'is-notice'}">${isSummaryPage ? '招聘汇总页' : '公告/职位线索'}</span>
-      ${rec.employment_type ? `<span class="ji-badge is-emp">${esc(rec.employment_type)}</span>` : ''}
-      ${kwHits.map(k => `<span class="ji-badge is-hit">命中：${esc(k)}</span>`).join('')}
-     </div>
-     <h3>${idx + 1}. ${esc(displayTitle)}</h3>
-     <dl class="ji-meta">
-      <div><dt>来源</dt><dd>${esc(rec.source_name || '未标注')}</dd></div>
-      <div><dt>来源归属地</dt><dd>${esc(regionLabel(rec))}</dd></div>
-      <div><dt>行业标签</dt><dd>${esc(indTags.join('、') || '综合就业')}</dd></div>
-      <div><dt>日期</dt><dd class="ji-dates"><span>发布：${esc(rec.published_at || '未识别')}</span><span>截止：${esc(rec.deadline || '未识别')}</span></dd></div>
-     </dl>
-     ${displayNote ? `<p class="ji-page-note">${esc(displayNote)}</p>` : ''}
-     ${displayExcerpt ? `<p class="ji-excerpt">${esc(displayExcerpt)}</p>` : ''}
-     <div class="ji-card-foot">
-      <span class="ji-conf">${rec.extraction_confidence === 'medium' ? '已定位详情与日期' : '需人工核对原文'}</span>
-      ${href ? `<a class="ji-link" href="${esc(href)}" target="_blank" rel="noopener noreferrer">打开官方原文 ↗</a>` : ''}
-     </div>
-    </article>
-   `;
-  }).join('') : `
-   <div class="ji-empty">
-    <p><strong>本次没有取得符合门禁与时间条件的条目。</strong></p>
-    <p class="ji-note">这不代表目标地区或行业没有招聘。你可以展开下方「来源门禁与未覆盖原因」查看拦截情况，或放宽时间窗口/增加来源上限后重试。</p>
-   </div>
-  `;
-
-  dialog.innerHTML = `
-   <div class="ji-head">
-    <div>
-     <small class="ji-kicker">${esc(data?.scope || '公开招聘样本 · 零评分')} · ${esc(auditScope)} ${esc(auditStatus)}</small>
-     <h2 id="bookTitle">${esc(data?.title || '求职情报')}</h2>
-    </div>
-    <button type="button" class="ji-close" data-ji="close" aria-label="关闭">×</button>
-   </div>
-   <div class="ji-summary-bar">
-    <div><b>${s.total_records ?? 0}</b><span>去重条目</span></div>
-    <div><b>${s.job_notice_count ?? 0}</b><span>公告/线索</span></div>
-    <div><b>${s.recruitment_page_count ?? 0}</b><span>汇总页</span></div>
-    <div><b>${s.probe_pass ?? 0} / ${s.probed_count ?? 0}</b><span>通过门禁来源</span></div>
-    <div><b>${s.unknown_date_count ?? 0}</b><span>日期未识别</span></div>
-   </div>
-   ${parsed.raw_prompt ? `<p class="ji-prompt-echo"><strong>你的提示词：</strong>${esc(parsed.raw_prompt)}</p>` : ''}
-   ${data?.career_context ? `<p class="ji-context"><strong>关联探索方向：</strong>${esc(data.career_context)}</p>` : ''}
-   ${renderTagRow(parsedTags)}
-   <p class="ji-disclaimer">${esc(data?.notice || '')}</p>
-   <section class="ji-list" aria-label="优先核对的招聘机会">
-    ${cardsHtml}
-   </section>
-   <details class="ji-gates">
-    <summary>来源门禁与未覆盖原因（需复核 ${s.probe_review ?? 0} · 剔除/失败 ${s.probe_fail ?? 0}）</summary>
-    ${blockedProbes.length ? `
-     <ul class="ji-probe-list">
-      ${blockedProbes.map(p => `<li><strong>${esc(p.name)}</strong> <span class="ji-status is-${esc(p.status)}">${esc(p.status)}</span> — ${esc((p.reasons || []).join('；') || '未说明')}</li>`).join('')}
-     </ul>
-    ` : '<p class="ji-note">本次探测的来源全部通过门禁。</p>'}
-   </details>
-   <details class="ji-raw-md">
-    <summary>预览原始 Markdown 抓取报告（job_intelligence.md）</summary>
-    <pre>${esc(data?.markdown || '')}</pre>
-   </details>
-   <div class="ji-actions">
-    <button type="button" class="ji-btn" data-ji="new-search">调整提示词重搜</button>
-    <button type="button" class="ji-btn" data-ji="eigenflux">让 EigenFlux 持续广播关注</button>
-    <a class="ji-btn ji-prime" href="${esc(dlUrl)}" download="job_intelligence_${esc(data?.run_id || 'report')}.md">下载报告 (.md)</a>
-    <button type="button" class="ji-btn" data-ji="close">返回手记</button>
-   </div>
-  `;
-
-  dialog.scrollTop = 0;
-  dialog.querySelectorAll('[data-ji]').forEach(btn => {
-   btn.onclick = () => {
-    const act = btn.dataset.ji;
-    if (act === 'close') dialog.close();
-    else if (act === 'new-search') renderSearchForm(dialog);
-    else if (act === 'eigenflux') {
-     window.orbiEigenFlux?.open({
-      track: currentContext.track,
-      searchPrompt: parsed.raw_prompt || '',
-     });
-    }
-   };
-  });
- }
-
- async function runSearch(dialog) {
-  if (busy) return;
-  const prompt = ($('jiPrompt')?.value || '').trim();
-  if (prompt.length < 2) return;
-  const days = Number($('jiDays')?.value || 30);
-  const maxSources = Number($('jiMaxSources')?.value || 10);
-  const includeNational = Boolean($('jiIncludeNat')?.checked);
-
-  busy = true;
-  renderLoading(dialog, prompt);
-  try {
-   const res = await fetch(`${apiBase()}/api/job-intel/search`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-     prompt,
-     career_context: currentContext.careerContext || '',
-     days,
-     max_sources: maxSources,
-     max_details_per_source: 8,
-     include_national: includeNational,
-    }),
-   });
-   const payload = await res.json().catch(() => ({}));
-   if (!res.ok) {
-    throw new Error(payload?.detail || `HTTP ${res.status}`);
+  function screen(view,html,back=false){
+   const old=active;
+   const sign=back?-1:1;
+   if(old){
+    old.inert=true;old.setAttribute('aria-hidden','true');
+    old.querySelectorAll('[id]').forEach(el=>el.removeAttribute('id'));
+    if(!motion())old.remove();
+    else old.animate([{opacity:getComputedStyle(old).opacity,transform:getComputedStyle(old).transform},
+     {opacity:0,transform:`translateX(${-sign*30}px) scale(.965)`}],{duration:310,easing:curve,fill:'forwards'}).onfinish=()=>old.remove()
    }
-   lastResult = payload;
-   renderResults(dialog, payload);
-  } catch (err) {
-   const msg = err?.message || '无法连接本机检索服务。';
-   const hint = msg.includes('Failed to fetch')
-    ? '无法连接本机后端服务。请通过 `python start.py` 启动项目后再触发实时检索（离线双击 HTML 时无法联网爬取）。'
-    : msg;
-   renderSearchForm(dialog, hint);
-  } finally {
-   busy = false;
+   dialog.dataset.jobs=view;
+   active=document.createElement('section');
+   active.className='ji-screen ji-'+view;
+   active.tabIndex=-1;active.innerHTML=html;
+   dialog.append(active);
+   if(!dialog.open)dialog.showModal();
+   if(motion())active.animate([
+    {opacity:0,transform:old?`translateX(${sign*38}px) scale(.975)`:'translateY(22px) scale(.94)'},
+    {opacity:1,transform:'none'}],{duration:old?460:520,easing:curve});
+   (active.querySelector('textarea')||active).focus({preventScroll:true});
+   return active
   }
+  function form(error='',back=false){
+   const hint='你想找什么样的机会？\n比如：我读大三，想在深圳找律所诉讼实习，每周能到岗 4 天，连续实习 3 个月。也可以写下你想做的工作。';
+   const page=screen('query',`${xButton}
+    <div class="ji-heading">${avatar}<h2 id="bookTitle">查找心仪的就职机会</h2></div>
+    <form id="jiForm">
+     <textarea id="jiPrompt" class="ji-prompt" name="prompt" aria-label="你想找什么样的机会？" rows="4" maxlength="500" required placeholder="${esc(hint)}">${esc(prompt)}</textarea>
+     ${error?`<p class="ji-error" role="alert">${esc(error)}</p>`:''}
+     <div class="ji-line">
+      <label>探索来源上限<select id="jiMaxSources" class="ji-limit">${[6,10,16].map(n=>`<option value="${n}" ${n===limit?'selected':''}>${n} 个</option>`).join('')}</select></label>
+      <button type="submit" class="ji-go">搜索来源 <i>→</i></button>
+     </div>
+    </form>`,back);
+   const input=page.querySelector('textarea');
+   input.oninput=()=>input.setCustomValidity('');
+   page.querySelector('form').onsubmit=e=>{
+    e.preventDefault();
+    if(page!==active||request||closing)return;
+    prompt=input.value.trim();
+    limit=Number(page.querySelector('select').value);
+    if(prompt.length<2){input.setCustomValidity('请再写一点，比如想去的城市或岗位。');input.reportValidity();return}
+    search()
+   }
+  }
+  function results(back=false){
+   const page=screen('results',`${xButton}
+    <div class="ji-heading">${avatar}<div><h2 id="bookTitle">求职情报</h2>${summaryLine(records,summary)}</div></div>
+    ${records.length?`<div class="ji-columns"><span>招聘单位与岗位</span><span>地点</span><span>查看详情</span></div>
+     <div class="ji-rows" tabindex="0" aria-label="招聘来源">${records.map(row).join('')}</div>`:
+     '<p class="ji-none">暂时没找到合适的机会，换个城市或岗位试试。</p>'}
+    <div class="ji-line">
+     <button class="ji-back" data-ji="phone"><i>←</i> ${options.onPhone?'返回手机':'返回来信'}</button>
+     <button class="ji-follow" data-ji="eigenflux">用 EigenFlux 持续关注</button>
+     <button class="ji-go" data-ji="new-search">调整提示词重搜 <i>→</i></button>
+    </div>`,back);
+   const list=page.querySelector('.ji-rows');
+   if(list&&back)list.scrollTop=resultsTop
+  }
+  async function search(){
+   const task=new AbortController();request=task;
+   const loading=screen('waiting',`<div role="status" aria-live="polite">
+     <h2 id="bookTitle">小饼正在找机会<span class="ji-dots" aria-hidden="true">…</span></h2>
+     <p>从你在模拟中喜欢的工作出发，寻找现实中可以申请的岗位。</p></div>
+     <div class="ji-biscuit" aria-hidden="true"><img src="art/orbi/pair/idle.webp" alt=""></div>
+     <p class="ji-proof">我们自建的招聘数据库收录了<b>中国公共招聘网、中国国家人才网</b>和律所官网。<br>每次检索，我们都用自研工具逐一复查原文链接，过滤失效页面，核对已标注的发布日期。</p>
+     <button type="button" data-ji="cancel">取消搜索</button>`);
+   window.animateJobBiscuit(loading.querySelector('.ji-biscuit'),task.signal);
+   const timer=setTimeout(()=>task.abort('timeout'),180000);
+   try{
+    const response=await fetch(base+'/api/job-intel/search',{
+     method:'POST',headers:{'Content-Type':'application/json'},signal:task.signal,
+     body:JSON.stringify({prompt,career_context:options.careerContext||'',max_sources:limit,
+      max_details_per_source:8,include_national:true})
+    });
+    const data=await response.json();
+    if(closing||request!==task||!dialog.open)return;
+    if(!response.ok||!Array.isArray(data.records))throw Error('search');
+    summary=data.summary;resultsTop=0;
+    records=data.records.filter(r=>r&&typeof r==='object');
+    results()
+   }catch(err){
+    if(!closing&&request===task&&dialog.open)
+     form(task.signal.reason==='timeout'?'搜索用时较长，试试减少来源。':'暂时无法检索，请检查本地服务后重试。',true)
+   }finally{
+    clearTimeout(timer);
+    if(request===task)request=null
+   }
+  }
+  function broadcast(){
+   resultsTop=active?.querySelector('.ji-rows')?.scrollTop||0;
+   const host=screen('broadcast','');
+   window.orbiEigenFlux.open({track:options.track,againText:options.againText,tiringText:options.tiringText,
+    searchPrompt:prompt,host,onClose:back})
+  }
+  function back(){
+   if(dialog.dataset.jobs==='waiting'){
+    request?.abort();request=null;form('',true)
+   }else if(dialog.dataset.jobs==='broadcast'&&records)results(true);
+   else finish()
+  }
+  listen('close',clear);
+  listen('cancel',e=>{e.preventDefault();if(!closing)back()});
+  listen('click',e=>{
+   if(closing)return;
+   if(e.target===mask||e.target===dialog)return back();
+   const action=e.target.closest('[data-ji]')?.dataset.ji;
+   if(action==='close')finish();
+   if(action==='cancel')back();
+   if(action==='new-search')form('',true);
+   if(action==='expand'){
+    const btn=e.target.closest('[data-ji]'),item=btn.closest('.ji-record');
+    const more=item.querySelector('.ji-extra'),opened=more.inert;
+    more.inert=!opened;
+    btn.setAttribute('aria-expanded',String(opened));
+    if(opened){
+     const show=()=>{if(!more.inert&&item.isConnected)item.scrollIntoView({block:'nearest',behavior:motion()?'smooth':'instant'})};
+     if(motion())more.addEventListener('transitionend',show,{once:true});
+     else show()
+    }
+   }
+   if(action==='phone')finish(()=>{
+    if(options.onPhone)options.onPhone(()=>open({...options,query:prompt,limit,records,summary}),records.length)
+   });
+   if(action==='eigenflux')broadcast()
+  });
+  if(options.broadcast)broadcast();else if(records)results();else form()
  }
-
- function open(options = {}) {
-  const dialog = $('logbook');
-  if (!dialog) return;
-  currentContext = {
-   track: options.track || '',
-   careerContext: options.careerContext || '',
-  };
-  if (options.showLast && lastResult) renderResults(dialog, lastResult);
-  else renderSearchForm(dialog);
-  const cleanup = () => {
-   dialog.classList.remove('ji-dialog');
-   dialog.removeEventListener('close', cleanup);
-  };
-  dialog.addEventListener('close', cleanup);
-  if (!dialog.open) dialog.showModal();
-  dialog.scrollTop = 0;
- }
-
- return { open };
+ return {open}
 })();

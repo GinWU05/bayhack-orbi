@@ -1414,7 +1414,7 @@ window.createCompanion = function ({ context, freeze, resume, guide, opening, ro
    if(here.advice){
     const power=window.CareerMap?.skills.find(x=>query.includes(x.name)||query.includes(Internship.dimensions[x.dimension][0]));
     if(power)return reply(power.name+'：'+power.meaning+power.impact+'\n'+(/弥补|补足|提升|锻炼|提高|怎么练/.test(query)?power.advice:power.use));
-    if(/五力|能力图|五边形|雷达图|条形图/.test(query))return reply('工作偏好来自你的自述和重复出现的行动。点开五力记录可以看到具体场景和感受，不给你排高低。');
+    if(/五力|能力足迹|能力图|五边形|雷达图|条形图/.test(query))return reply('工作偏好来自你的自述和重复出现的行动。点开能力足迹可以看到具体场景和感受，不给你排高低。');
     if(/职业|来信|推荐|报告|工作|建议/.test(query))return reply(here.advice)
    }
    if(/示范|帮我填/.test(query)&&here.showExample)return reply('点「看带教示范」，确认后由你交稿。');

@@ -1,6 +1,6 @@
 // The film is never decoded at the title. Keep the actual final frame, fade in
 // paper above it on 'ended' (not a guessed timeout), then release on close.
-window.createFinale=function({voiceOff,saved,reduced,depart,settle}){
+window.createFinale=function({returnToPhone,voiceOff,saved,reduced,depart,settle}){
  const $=id=>document.getElementById(id),dialog=$('post'),film=$('finale'),sheet=$('postSheet');
  const controls=$('movieBar'),play=$('moviePlay'),sound=$('movieSound'),hint=$('filmMessage');
  let url='',letter=null,activeShift=null,activeProfile=null,seq=0,pausedByTab=false,stage='closed',bookmark=null;
@@ -33,70 +33,111 @@ window.createFinale=function({voiceOff,saved,reduced,depart,settle}){
   dialog.showModal();dialog.setAttribute('aria-label','湾畔短片 · 小饼给你留座');
   document.body.classList.add('watching')
  }
- let current=0;
+ let current=0,departing=false;
+ const easePage='cubic-bezier(.22,.73,.2,1)';
+ const turns=new WeakMap();
+ // Interrupted turns start from the actual in-flight pixels, not from a fresh opacity of 1.
+ function exchange(box,items,next,direction,reset,animate){
+  const current=Array.from(items).find(el=>!el.hidden&&!el.inert);
+  if(current===next)return;
+  const smooth=animate&&current?.offsetWidth&&!reduced();
+  const start=reset?0:box.scrollTop;
+  function pose(el){
+   const css=getComputedStyle(el);
+   return {opacity:css.opacity,transform:css.transform}
+  }
+  function release(el,hide){
+   turns.get(el)?.cancel();turns.delete(el);
+   el.hidden=hide;el.inert=false;el.removeAttribute('style')
+  }
+  if(!smooth){
+   items.forEach(el=>release(el,el!==next));box.scrollTop=start;return
+  }
+  const distance=direction*24;
+  const from=pose(current);
+  const to=next.inert?pose(next):{opacity:0,transform:'translateX('+distance+'px)'};
+  const x=current.offsetLeft,y=current.offsetTop-box.scrollTop+start,w=current.offsetWidth,h=current.offsetHeight;
+  turns.get(current)?.cancel();
+  current.inert=true;
+  Object.assign(current.style,{position:'absolute',left:x+'px',top:y+'px',width:w+'px',height:h+'px',pointerEvents:'none'});
+  release(next,false);
+  box.scrollTop=start;
+  const exit=current.animate([from,{opacity:0,transform:'translateX('+(-distance)+'px)'}],
+   {duration:265,easing:'ease-in-out',fill:'forwards'});
+  const enter=next.animate([to,{opacity:1,transform:'none'}],
+   {duration:430,delay:55,easing:easePage,fill:'backwards'});
+  turns.set(current,exit);turns.set(next,enter);
+  exit.onfinish=()=>{if(turns.get(current)===exit)release(current,true)};
+  enter.onfinish=()=>{if(turns.get(next)===enter)turns.delete(next)}
+ }
  function turn(index,reset=true){
   const panels=sheet.querySelectorAll('.atlasPanel'),tabs=sheet.querySelectorAll('[data-sheet]');
   if(index<0||index>=panels.length)return;
+  const paper=sheet.querySelector('.reportPage'),scroll=sheet.querySelector('.sheetScroll');
+  const initial=!paper.hasAttribute('data-chapter');
+  if(initial)Stationery.drawCharts(paper);
+  paper.dataset.chapter=index;
+  exchange(scroll,panels,panels[index],index>=current?1:-1,reset,!initial);
   current=index;
-  panels.forEach((panel,i)=>{
-   panel.hidden=i!==index;
-   tabs[i].setAttribute('aria-pressed',String(i===index))
-  });
+  tabs.forEach((tab,i)=>tab.setAttribute('aria-pressed',String(i===index)));
   sheet.querySelector('.atlasNav').style.setProperty('--tab',index);
   sheet.querySelector('[data-flip="-1"]').disabled=index===0;
-  sheet.querySelector('[data-flip="1"]').textContent=index===panels.length-1?'读完了':'下一页　→';
-  if(reset)sheet.querySelector('.sheetScroll').scrollTop=0
+  sheet.querySelector('[data-flip="1"]').setAttribute('aria-label',index===panels.length-1?'读完了':'下一页')
  }
  function showPower(id,focus=false){
   const row=sheet.querySelector('[data-power="'+id+'"]');
   if(!row)return;
-  sheet.querySelectorAll('[data-power]').forEach(el=>el.setAttribute('aria-pressed',String(el===row)));
-  sheet.querySelectorAll('.powerNote').forEach(el=>el.hidden=el.id!=='power-'+id);
+  const choices=[...sheet.querySelectorAll('[data-power]')];
+  const direction=choices.indexOf(row)-choices.findIndex(el=>el.getAttribute('aria-pressed')==='true');
+  choices.forEach(el=>el.setAttribute('aria-pressed',String(el===row)));
+  sheet.querySelectorAll('[data-mark]').forEach(mark=>mark.classList.toggle('selected',mark.dataset.mark===id));
+  const box=sheet.querySelector('.powerNotes');
+  exchange(box,box.querySelectorAll('.powerNote'),box.querySelector('#power-'+id),Math.sign(direction),true,direction!==0);
   if(focus)row.focus({preventScroll:true})
  }
- // The real report sits between the back and front folds. All tracks use the
- // same clock and measured paper size; there is no swap to a second modal.
+ // All three envelope layers and the actual readable sheet share one timeline.
+ // When the flap is edge-on it moves behind the sheet; the pocket stays in front.
  let folding=null;
  function unfold(paper,ready){
   const back=sheet.querySelector('.sleeveBack'),lid=sheet.querySelector('.sleeveLid');
   const face=sheet.querySelector('.sleeveFace'),head=paper.querySelector('.letterHead');
-  const sx=.93*back.offsetWidth/paper.offsetWidth,sy=.91*back.offsetHeight/paper.offsetHeight;
-  const center=(paper.offsetWidth-head.offsetWidth)/2-head.offsetLeft;
-  const tracks=[],duration=2740;
-  const ease='cubic-bezier(.22,.67,.22,1)',lift='cubic-bezier(.42,0,.3,1)';
-  function animate(node,frames){
+  const sx=.94*back.offsetWidth/paper.offsetWidth,sy=.91*back.offsetHeight/paper.offsetHeight;
+  const dx=(paper.offsetWidth-head.offsetWidth)/2-head.offsetLeft;
+  const duration=3020,tracks=[];
+  const settle='cubic-bezier(.2,.76,.2,1)',pull='cubic-bezier(.55,.02,.3,1)';
+  const pose=(y,a,x=1,h=x)=>'translateY('+y+'vh) rotate('+a+'deg) scale('+x+','+h+')';
+  function key(offset,transform,opacity=1,easing='linear'){return {offset,transform,opacity,easing}}
+  function run(node,frames){
    const motion=node.animate(frames,{duration,fill:'both'});
    tracks.push(motion);return motion
   }
-  function pose(y,r,x=1,h=x){return 'translateY('+y+'vh) rotate('+r+'deg) scale('+x+','+h+')'}
-  const arrive=(x=1,h=x)=>[
-   {offset:0,opacity:0,transform:pose(13,-6,x*.9,h*.9),easing:ease},
-   {offset:.07,opacity:0,transform:pose(11,-5,x*.92,h*.92),easing:ease},
-   {offset:.25,opacity:1,transform:pose(4,-2,x,h)},
-   {offset:.4,opacity:1,transform:pose(4,-2,x,h),easing:lift}
+  const drift=[
+   key(0,pose(17,-8,.79),0),key(.04,pose(15,-7,.83),0,settle),
+   key(.24,pose(3,-2.3,1.02),1,'ease-in-out'),key(.345,pose(4,-1.6),1,settle),
+   key(.46,pose(6,0),1,'cubic-bezier(.58,0,.62,.62)'),
+   key(.7,pose(46,1.7,.99)),key(.865,pose(83,3.7,.94),0),key(1,pose(88,4,.94),0)
   ];
-  const drift=[...arrive(),{offset:.66,transform:pose(25,1),opacity:1,easing:'ease-in'},
-   {offset:.85,transform:pose(63,4),opacity:0},{opacity:0,transform:pose(68,5)}];
-  for(const layer of [back,face])animate(layer,drift);
-  // At the hinge's edge-on pose the lid passes behind the page.
-  animate(lid,drift);
-  animate(lid,[{zIndex:6},{offset:.34,zIndex:6},{offset:.35,zIndex:2},{zIndex:2}]);
-  animate(lid.firstElementChild,[
-   {offset:0,transform:'rotateX(0)'},{offset:.255,transform:'rotateX(0)',easing:lift},
-   {offset:.46,transform:'rotateX(180deg)'},{transform:'rotateX(180deg)'}
+  for(const layer of [back,lid,face])run(layer,drift);
+  run(lid,[{zIndex:6},{offset:.397,zIndex:6},{offset:.398,zIndex:2},{zIndex:2}]);
+  run(lid.firstElementChild,[
+   key(0,'rotateX(0deg)'),key(.30,'rotateX(0deg)',1,'ease-in-out'),
+   key(.495,'rotateX(179deg)',1,settle),key(.60,'rotateX(168deg)'),key(1,'rotateX(168deg)')
   ]);
-  animate(lid.lastElementChild,[{opacity:1,scale:1},{offset:.19,opacity:1,scale:1,easing:'ease-in'},
-   {offset:.28,opacity:0,scale:.45},{opacity:0,scale:.45}]);
-  const inside=arrive(sx,sy);
-  inside[2].opacity=0;
-  inside.splice(3,0,{offset:.286,opacity:1,transform:pose(4,-2,sx,sy)});
-  const flight=animate(paper,[...inside,
-   {offset:.65,transform:pose(-11,0,sx*1.1,sy*1.1),opacity:1,easing:'cubic-bezier(.34,.06,.18,1)'},
-   {opacity:1,transform:pose(0,0)}]);
-  const mark='translate('+center+'px,2.2em) scale(1.9)';
-  animate(head,[{transform:mark},{offset:.65,transform:mark,easing:lift},{transform:'none'}]);
+  run(lid.lastElementChild,[
+   key(0,'scale(1)'),key(.235,'scale(1)',1,'ease-in-out'),
+   key(.276,'translateY(-6%) scale(1.13) rotate(-5deg)',1,'ease-in'),
+   key(.36,'translateY(61%) scale(.89) rotate(16deg)',0),key(1,'scale(.89)',0)
+  ]);
+  const flight=run(paper,[
+   key(0,pose(4,-1,sx,sy),0),key(.315,pose(4,-1,sx,sy),0,'ease-out'),
+   key(.38,pose(4,-.5,sx,sy),1,pull),
+   key(.682,pose(-12.2,-.6,sx*1.08,sy*1.08),1,'cubic-bezier(.38,.03,.2,1)'),
+   key(1,pose(0,0))
+  ]);
+  const mark='translate('+dx+'px,2.7em) scale(1.6)';
+  run(head,[{transform:mark},{offset:.675,transform:mark,easing:pull},{offset:.97,transform:'none'},{transform:'none'}]);
   for(const node of paper.querySelectorAll('.atlasNav,.backNote,.sheetScroll,footer')){
-   animate(node,[{opacity:0},{offset:.72,opacity:0,easing:'ease-out'},{opacity:1}])
+   run(node,[{opacity:0},{offset:.778,opacity:0,easing:'ease-out'},{offset:.99,opacity:1},{opacity:1}])
   }
   paper.inert=true;sheet.classList.add('unsealing');
   const finish=complete=>{
@@ -107,20 +148,22 @@ window.createFinale=function({voiceOff,saved,reduced,depart,settle}){
    paper.inert=false;sheet.classList.remove('unsealing');
    if(complete)ready()
   };
+  finish.hurry=()=>tracks.forEach(q=>q.updatePlaybackRate(3));
   folding=finish;flight.onfinish=()=>finish(true)
  }
  function reveal(fromMovie=false){
   if(!dialog.open||stage==='letter')return;
-  const animate=fromMovie&&!reduced();
+  const animate=!bookmark&&!reduced();
   const visible=dialog.dataset.flow==='playing'&&film.readyState>=2;
   seq++;pausedByTab=false;film.pause();controls.hidden=true;status();state('letter');
   dialog.dataset.flow=visible?'frame':'paper';
   dialog.setAttribute('aria-label','小饼的职业来信');
   const sleeve='<div class="sleeve sleeveBack" aria-hidden="true"></div>'+
-   '<div class="sleeve sleeveLid" aria-hidden="true"><div class="flap"></div><div class="wax">湾</div></div>'+
-   '<div class="sleeve sleeveFace" aria-hidden="true"><div class="fold"></div></div>';
+   '<div class="sleeve sleeveLid" aria-hidden="true"><div class="flap"></div><div class="reportSeal"></div></div>'+
+   '<div class="sleeve sleeveFace" aria-hidden="true"><b>'+RotationUI.e(letter.salut)+'</b></div>';
   sheet.innerHTML=(animate?sleeve:'')+Stationery.report(letter);
   sheet.classList.toggle('continued',!animate);
+  if(!fromMovie&&!reduced())dialog.animate([{opacity:0},{opacity:1}],{duration:430,easing:easePage});
   sheet.hidden=false;
   sheet.querySelector('[data-avatar]').src=OrbiLooks.src;
   PairVisit.refresh();
@@ -175,7 +218,17 @@ window.createFinale=function({voiceOff,saved,reduced,depart,settle}){
    try{load();film.load()}catch{ /* resume handles the visible retry state */ }
   }else start()
  }
+ function dismiss(then){
+  if(departing)return;
+  if(reduced()||stage!=='letter'){close();then?.();return}
+  departing=true;
+  document.body.classList.remove('watching');
+  const hide=dialog.animate([{opacity:1},{opacity:0}],{duration:365,easing:'ease-in-out'});
+  sheet.animate([{transform:'none'},{transform:'translateY(13px) scale(.985)'}],{duration:365,easing:easePage});
+  hide.onfinish=()=>{if(departing){close();then?.()}}
+ }
  function close(restore=true){
+  departing=false;
   seq++;pausedByTab=false;folding?.(false);film.pause();controls.hidden=sheet.hidden=true;status();
   if(url){film.removeAttribute('src');film.load();if(url.startsWith('blob:'))URL.revokeObjectURL(url);url=''}
   PairVisit.close();sheet.replaceChildren();settle();
@@ -198,10 +251,31 @@ window.createFinale=function({voiceOff,saved,reduced,depart,settle}){
   else{enter();reveal()}
  }
  dialog.addEventListener('cancel',event=>{
-  event.preventDefault();if(stage==='movie')reveal(true);else close()
+  event.preventDefault();if(stage==='movie')reveal(true);else dismiss()
  });
+ // Follow the fold as the paper grows. A manual scroll or page turn takes priority.
+ function revealFold({currentTarget:fold}){
+  if(!fold.open||!fold.isConnected)return;
+  const page=fold.closest('.sheetScroll'),start=page.scrollTop;
+  let first,previous=start;
+  function follow(now){
+   if(!fold.isConnected||!fold.open||fold.closest('[inert],[hidden]')||Math.abs(page.scrollTop-previous)>1)return;
+   first??=now;
+   const t=reduced()?1:Math.min(1,(now-first)/620);
+   const frame=page.getBoundingClientRect(),area=fold.getBoundingClientRect();
+   const gap=Math.min(area.bottom-frame.bottom+12,area.top-frame.top-12);
+   const target=start+(previous-start+gap)*t*t*(3-2*t);
+   if(target>previous)page.scrollTop=target;
+   previous=page.scrollTop;
+   if(t<1)requestAnimationFrame(follow)
+  }
+  requestAnimationFrame(follow)
+ }
  dialog.addEventListener('click',event=>{
   if(stage==='letter'){
+   if(folding){folding.hurry();return}
+   const summary=event.target.closest('.atlasPanel summary');
+   if(summary&&!summary.parentElement.open)summary.parentElement.addEventListener('toggle',revealFold,{once:true});
    const moreMenu=sheet.querySelector('.letterMore');
    if(moreMenu?.open&&(!moreMenu.contains(event.target)||event.target.closest('.moreItem')))moreMenu.open=false;
    const to=event.target.closest('[data-sheet]'),by=event.target.closest('[data-flip]');
@@ -209,7 +283,7 @@ window.createFinale=function({voiceOff,saved,reduced,depart,settle}){
    if(trait){turn(2);showPower(trait.dataset.trait,true)}
    if(row)showPower(row.dataset.power);
    if(to)turn(+to.dataset.sheet);
-   if(by){const n=current+Number(by.dataset.flip);if(n===4)close();else turn(n)}
+   if(by){const n=current+Number(by.dataset.flip);if(n===4)dismiss();else turn(n)}
    return
   }
   const action=event.target.closest('[data-post]')?.dataset.post;
@@ -221,6 +295,7 @@ window.createFinale=function({voiceOff,saved,reduced,depart,settle}){
  });
  function dispatch(a){
   if(!dialog.open)return false;
+  if(departing)return true;
   if(a==='post-visit'||a==='post-talk'&&letter?.archive){if(stage==='letter'){folding?.(true);PairVisit.open()}}
   else if(a==='post-replay')movie();
   else if(a==='post-talk'&&stage==='letter'){
@@ -239,10 +314,14 @@ window.createFinale=function({voiceOff,saved,reduced,depart,settle}){
    const searchPrompt=[activeProfile?.goal,activeProfile?.interest].filter(Boolean).join(' / ');
    if(a==='post-job-intel'){
     const careerContext=[trackLabel,againText?'再试意愿：'+againText:''].filter(Boolean).join(' · ');
-    window.orbiJobIntel?.open({track:activeShift.track,careerContext})
-   }else window.orbiEigenFlux?.open({track:activeShift.track,againText,tiringText,supportText:'',searchPrompt});
+    window.orbiJobIntel?.open({track:activeShift.track,careerContext,
+     onPhone:letter.archive?null:(reopen,count)=>{
+      const go=()=>returnToPhone(reopen,count);
+      if(dialog.open)dismiss(go);else go()
+     }})
+   }else window.orbiJobIntel?.open({broadcast:true,track:activeShift.track,againText,tiringText,query:searchPrompt});
   }
-  else if(a==='post-close')close();
+  else if(a==='post-close')dismiss();
   return true
  }
  film.addEventListener('timeupdate',()=>{
@@ -250,6 +329,10 @@ window.createFinale=function({voiceOff,saved,reduced,depart,settle}){
  });
  film.addEventListener('ended',()=>{if(stage==='movie')reveal(true)});
  dialog.addEventListener('keydown',event=>{
+  if(departing)return;
+  if(folding&&(event.key==='Enter'||event.key===' ')){
+   event.preventDefault();folding.hurry();return
+  }
   if(stage==='letter'&&['ArrowUp','ArrowDown'].includes(event.key)&&event.target.matches('[data-power]')){
    const rows=[...sheet.querySelectorAll('[data-power]')],delta=event.key==='ArrowUp'?-1:1;
    event.preventDefault();showPower(rows[(rows.indexOf(event.target)+delta+rows.length)%rows.length].dataset.power,true);return
@@ -273,6 +356,7 @@ window.createFinale=function({voiceOff,saved,reduced,depart,settle}){
  window.addEventListener('pagehide',event=>{if(dialog.open&&!event.persisted)close(false)});
  function update(s,profile,archive){
   if(!dialog.open||stage!=='letter')return;
+  folding?.(false);
   activeShift=s;activeProfile=profile;
   letter=CareerLetter.build(s,profile);letter.archive=archive;
   sheet.innerHTML=Stationery.report(letter);

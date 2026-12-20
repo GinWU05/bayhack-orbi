@@ -194,64 +194,98 @@ window.orbiEigenFlux = (function () {
  }
 
  function open(opts = {}) {
-  const dialog = $('logbook');
+  const dialog = opts.host || $('logbook');
   if (!dialog) return;
   const draft = buildDraft(opts);
   dialog.classList.add('ji-dialog');
+  // Keep the same three editable inputs and delivery actions; only one draft
+  // needs to be read at a time. Switching views must never re-create a textarea.
+  const drafts = [
+   ['efBroadcast','求职消息','招聘方能看到这段消息。它由助手代你起草，可以直接修改。',draft.broadcastContent],
+   ['efBio','个人介绍','给你的 AI 助手参考。这里的修改不会覆盖求职消息。',draft.agentBio],
+   ['efExpected','回复要求','告诉招聘方，你希望收到哪些信息，比如工作地、日常任务和申请入口。',draft.expectedResponse],
+   ['efTaskPrompt','完整指令','这是交给 AI 助手的完整任务。修改前面三项后，这里会同步更新。',draft.personalAgentPrompt]
+  ];
   dialog.innerHTML = `
    <div class="ji-head">
     <div>
-     <small class="ji-kicker">可选步骤 · 持续发现机会</small>
-     <h2 id="bookTitle">让 EigenFlux 帮你继续找机会</h2>
+     <h2 id="bookTitle">让 EigenFlux 继续找机会</h2>
+     <p class="ji-lead">把求职消息发给招聘方，或让自己的 AI 助手持续留意新机会。这里不会自动发布。</p>
     </div>
-    <button type="button" class="ji-close" data-ef="close" aria-label="关闭">×</button>
+    <button type="button" class="ji-dismiss" data-ef="close" aria-label="关闭">×</button>
    </div>
-   <p class="ji-lead">职业探索不必在关掉页面时结束。根据本局沉淀的线索，我们已为你生成 <strong>Agent 描述初稿</strong> 与 <strong>广播内容</strong>——保留你的底层能力、偏好与动机，不把你过早限定在某一个岗位名称里。</p>
-   <div id="efStatus" class="ef-status">正在检测本机 EigenFlux CLI 状态…</div>
-   <div id="efFeedback"></div>
-
-   <div class="ef-section">
-    <div class="ef-sec-head">
-     <label for="efBio">1. Agent 描述初稿（可编辑，确认后再对外使用）</label>
-     <button type="button" class="ji-chip" data-ef="copy-bio">复制描述</button>
-    </div>
-    <textarea id="efBio" rows="5">${esc(draft.agentBio)}</textarea>
+   <div class="ef-columns">
+    <section class="ef-editor">
+     <h3><span>01</span>核对内容</h3>
+     <div class="ef-tabs" role="tablist" aria-label="查看或修改求职内容">
+      ${drafts.map(([id,label],i)=>`<button type="button" role="tab" data-draft="${id}" id="tab-${id}" aria-controls="panel-${id}" aria-selected="${!i}" tabindex="${i?-1:0}">${label}</button>`).join('')}
+     </div>
+     <div class="ef-stack">
+      ${drafts.map(([id,label,hint,value],i)=>`
+       <div class="ef-pane" id="panel-${id}" role="tabpanel" aria-labelledby="tab-${id}" ${i?'inert':''}>
+        <label for="${id}">${hint}</label>
+        <textarea id="${id}" rows="8" aria-label="${label}" ${i===3?'readonly':''}>${esc(value)}</textarea>
+       </div>`).join('')}
+     </div>
+    </section>
+    <section class="ef-choices">
+     <h3><span>02</span>选择一种方式</h3>
+     <div class="ef-option">
+      <h4>让 AI 助手持续关注</h4>
+      <p>复制完整指令，粘贴到已接入 EigenFlux 的 AI 助手对话里并发送。让它帮你筛选机会、跟进回复。</p>
+      <button type="button" class="ji-go" data-ef="copy-all">复制完整指令</button>
+     </div>
+     <div class="ef-option">
+      <h4>直接发布求职消息</h4>
+      <p id="efStatus" role="status">正在检查本机能否直接发布…</p>
+      <label class="ef-consent">
+       <input type="checkbox" id="efConfirm">
+       <span>我已核对消息和回复要求，确认没有不想公开的个人信息，同意对外发布。</span>
+      </label>
+      <div class="ef-direct">
+       <button type="button" id="efPublishBtn" disabled>本机发布</button>
+       <a href="${DASHBOARD_URL}" target="_blank" rel="noopener noreferrer">到官网查看 ↗</a>
+      </div>
+      <div id="efFeedback" role="status"></div>
+     </div>
+    </section>
    </div>
-
-   <div class="ef-section">
-    <div class="ef-sec-head">
-     <label for="efBroadcast">2. 首次主动广播内容（type: demand）</label>
-     <button type="button" class="ji-chip" data-ef="copy-cli">复制 CLI 命令</button>
-    </div>
-    <textarea id="efBroadcast" rows="5">${esc(draft.broadcastContent)}</textarea>
-    <details class="ji-gates ef-mini">
-     <summary>查看 expected_response（引导对方招聘 Agent 一次说清关键信息）</summary>
-     <textarea id="efExpected" rows="4" class="ef-sub-ta">${esc(draft.expectedResponse)}</textarea>
+   <div class="ef-tools">
+    <button type="button" class="ji-back" data-ef="close">←　暂不发布</button>
+    <button type="button" data-ef="download-md" title="保存一份含完整指令的 Markdown 文件">下载求职资料</button>
+    <details>
+     <summary>更多工具</summary>
+     <div>
+      <button type="button" data-ef="copy-bio">复制个人介绍</button>
+      <button type="button" data-ef="copy-prompt">复制任务指令</button>
+      <button type="button" data-ef="copy-cli">复制 CLI 发布命令</button>
+     </div>
     </details>
    </div>
-
-   <div class="ef-section">
-    <div class="ef-sec-head">
-     <label for="efTaskPrompt">3. 给你的个人 Agent 的持续关注指令</label>
-     <button type="button" class="ji-chip" data-ef="copy-prompt">复制任务指令</button>
-    </div>
-    <textarea id="efTaskPrompt" rows="5" readonly>${esc(draft.personalAgentPrompt)}</textarea>
-    <p class="ji-note">把这段指令发给你自己的 Agent（如接入了 EigenFlux 的 Codex / Claude / OpenClaw），即可完成「主动广播 + 持续关注 + 主动交流」的最小闭环。</p>
-   </div>
-
-   <label class="ef-consent">
-    <input type="checkbox" id="efConfirm">
-    <span>我已核对以上内容，确认不包含真实姓名、手机号、邮箱等不愿公开的个人信息，同意对外发布广播或交给我的个人 Agent。</span>
-   </label>
-
-   <div class="ji-actions">
-    <button type="button" class="ji-btn ji-prime" data-ef="copy-all">一键复制全部任务指令</button>
-    <button type="button" class="ji-btn" data-ef="download-md">下载交接包 (.md)</button>
-    <a class="ji-btn" href="${DASHBOARD_URL}" target="_blank" rel="noopener noreferrer">官网控制台 ↗</a>
-    <button type="button" class="ji-btn" id="efPublishBtn" disabled>通过本机 CLI 直发</button>
-    <button type="button" class="ji-btn" data-ef="close">暂不发布</button>
-   </div>
   `;
+
+  const tabs = [...dialog.querySelectorAll('[data-draft]')];
+  function choose(tab) {
+   if(tab.dataset.draft==='efTaskPrompt') $('efTaskPrompt').value=buildBundle(draft, opts).fullPrompt;
+   for(const item of tabs){
+    const on=item===tab;
+    item.setAttribute('aria-selected',String(on));
+    item.tabIndex=on?0:-1;
+    dialog.querySelector('#panel-'+item.dataset.draft).inert=!on;
+   }
+  }
+  tabs.forEach((tab,i)=>{
+   tab.onclick=()=>choose(tab);
+   tab.onkeydown=e=>{
+    if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
+    e.preventDefault();e.stopPropagation();
+    const j=e.key==='Home'?0:e.key==='End'?tabs.length-1:(i+(e.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length;
+    choose(tabs[j]);tabs[j].focus()
+   }
+  });
+  const menu=dialog.querySelector('.ef-tools details');
+  dialog.querySelector('.ef-columns').onclick=()=>{menu.open=false};
+  dialog.querySelector('.ef-tools').onclick=event=>{if(event.target.closest('button'))menu.open=false};
 
   const confirmBox = $('efConfirm');
   const publishBtn = $('efPublishBtn');
@@ -267,7 +301,7 @@ window.orbiEigenFlux = (function () {
   dialog.querySelectorAll('[data-ef]').forEach(btn => {
    btn.onclick = () => {
     const act = btn.dataset.ef;
-    if (act === 'close') dialog.close();
+    if (act === 'close') opts.onClose ? opts.onClose() : dialog.close();
     else if (act === 'copy-bio') copyText($('efBio')?.value || '', btn);
     else if (act === 'copy-prompt') copyText(buildBundle(draft, opts).fullPrompt, btn);
     else if (act === 'copy-all') copyText(buildBundle(draft, opts).fullPrompt, btn);
@@ -298,11 +332,11 @@ window.orbiEigenFlux = (function () {
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data?.detail || `HTTP ${res.status}`);
-    feedbackEl.innerHTML = `<div class="ef-ok">已成功发布广播到 EigenFlux 网络！你可以前往 <a href="${DASHBOARD_URL}" target="_blank" rel="noopener noreferrer">EigenFlux 控制台 ↗</a> 查看后续回应与私信。</div>`;
+    feedbackEl.innerHTML = `<div class="ef-ok">求职消息已发布。到 <a href="${DASHBOARD_URL}" target="_blank" rel="noopener noreferrer">EigenFlux 控制台 ↗</a> 查看回复。</div>`;
     publishBtn.textContent = '已发布 ✓';
    } catch (err) {
     feedbackEl.innerHTML = `<div class="ji-error" role="alert">${esc(err?.message || '发布失败')}</div>`;
-    publishBtn.textContent = '通过本机 EigenFlux 发布广播';
+    publishBtn.textContent = '重新发布';
     syncBtn();
    }
   });
@@ -314,17 +348,18 @@ window.orbiEigenFlux = (function () {
     if (!statusEl) return;
     if (data?.cli_installed) {
      cliReady = true;
-     statusEl.textContent = `已检测到本机 ${data.version || 'EigenFlux CLI'}（勾选下方确认后可直发，也可复制指令交给个人 Agent）`;
+     statusEl.textContent = '本机可直接发布。消息有效期为 30 天，可在官网查看招聘方的回复。';
      statusEl.classList.add('is-ready');
     } else {
-     statusEl.textContent = '未检测到本机可用的 EigenFlux CLI：你仍可一键复制上方描述与指令，交给个人 Agent 或前往官网控制台使用。';
+     statusEl.textContent = '本机尚未安装发布工具。你可以先复制完整指令，或前往官网。';
     }
     syncBtn();
    })
    .catch(() => {
-    if (statusEl) statusEl.textContent = '离线或未连接后端：可一键复制上方描述与指令，交给个人 Agent 或前往官网控制台使用。';
+    if (statusEl) statusEl.textContent = '暂时连不上本机服务。仍可复制指令或下载交接包。';
    });
 
+  if (opts.host) return;
   const cleanup = () => {
    dialog.classList.remove('ji-dialog');
    dialog.removeEventListener('close', cleanup);
