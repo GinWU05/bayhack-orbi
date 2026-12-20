@@ -261,12 +261,6 @@ docker run --rm -p 8000:8000 --env-file .env bayhack-orbi
   - `index.html` 内嵌视频资源的元数据标记包含 `MiniMax AI` 生成来源，请以实际使用条款与赛事合规要求为准。
   - 开发与文档整理过程中有使用 AI 辅助工具，代码、剧本与结果均经团队审阅并提交于 Git 历史中。
 
-## 开发记录
-
-- 仓库完整保留 Git 提交历史（自 `2026-12-18` 起持续开发，包含 `GinWU`、`W-Jerry1112`、`居君` 等团队成员的提交与合并记录，可通过 `git log` 查看完整记录）。
-- **既有/第三方部分**：`vendor/` 下的 Three.js 构建文件与 `backend/requirements.txt` 中的开源依赖库。
-- **赛事期间新增工作**：双线互动剧本与提取器（`content/`、`tools/prepare_rotation.py`）、单文件构建与 3D/2D 场景交互（`src/`、`art/`、`tools/standalone.py`）、MOSS Live 实时语音与 DeepSeek 后端（`backend/`、`start.py`、`Dockerfile`）、复盘技能目录（`socratic-career-midwife/`）以及公开岗位检索技能（`job-intelligence-cn/`）与 EigenFlux 交接流程。
-
 ## 产品愿景
 
 Orbit 希望将职业选择从一次静态测评，转变为持续的认识、体验、反思与行动过程。
