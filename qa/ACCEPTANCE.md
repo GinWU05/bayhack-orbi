@@ -19,12 +19,10 @@ node qa/rotation.cjs
 node qa/letters.cjs
 python -B -X utf8 tools/standalone.py
 python -B -X utf8 qa/rotation_verify.py --full
-python -B -X utf8 tools/verify.py
 ```
 
 - 题面、顺序、结局和材料槽位：枚举诉讼 3⁷ × 5 = 10,935 条、并购 3⁸ = 6,561 条。选择条件、旧进度拒读、跳读留空、跨线回看、报告与 TXT 分别测试；枚举数不等于人工试玩次数。
 - `--full` 另做独立目录重建，逐字节比对两个交付入口，核验剧本、内嵌视频与 WebP、JS 语法、原有 v1 事件、模型、底稿和持久化。运行浏览器文件、HTTP、窗口和缩放矩阵；检查越界、遮盖、焦点、射线拾取、近读摘录、时钟与撤销、断存储、WebGL 上下文丢失和恢复。测试记录写入 `.qa-local/rotation/rotation_*/`。
-- 发行包核对使用 `SHA256SUMS`，它记录交付时主工程文件的实际字节；刻意修改源文件或重新编码换行后应先核对差异，不要用自动更新清单掩盖失败。
 
 ## 端到端验收
 

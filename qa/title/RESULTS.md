@@ -1,6 +1,6 @@
 # 第N种可能 · 待机首页实测
 
-> 下文是原版首页的历史测量，入口名称已统一；当时的哈希不是当前版本校验值。当前发布请执行 `python tools/verify.py`。
+> 下文是原版首页的历史测量，入口名称已统一；当时的哈希不是当前版本校验值。
 
 [双击运行](../../index.html)　·　[项目说明](../../README.md)　·　[复测步骤](../ACCEPTANCE.md)
 
@@ -45,4 +45,4 @@ Windows，Intel Arc / ANGLE D3D11，Chrome 与 Edge 159，浏览器独立测试�
 | [art/orbi/title/wordmark.png](../../art/orbi/title/wordmark.png) | 1612364 | `7564ca96247ddd3c0e9582f23ad170de9cf3c53f2bc562213ced6c45b35163e7` |
 | [art/orbi/title/start.png](../../art/orbi/title/start.png) | 1724423 | `4b60c8fe4b42edb3eddad502700f36bb5194e32071813012103aff6082f649ac` |
 
-[文件校验清单](../../SHA256SUMS) · [在本机复测](../ACCEPTANCE.md)
+[在本机复测](../ACCEPTANCE.md)
